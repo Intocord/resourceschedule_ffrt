@@ -21,6 +21,7 @@ int ffrt_submit_example1()
     ffrt::submit([&]() { x = 2; }, {}, {&x});
     ffrt::submit([&]() { x = x * 3; }, {&x}, {});
     ffrt::wait();
+
     printf("hello ffrt. x=%d\n", x);
     return 0;
 }
