@@ -49,7 +49,7 @@ void Entity::RecycleVersion()
             }
             SimpleAllocator<VersionCtx>::freeMem(next);
         }
-        Entity::Instance()->versionTrashcan.erase(it++);
+        Entity::Instance()->versionTrashcan.erase(it++)
     }
 }
 } /* namespace ffrt */
