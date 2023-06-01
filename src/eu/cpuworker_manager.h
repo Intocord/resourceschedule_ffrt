@@ -58,7 +58,6 @@ public:
     }
 
     void NotifyTaskAdded(enum qos qos) override;
-    void SetTidToCGroup(const std::string &path, const std::string &name, int32_t pid) override;
 
     std::mutex* GetSleepCtl(int qos) override
     {

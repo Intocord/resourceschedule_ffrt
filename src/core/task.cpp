@@ -28,7 +28,7 @@
 #include "internal_inc/config.h"
 #include "eu/osattr_manager.h"
 #include "dfx/log/ffrt_log_api.h"
-
+#include "queue/serial_task.h"
 
 namespace ffrt {
 template <int WITH_HANDLE>
@@ -106,8 +106,8 @@ void create_delay_deps(
     // delay task
     uint64_t delayUs = p->delay_;
     std::function<void()> &&func = [delayUs]() {
-        this_task::sleep_for(std::chrono::milliseconds(delayUs));
-        FFRT_LOGI("submit task delay time [%d ms] has ended.", delayUs);
+        this_task::sleep_for(std::chrono::microseconds(delayUs));
+        FFRT_LOGI("submit task delay time [%d us] has ended.", delayUs);
     };
     ffrt_function_header_t *delay_func = create_function_wrapper(std::move(func));
     submit_impl<1>(handle, delay_func, nullptr, nullptr, reinterpret_cast<task_attr_private *>(p));
@@ -264,9 +264,13 @@ ffrt_deps_t *ffrt_tls_deps_base(const void *start __attribute__((unused)), const
 
 // submit
 API_ATTRIBUTE((visibility("default")))
-void *ffrt_alloc_auto_free_function_storage_base()
+void *ffrt_alloc_auto_managed_function_storage_base(ffrt_function_kind_t kind)
 {
-    return ffrt::TaskCtxAllocator::allocMem()->func_storage;
+    if (kind == ffrt_function_kind_general) {
+        return ffrt::SimpleAllocator<ffrt::TaskCtx>::allocMem()->func_storage;
+    }
+
+    return ffrt::SimpleAllocator<ffrt::SerialTask>::allocMem()->func_storage;
 }
 
 API_ATTRIBUTE((visibility("default")))
@@ -321,11 +325,11 @@ ffrt_task_handle_t ffrt_submit_h_base(ffrt_function_header_t *f, const ffrt_deps
 API_ATTRIBUTE((visibility("default")))
 void ffrt_task_handle_destroy(ffrt_task_handle_t handle)
 {
-    if (!handle) {
-        FFRT_LOGE("handle should not be empty");
+    if (!IS_HANDLE(handle)) {
+        FFRT_LOGE("input task handle is invalid");
         return;
     }
-    CVT_HANDLE_TO_TASKCTX(handle)->DecDeleteRef();
+    CVT_HANDLE_TO_TASK(handle)->DecDeleteRef();
 }
 
 // wait
@@ -362,6 +366,22 @@ void ffrt_wait()
 }
 
 API_ATTRIBUTE((visibility("default")))
+void ffrt_set_cpuworker_num(ffrt_qos_t qos, int num)
+{
+    ffrt::GlobalConfig::Instance().setCpuWorkerNum(static_cast<ffrt::qos>(qos), num);
+}
+
+API_ATTRIBUTE((visibility("default")))
+int ffrt_set_cgroup_attr(ffrt_qos_t qos, ffrt_os_sched_attr *attr)
+{
+    if (!attr) {
+        FFRT_LOGE("attr should not be empty");
+        return -1;
+    }
+    return ffrt::OSAttrManager::Instance()->UpdateSchedAttr(static_cast<ffrt::qos>(qos), attr);
+}
+
+API_ATTRIBUTE((visibility("default")))
 int ffrt_this_task_update_qos(ffrt_qos_t qos)
 {
     return ffrt::this_task::update_qos(static_cast<ffrt::qos>(qos));
@@ -380,7 +400,7 @@ int ffrt_skip(ffrt_task_handle_t handle)
         FFRT_LOGE("input ffrt task handle is invalid.");
         return -1;
     }
-    ffrt::TaskCtx *task = CVT_HANDLE_TO_TASKCTX(handle);
+    ffrt::TaskCtx *task = static_cast<ffrt::TaskCtx*>(CVT_HANDLE_TO_TASK(handle));
     auto exp = ffrt::SkipStatus::SUBMITTED;
     if (__atomic_compare_exchange_n(&task->skipped, &exp, ffrt::SkipStatus::SKIPPED, 0, __ATOMIC_ACQUIRE,
         __ATOMIC_RELAXED)) {

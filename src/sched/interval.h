@@ -53,8 +53,9 @@ public:
 
     uint64_t LeftNs() const
     {
-        int64_t left = absDeadlineNs - AbsNowNs();
-        return left > 0 ? left : 1;
+        uint64_t nowNs = AbsNowNs();
+        uint64_t left = (absDeadlineNs > nowNs) ? (absDeadlineNs - nowNs) : 1;
+        return left;
     }
 
     void Update(uint64_t deadlineUs);
@@ -62,8 +63,8 @@ public:
 private:
     static uint64_t AbsNowNs();
 
-    uint64_t deadlineNs;
-    uint64_t absDeadlineNs;
+    uint64_t deadlineNs = 0;
+    uint64_t absDeadlineNs = 0;
 };
 
 class PerfCtrl {
@@ -155,6 +156,11 @@ private:
 
 class IntervalLoadPredictor {
 public:
+    IntervalLoadPredictor()
+    {
+        cpLoad.resize(1);
+    }
+
     void ResetCPIndex()
     {
         cpLoadIndex = 0;

@@ -107,8 +107,8 @@ private:
     uint64_t GetLoadImpl();
 };
 
-class UserSpaceLoadTracking : public LoadTracking<KernelLoadTracking> {
-    friend class LoadTracking<KernelLoadTracking>;
+class UserSpaceLoadTracking : public LoadTracking<UserSpaceLoadTracking> {
+    friend class LoadTracking<UserSpaceLoadTracking>;
     struct HistPoint;
     using RecordList = typename std::list<TaskSwitchRecord>;
 

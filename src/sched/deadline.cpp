@@ -51,7 +51,7 @@ extern "C" {
 API_ATTRIBUTE((visibility("default")))
 ffrt_qos_interval_t ffrt_qos_interval_create(uint64_t deadline_us, ffrt_qos_t qos)
 {
-    if (qos < ffrt_qos_user_interactive) {
+    if (qos < ffrt_qos_deadline_request || qos > ffrt_qos_user_interactive) {
         FFRT_LOGE("Invalid QoS Interval!");
         return nullptr;
     }
@@ -122,6 +122,7 @@ void ffrt_qos_interval_join(ffrt_qos_interval_t it)
     (*_it)->Join();
 }
 
+API_ATTRIBUTE((visibility("default")))
 void ffrt_qos_interval_leave(ffrt_qos_interval_t it)
 {
     if (!it) {

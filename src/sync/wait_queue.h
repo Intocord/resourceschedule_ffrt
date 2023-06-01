@@ -62,10 +62,9 @@ public:
     spin_mutex wqlock;
     WaitUntilEntry whead;
     using TimePoint = std::chrono::steady_clock::time_point;
-    bool WeTimeoutProc(WaitUntilEntry* wue);
     void SuspendAndWait(mutexPrivate* lk);
-
     bool SuspendAndWaitUntil(mutexPrivate* lk, const TimePoint& tp) noexcept;
+    bool WeNotifyProc(WaitUntilEntry* we);
     void NotifyAll() noexcept;
     void NotifyOne() noexcept;
     void ThreadWait(WaitUntilEntry* wn, mutexPrivate* lk);
@@ -82,17 +81,13 @@ public:
     {
         wqlock.lock();
         while (!empty()) {
-            (void)pop_front();
+            WaitUntilEntry *wue = pop_front();
+            (void)WeNotifyProc(wue);
         }
         wqlock.unlock();
     }
 
 private:
-    TaskWithNode* AllocNode();
-    void FreeNode(TaskWithNode* node);
-
-private:
-    mutable mutex m_lock;
     inline bool empty() const
     {
         return (whead.next == &whead);

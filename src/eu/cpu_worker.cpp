@@ -63,6 +63,7 @@ void CPUWorker::Dispatch(CPUWorker* worker)
             }
         }
 
+        BboxCheckAndFreeze();
         UserSpaceLoadRecord::UpdateTaskSwitch(lastTask, task);
 
         FFRT_LOGD("EU pick task[%lu]", task->gid);

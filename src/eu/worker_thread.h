@@ -99,6 +99,7 @@ public:
         return this->thread;
     }
 
+    void WorkerSetup(WorkerThread* wthread, const QoS& qos);
 private:
     void NativeConfig();
 
