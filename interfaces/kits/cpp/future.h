@@ -18,8 +18,8 @@
 #include <optional>
 #include <chrono>
 #include <cassert>
-#include "task.h"
 #include "condition_variable.h"
+#include "thread.h"
 
 namespace ffrt {
 struct non_copyable {
@@ -36,7 +36,8 @@ template <typename Derived>
 struct shared_state_base : private non_copyable {
     void wait() const noexcept
     {
-        wait_();
+        std::unique_lock lk(this->m_mtx);
+        wait_(lk);
     }
 
     template <typename Rep, typename Period>
@@ -56,9 +57,10 @@ struct shared_state_base : private non_copyable {
     }
 
 protected:
-    void wait_() const noexcept
+    void wait_(std::unique_lock<mutex>& lk) const noexcept
     {
-        ffrt::wait({(char*)this});
+        assert(lk.owns_lock());
+        m_cv.wait(lk, [this] { return get_derived().has_value(); });
     }
 
     mutable mutex m_mtx;
@@ -95,7 +97,8 @@ struct shared_state : shared_state_base<shared_state<R>> {
 
     R& get() noexcept
     {
-        this->wait_();
+        std::unique_lock lk(this->m_mtx);
+        this->wait_(lk);
         assert(m_res.has_value());
         return m_res.value();
     }
@@ -123,7 +126,8 @@ struct shared_state<void> : shared_state_base<shared_state<void>> {
 
     void get() noexcept
     {
-        this->wait_();
+        std::unique_lock lk(this->m_mtx);
+        this->wait_(lk);
         assert(m_hasValue);
     }
 
@@ -145,7 +149,7 @@ class future : private non_copyable {
     template <typename>
     friend struct packaged_task;
 
-    future(std::shared_ptr<detail::shared_state<R>>& state) noexcept : m_state(state)
+    explicit future(std::shared_ptr<detail::shared_state<R>>& state) noexcept : m_state(state)
     {
     }
 
@@ -206,7 +210,7 @@ public:
         std::swap(m_state, rhs.m_state);
     }
 
-    // private:
+private:
     std::shared_ptr<detail::shared_state<R>> m_state;
 };
 
@@ -363,7 +367,8 @@ future<std::invoke_result_t<std::decay_t<F>, std::decay_t<Args>...>> async(F&& f
     using R = std::invoke_result_t<std::decay_t<F>, std::decay_t<Args>...>;
     packaged_task<R(std::decay_t<Args>...)> pt {std::forward<F>(f)};
     auto fut {pt.get_future()};
-    ffrt::submit(std::bind(std::move(pt), std::forward<Args>(args)...), {}, {fut.m_state.get()});
+    auto th = ffrt::thread(std::move(pt), std::forward<Args>(args)...);
+    th.detach();
     return fut;
 }
 } // namespace ffrt

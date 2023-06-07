@@ -189,7 +189,7 @@ class QSimpleAllocator {
     }
 
 public:
-    QSimpleAllocator(std::size_t size = sizeof(T))
+    explicit QSimpleAllocator(std::size_t size = sizeof(T))
     {
         TSize = size;
     }

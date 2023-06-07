@@ -32,6 +32,7 @@ class DelayedWorker {
     std::multimap<time_point_t, DelayedWork> map;
     std::mutex lock;
     std::atomic_int futex;
+    bool exited = false;
 
     void HandleWork(struct timespec** p);
 

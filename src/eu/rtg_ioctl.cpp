@@ -20,6 +20,7 @@
 #include <unistd.h>
 #include <fcntl.h>
 #include <cstring>
+#include <climits>
 #include <sys/syscall.h>
 #include <sys/ioctl.h>
 
@@ -168,8 +169,15 @@ private:
 
 RTGCtrl::RTGCtrl()
 {
-    std::string fileName = "/proc/" + std::to_string(GetTID()) + "/ffrt";
-    fd = open(fileName.c_str(), O_RDWR);
+    char filePath[PATH_MAX];
+
+    std::string fileName = "/proc/self/ffrt";
+    if (realpath(fileName.c_str(), filePath) == nullptr) {
+        FFRT_LOGE("Invalid file Path %s", fileName.c_str());
+        return;
+    }
+
+    fd = open(filePath, O_RDWR);
     if (fd < 0) {
         FFRT_LOGE("Failed to open RTG, Ret %d", fd);
     }

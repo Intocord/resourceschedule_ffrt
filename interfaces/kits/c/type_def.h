@@ -51,6 +51,11 @@ const int ffrt_auto_managed_function_storage_size = 64 + sizeof(ffrt_function_he
 const int ffrt_mutex_storage_size = 128;
 const int ffrt_cnd_storage_size = 512;
 
+typedef enum {
+    ffrt_function_kind_general,
+    ffrt_function_kind_queue
+} ffrt_function_kind_t;
+
 typedef struct {
     uint32_t len;
     const void* const * items;
@@ -93,6 +98,8 @@ typedef struct {
     int shares;
     int latency_nice;
     int uclamp_min;
+    int uclamp_max;
+    int vip_prio;
     char cpumap[MAX_CPUMAP_LENGTH];
 } ffrt_os_sched_attr;
 

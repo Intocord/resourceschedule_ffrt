@@ -26,6 +26,7 @@
 #include "eu/co_routine.h"
 #include "internal_inc/osal.h"
 #include "dfx/log/ffrt_log_api.h"
+#include "dfx/trace/ffrt_trace.h"
 #include "cpp/sleep.h"
 
 namespace ffrt {
@@ -49,6 +50,7 @@ void sleep_until(const time_point_t& to)
 #else
     // be careful about local-var use-after-free here
     std::function<void(WaitEntry*)> cb([](WaitEntry* we) { CoWake(we->task, false); });
+    FFRT_BLOCK_TRACER(ExecuteCtxTask()->gid, slp);
     CoWait([&](TaskCtx* inTask) -> bool { return DelayedWakeup(to, &inTask->fq_we, cb); });
 
 #endif
@@ -68,6 +70,7 @@ void ffrt_yield()
         std::this_thread::yield();
         return;
     }
+    FFRT_BLOCK_TRACER(ffrt::this_task::ExecuteCtxTask()->gid, yld);
     CoWait([](ffrt::TaskCtx* inTask) -> bool {
         CoWake(inTask, false);
         return true;

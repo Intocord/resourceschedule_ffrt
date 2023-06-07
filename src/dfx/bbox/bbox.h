@@ -22,7 +22,7 @@ extern void TaskEnQueuCounterInc(void);
 extern void TaskRunCounterInc(void);
 extern void TaskSwitchCounterInc(void);
 extern void TaskFinishCounterInc(void);
-extern int GetBboxEnableState(void);
+extern unsigned int GetBboxEnableState(void);
 
 // undefine in header for non-inline to explain why stop
 void BboxFreeze();

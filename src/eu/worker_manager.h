@@ -50,7 +50,6 @@ public:
     virtual bool DecWorker() = 0;
     virtual void NotifyTaskAdded(enum qos qos) = 0;
     virtual std::mutex* GetSleepCtl(int qos) = 0;
-    virtual void SetTidToCGroup(const std::string &path, const std::string &name, int32_t pid) = 0;
 
     WorkerGroupCtl* GetGroupCtl()
     {

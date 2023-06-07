@@ -32,7 +32,7 @@ FFRT_C_API ffrt_deps_t *ffrt_tls_deps_base(const void *start, const void *arg1, 
 #define ffrt_deps(...) ffrt_tls_deps_base((const void *)NULL, ##__VA_ARGS__, (const void *)NULL)
 
 // submit
-FFRT_C_API void *ffrt_alloc_auto_free_function_storage_base();
+FFRT_C_API void *ffrt_alloc_auto_managed_function_storage_base(ffrt_function_kind_t kind);
 FFRT_C_API void ffrt_submit_base(ffrt_function_header_t *f, const ffrt_deps_t *in_deps, const ffrt_deps_t *out_deps,
     const ffrt_task_attr_t *attr);
 FFRT_C_API ffrt_task_handle_t ffrt_submit_h_base(ffrt_function_header_t *f, const ffrt_deps_t *in_deps,
@@ -46,4 +46,7 @@ FFRT_C_API int ffrt_skip(ffrt_task_handle_t handle);
 FFRT_C_API void ffrt_wait_deps_without_copy_base(const ffrt_deps_t *deps);
 FFRT_C_API void ffrt_wait_deps(const ffrt_deps_t *deps);
 FFRT_C_API void ffrt_wait();
+
+// config
+FFRT_C_API int ffrt_set_cgroup_attr(ffrt_qos_t qos, ffrt_os_sched_attr *attr);
 #endif
