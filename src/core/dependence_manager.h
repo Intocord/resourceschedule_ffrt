@@ -55,14 +55,14 @@ inline bool outsDeDup(std::vector<const void *> &outsNoDup, const ffrt_deps_t *o
     return true;
 }
 
-inline void insDeDup(std::vector<const void *> &insNoDup, std::vector<const void *> &outsNoDup,
+inline void insDeDup(std::vector<TaskCtx*> &in_handles, std::vector<const void *> &insNoDup, std::vector<const void *> &outsNoDup,
     const ffrt_deps_t *ins)
 {
     for (uint32_t i = 0; i < ins->len; i++) {
         if (std::find(outsNoDup.begin(), outsNoDup.end(), ins->items[i].ptr) == outsNoDup.end()) {
             if ((ins->items[i].type) > 0) {
                 ((ffrt::TaskCtx*)(ins->items[i].ptr))->IncDeleteRef();
-                insDeDup.emplace_back((ffrt::TaskCtx*)(ins->items[i]));
+                in_handles.emplace_back((ffrt::TaskCtx*)(ins->items[i].ptr));
             }
             insNoDup.push_back(ins->items[i].ptr);
         }
@@ -177,7 +177,7 @@ public:
                     o.first->AddProducer(task);
                 }
             }
-
+            task->in_handles.swap(in_handles);
             if (task->depRefCnt != 0) {
                 FFRT_BLOCK_TRACER(task->gid, dep);
                 return;
