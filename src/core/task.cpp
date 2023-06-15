@@ -240,7 +240,7 @@ void ffrt_task_handle_destroy(ffrt_task_handle_t handle)
         FFRT_LOGE("input task handle is invalid");
         return;
     }
-    CVT_HANDLE_TO_TASK(handle)->DecDeleteRef();
+    ((ffrt::TaskCtx*)(handle))->DecDeleteRef();
 }
 
 // wait
@@ -320,7 +320,7 @@ int ffrt_skip(ffrt_task_handle_t handle)
         FFRT_LOGE("input ffrt task handle is invalid.");
         return -1;
     }
-    ffrt::TaskCtx *task = static_cast<ffrt::TaskCtx*>(CVT_HANDLE_TO_TASK(handle));
+    ffrt::TaskCtx *task = static_cast<ffrt::TaskCtx*>(handle);
     auto exp = ffrt::SkipStatus::SUBMITTED;
     if (__atomic_compare_exchange_n(&task->skipped, &exp, ffrt::SkipStatus::SKIPPED, 0, __ATOMIC_ACQUIRE,
         __ATOMIC_RELAXED)) {
