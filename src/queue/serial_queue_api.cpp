@@ -159,7 +159,7 @@ ffrt_task_handle_t ffrt_queue_submit_h(ffrt_queue_t queue, ffrt_function_header_
     uint64_t delayUs = (attr == nullptr) ? 0 : ffrt_task_attr_get_delay(attr);
     SerialTask* task = ffrt_queue_submit_base(queue, f, true, delayUs);
     FFRT_COND_DO_ERR((task == nullptr), return nullptr, "failed to submit serial task");
-    return (void*)task;
+    return static_cast<ffrt_task_handle_t>(task);
 }
 
 API_ATTRIBUTE((visibility("default")))
