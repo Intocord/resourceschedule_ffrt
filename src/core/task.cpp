@@ -236,7 +236,7 @@ ffrt_task_handle_t ffrt_submit_h_base(ffrt_function_header_t *f, const ffrt_deps
 API_ATTRIBUTE((visibility("default")))
 void ffrt_task_handle_destroy(ffrt_task_handle_t handle)
 {
-    if (!IS_HANDLE(handle)) {
+    if (!handle) {
         FFRT_LOGE("input task handle is invalid");
         return;
     }
@@ -316,7 +316,7 @@ uint64_t ffrt_this_task_get_id()
 API_ATTRIBUTE((visibility("default")))
 int ffrt_skip(ffrt_task_handle_t handle)
 {
-    if (IS_HANDLE(handle) == 0) {
+    if (!handle) {
         FFRT_LOGE("input ffrt task handle is invalid.");
         return -1;
     }

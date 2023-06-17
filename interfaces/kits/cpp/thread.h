@@ -95,7 +95,7 @@ public:
 
     void join() noexcept
     {
-        ffrt::wait({is_joinable.get()});
+        ffrt::wait({ffrt_dependence_data, is_joinable.get()});
         *is_joinable = false;
     }
 

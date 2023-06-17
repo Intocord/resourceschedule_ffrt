@@ -132,7 +132,7 @@ private:
 };
 
 struct dependence : ffrt_dependence_t {
-    dependence(dependence d)
+    dependence(const void* d)
     {
         type = ffrt_dependence_data;
         ptr = d;
