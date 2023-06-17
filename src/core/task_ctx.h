@@ -53,7 +53,7 @@ struct TaskCtx : public TaskDeleter {
     const uint64_t rank = 0x0;
     std::unordered_set<VersionCtx*> ins;
     std::unordered_set<VersionCtx*> outs;
-    std::unordered_set<TaskCtx*> in_handles;
+    std::vector<TaskCtx*> in_handles;
     CoRoutine* coRoutine = nullptr;
     std::vector<std::string> traceTag;
 

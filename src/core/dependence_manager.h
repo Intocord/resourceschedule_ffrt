@@ -123,7 +123,7 @@ public:
 
         // signature去重：2）ins去重（不影响功能，skip）；3）ins不和outs重复（当前不支持weak signature）
         if (ins) {
-            insDeDup(insNoDup, outsNoDup, ins);
+            insDeDup(in_handles, insNoDup, outsNoDup, ins);
         }
 
         // 2.1 Create task ctx
