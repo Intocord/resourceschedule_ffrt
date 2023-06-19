@@ -202,8 +202,8 @@ void ffrt_submit_base(ffrt_function_header_t *f, const ffrt_deps_t *in_deps, con
     // task after delay
     ffrt_task_handle_t delay_handle;
     ffrt::create_delay_deps(delay_handle, in_deps, out_deps, p);
-    std::vector<const void *> deps = {delay_handle};
-    ffrt_deps_t delay_deps{static_cast<uint32_t>(deps.size()), {ffrt_dependence_data, deps.data()}};
+    std::vector<ffrt_dependence_t> deps = {ffrt_dependence_task, delay_handle};
+    ffrt_deps_t delay_deps{static_cast<uint32_t>(deps.size()), deps.data()};
     ffrt::submit_impl<0>(handle, f, &delay_deps, nullptr, p);
     ffrt_task_handle_destroy(delay_handle);
 }
@@ -226,8 +226,8 @@ ffrt_task_handle_t ffrt_submit_h_base(ffrt_function_header_t *f, const ffrt_deps
     // task after delay
     ffrt_task_handle_t delay_handle;
     ffrt::create_delay_deps(delay_handle, in_deps, out_deps, p);
-    std::vector<const void *> deps = {delay_handle};
-    ffrt_deps_t delay_deps{static_cast<uint32_t>(deps.size()), {ffrt_dependence_data, deps.data()}};
+    std::vector<ffrt_dependence_t> deps = {ffrt_dependence_task, delay_handle};
+    ffrt_deps_t delay_deps{static_cast<uint32_t>(deps.size()), deps.data()};
     ffrt::submit_impl<1>(handle, f, &delay_deps, nullptr, p);
     ffrt_task_handle_destroy(delay_handle);
     return handle;
@@ -240,7 +240,7 @@ void ffrt_task_handle_destroy(ffrt_task_handle_t handle)
         FFRT_LOGE("input task handle is invalid");
         return;
     }
-    ((ffrt::TaskCtx*)(handle))->DecDeleteRef();
+    static_cast<ffrt::TaskCtx*>(handle)->DecDeleteRef();
 }
 
 // wait
@@ -251,11 +251,11 @@ void ffrt_wait_deps(const ffrt_deps_t *deps)
         FFRT_LOGE("deps should not be empty");
         return;
     }
-    std::vector<const void *> v(deps->len);
+    std::vector<ffrt_dependence_t> v(deps->len);
     for (uint64_t i = 0; i < deps->len; ++i) {
-        v[i] = deps->items[i].ptr;
+        v[i] = deps->items[i];
     }
-    ffrt_deps_t d = { deps->len, {ffrt_dependence_data, v.data()} };
+    ffrt_deps_t d = { deps->len, v.data() };
     ffrt::DependenceManager::Instance()->onWait(&d);
 }
 

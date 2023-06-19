@@ -37,15 +37,13 @@
 namespace ffrt {
 #define OFFSETOF(TYPE, MEMBER) (reinterpret_cast<size_t>(&((reinterpret_cast<TYPE *>(0))->MEMBER)))
 
-constexpr uint64_t handle_bit_mask = 48;
-
 using TaskCtxAllocator = SimpleAllocator<TaskCtx>;
 
 inline bool outsDeDup(std::vector<const void *> &outsNoDup, const ffrt_deps_t *outs)
 {
     for (uint32_t i = 0; i < outs->len; i++) {
         if (std::find(outsNoDup.begin(), outsNoDup.end(), outs->items[i].ptr) == outsNoDup.end()) {
-            if ((outs->items[i].type) > 0) {
+            if ((outs->items[i].type) == ffrt_dependence_task) {
                 FFRT_LOGE("handle can't be used as out dependence");
                 return false;
             }
@@ -55,12 +53,12 @@ inline bool outsDeDup(std::vector<const void *> &outsNoDup, const ffrt_deps_t *o
     return true;
 }
 
-inline void insDeDup(std::vector<TaskCtx*> &in_handles, std::vector<const void *> &insNoDup, std::vector<const void *> &outsNoDup,
-    const ffrt_deps_t *ins)
+inline void insDeDup(std::vector<TaskCtx*> &in_handles, std::vector<const void *> &insNoDup,
+    std::vector<const void *> &outsNoDup, const ffrt_deps_t *ins)
 {
     for (uint32_t i = 0; i < ins->len; i++) {
         if (std::find(outsNoDup.begin(), outsNoDup.end(), ins->items[i].ptr) == outsNoDup.end()) {
-            if ((ins->items[i].type) > 0) {
+            if ((ins->items[i].type) == ffrt_dependence_task) {
                 ((ffrt::TaskCtx*)(ins->items[i].ptr))->IncDeleteRef();
                 in_handles.emplace_back((ffrt::TaskCtx*)(ins->items[i].ptr));
             }
@@ -140,7 +138,7 @@ public:
 #endif
         if (WITH_HANDLE != 0) {
             task->IncDeleteRef();
-            handle = task;
+            handle = static_cast<ffrt_task_handle_t>(task);
             outsNoDup.push_back(handle); // handle作为任务的输出signature
         }
         QoS qos = (attr == nullptr ? QoS() : QoS(attr->qos_));
