@@ -203,7 +203,7 @@ void ffrt_submit_base(ffrt_function_header_t *f, const ffrt_deps_t *in_deps, con
     ffrt_task_handle_t delay_handle;
     ffrt::create_delay_deps(delay_handle, in_deps, out_deps, p);
     std::vector<const void *> deps = {delay_handle};
-    ffrt_deps_t delay_deps{static_cast<uint32_t>(deps.size()), deps.data()};
+    ffrt_deps_t delay_deps{static_cast<uint32_t>(deps.size()), {ffrt_dependence_data, deps.data()}};
     ffrt::submit_impl<0>(handle, f, &delay_deps, nullptr, p);
     ffrt_task_handle_destroy(delay_handle);
 }
@@ -227,7 +227,7 @@ ffrt_task_handle_t ffrt_submit_h_base(ffrt_function_header_t *f, const ffrt_deps
     ffrt_task_handle_t delay_handle;
     ffrt::create_delay_deps(delay_handle, in_deps, out_deps, p);
     std::vector<const void *> deps = {delay_handle};
-    ffrt_deps_t delay_deps{static_cast<uint32_t>(deps.size()), deps.data()};
+    ffrt_deps_t delay_deps{static_cast<uint32_t>(deps.size()), {ffrt_dependence_data, deps.data()}};
     ffrt::submit_impl<1>(handle, f, &delay_deps, nullptr, p);
     ffrt_task_handle_destroy(delay_handle);
     return handle;
@@ -253,9 +253,9 @@ void ffrt_wait_deps(const ffrt_deps_t *deps)
     }
     std::vector<const void *> v(deps->len);
     for (uint64_t i = 0; i < deps->len; ++i) {
-        v[i] = deps->items[i];
+        v[i] = deps->items[i].ptr;
     }
-    ffrt_deps_t d = { deps->len, v.data() };
+    ffrt_deps_t d = { deps->len, {ffrt_dependence_data, v.data()} };
     ffrt::DependenceManager::Instance()->onWait(&d);
 }
 

@@ -72,7 +72,7 @@ typedef struct {
 
 typedef struct {
     uint32_t len;
-    const ffrt_dependence_t * items;
+    const ffrt_dependence_t* items;
 } ffrt_deps_t;
 
 typedef struct {
