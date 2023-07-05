@@ -143,8 +143,8 @@ typedef void* ffrt_config_t;
 
 // 该任务仅在libuv中提交
 typedef struct ffrt_executor_task {
-    uintprt_t type; // 0: TaskCtx, 1: rust task, User Space Address: libuv work
-    uintprt_t reserved[2];
+    uintptr_t type; // 0: TaskCtx, 1: rust task, User Space Address: libuv work
+    uintptr_t reserved[2];
     void* wq[2];
 } ffrt_executor_task_t;
 

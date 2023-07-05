@@ -191,7 +191,7 @@ public:
 
     void onSubmitUV(ffrt_executor_task_t* task, const task_attr_private* attr)
     {
-        FFRT_TRACE_SCOPE(1, onSubmit);
+        FFRT_TRACE_SCOPE(1, onSubmitUV);
 #ifdef FFRT_BBOX_ENABLE
         TaskSubmitCounterInc();
 #endif

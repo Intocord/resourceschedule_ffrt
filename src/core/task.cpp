@@ -354,7 +354,7 @@ void ffrt_executor_task_register_func(ffrt_executor_task_func func, const char* 
 }
 
 API_ATTRIBUTE((visibility("default")))
-void ffrt_executor_task_cancel(ffrt_executor_task_t *task, const ffrt_qos_t qos)
+int ffrt_executor_task_cancel(ffrt_executor_task_t *task, const ffrt_qos_t qos)
 {
     ffrt::QoS _qos = ffrt::QoS(qos);
 

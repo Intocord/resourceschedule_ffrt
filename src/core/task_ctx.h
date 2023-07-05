@@ -46,7 +46,7 @@ TaskCtx 必须是数据结构ffrt_executor_task_t的子类
 struct TaskCtx : public TaskDeleter {
     TaskCtx(const task_attr_private* attr,
         TaskCtx* parent, const uint64_t& id, const char *identity = nullptr, const QoS& qos = QoS());
-    uintprt_t type = 0;
+    uintptr_t type = 0;
     TaskCtx* parent = nullptr;
     CoRoutine* coRoutine = nullptr;
     WaitEntry fq_we; // used on fifo fast que

@@ -67,7 +67,7 @@ public:
         return fifoQue[static_cast<size_t>(qos)];
     }
 
-    bool InsertNode(LinkedList* node, const Qos qos)
+    bool InsertNode(LinkedList* node, const QoS qos)
     {
         auto level = qos_default;
         if (node != nullptr) {
@@ -76,15 +76,15 @@ public:
                 return false;
             }
         }
-        auto lock = ExecuteUnit::Instance().GetSleepCtl(leave);
+        auto lock = ExecuteUnit::Instance().GetSleepCtl(level);
         lock->lock();
         fifoQue[static_cast<size_t>(level)].WakeupNode(node);
         lock->unlock();
-        ExecuteUnit::Instance()::NotifyTaskAdded(level);
+        ExecuteUnit::Instance().NotifyTaskAdded(level);
         return true;
     }
 
-    bool RemoveNode(LinkedList* node, const Qos qos)
+    bool RemoveNode(LinkedList* node, const QoS qos)
     {
         auto level = qos_default;
         if (node != nullptr) {
@@ -93,7 +93,7 @@ public:
                 return false;
             }
         }
-        auto lock = ExecuteUnit::Instance().GetSleepCtl(leave);
+        auto lock = ExecuteUnit::Instance().GetSleepCtl(level);
         lock->lock();
         if (node->Empty()) {
             lock->unlock();

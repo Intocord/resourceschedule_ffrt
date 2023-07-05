@@ -69,6 +69,7 @@ public:
     {
         return func_map[name];
     }
+
 private:
     FuncManager()
     {

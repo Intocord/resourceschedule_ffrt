@@ -42,7 +42,7 @@ void CPUWorker::Run(TaskCtx* task)
 void CPUWorker::Run(ffrt_executor_task_t* data)
 {
     ffrt_executor_task_func func = FuncManager::Instance()->getFunc("uv");
-    if (func = nullptr) {
+    if (func == nullptr) {
         FFRT_LOGE("func is nullptr");
         return;
     }
