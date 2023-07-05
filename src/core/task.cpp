@@ -29,6 +29,7 @@
 #include "eu/osattr_manager.h"
 #include "dfx/log/ffrt_log_api.h"
 #include "queue/serial_task.h"
+#include "eu/cpu_manager_interface.h"
 
 namespace ffrt {
 template <int WITH_HANDLE>
@@ -208,7 +209,6 @@ void ffrt_submit_base(ffrt_function_header_t *f, const ffrt_deps_t *in_deps, con
     ffrt_task_handle_destroy(delay_handle);
 }
 
-API_ATTRIBUTE((visibility("default")))
 ffrt_task_handle_t ffrt_submit_h_base(ffrt_function_header_t *f, const ffrt_deps_t *in_deps,
     const ffrt_deps_t *out_deps, const ffrt_task_attr_t *attr)
 {
@@ -328,6 +328,39 @@ int ffrt_skip(ffrt_task_handle_t handle)
     }
     FFRT_LOGE("skip task [%lu] faild", task->gid);
     return 1;
+}
+
+API_ATTRIBUTE((visibility("default")))
+void ffrt_executor_task_submit(ffrt_executor_task_t *task, const ffrt_task_attr_t *attr)
+{
+    if (!task) {
+        FFRT_LOGE("function handler should not be empty");
+        return;
+    }
+    ffrt::task_attr_private *p = reinterpret_cast<ffrt::task_attr_private *>(const_cast<ffrt_task_attr_t *>(attr));
+    if (likely(attr == nullptr || ffrt_task_attr_get_delay(attr) == 0)) {
+        ffrt::DependenceManager::Instance()->onSubmitUV(task, p);
+        return;
+    }
+    FFRT_LOGE("uv function not supports delay");
+    return;
+}
+
+API_ATTRIBUTE((visibility("default")))
+void ffrt_executor_task_register_func(ffrt_executor_task_func func, const char* name)
+{
+    ffrt::FuncManager* func_mg = ffrt::FuncManager::Instance();
+    func_mg->insert(std::string(name), func);
+}
+
+API_ATTRIBUTE((visibility("default")))
+void ffrt_executor_task_cancel(ffrt_executor_task_t *task, const ffrt_qos_t qos)
+{
+    ffrt::QoS _qos = ffrt::QoS(qos);
+
+    ffrt::LinkedList* node = (ffrt::LinkedList *)(&task->wq);
+    ffrt::FFRTScheduler* sch = ffrt::FFRTScheduler::Instance();
+    return (int)(sch->RemoveNode(node, _qos));
 }
 #ifdef __cplusplus
 }
