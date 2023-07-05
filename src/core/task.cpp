@@ -209,6 +209,7 @@ void ffrt_submit_base(ffrt_function_header_t *f, const ffrt_deps_t *in_deps, con
     ffrt_task_handle_destroy(delay_handle);
 }
 
+API_ATTRIBUTE((visibility("default")))
 ffrt_task_handle_t ffrt_submit_h_base(ffrt_function_header_t *f, const ffrt_deps_t *in_deps,
     const ffrt_deps_t *out_deps, const ffrt_task_attr_t *attr)
 {
