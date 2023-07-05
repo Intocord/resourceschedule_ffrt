@@ -72,6 +72,7 @@ void CPUWorker::Dispatch(CPUWorker* worker)
                 break;
             }
         }
+
         BboxCheckAndFreeze();
         UserSpaceLoadRecord::UpdateTaskSwitch(lastTask, task);
 
