@@ -135,7 +135,7 @@ typedef struct {
     uint32_t storage[(ffrt_cond_storage_size + sizeof(uint32_t) - 1) / sizeof(uint32_t)];
 } ffrt_cond_t;
 
-#define MAX_CPUMAP_LENGTH 100 // this is in c and code style
+const unsigned int MAX_CPUMAP_LENGTH = 100; // this is in c and code style
 typedef struct {
     int shares;
     int latency_nice;
@@ -161,6 +161,8 @@ typedef enum {
 typedef void* ffrt_sys_event_handle_t;
 
 typedef void* ffrt_config_t;
+
+typedef void* ffrt_thrd_t;
 
 // 该任务仅在libuv中提交
 typedef struct ffrt_executor_task {
