@@ -44,6 +44,7 @@ set(FFRT_INNER_API_PATH ${PROJECT_SOURCE_DIR}/interfaces/inner_api)
 set(FFRT_API_PATH ${PROJECT_SOURCE_DIR}/interfaces/kits)
 set(FFRT_BUILD_PATH ${PROJECT_SOURCE_DIR}/build)
 set(ROOT_PATH ${PROJECT_SOURCE_DIR}/../../../../)
+set(INNER_API_PATH ${PROJECT_SOURCE_DIR}/../api)
 
 #compiler flags
 if(FFRT_SANITIZE STREQUAL address)
@@ -59,6 +60,7 @@ set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++17 -g -O2 -fPIC")
 include_directories(${FFRT_API_PATH})
 include_directories(${FFRT_INNER_API_PATH})
 include_directories(${FFRT_CODE_PATH})
+include_directories(${INNER_API_PATH})
 
 message(STATUS "CMAKE_BUILD_TYPE: " ${CMAKE_BUILD_TYPE})
 message(STATUS "FFRT_BBOX_ENABLE: " ${FFRT_BBOX_ENABLE})

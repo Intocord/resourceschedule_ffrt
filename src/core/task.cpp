@@ -138,8 +138,7 @@ void ffrt_task_attr_set_qos(ffrt_task_attr_t *attr, ffrt_qos_t qos)
         FFRT_LOGE("attr should be a valid address");
         return;
     }
-    ffrt::QoS _qos = ffrt::QoS(qos);
-    (reinterpret_cast<ffrt::task_attr_private *>(attr))->qos_ = static_cast<ffrt::qos>(_qos());
+    (reinterpret_cast<ffrt::task_attr_private *>(attr))->qos_map = ffrt::QoSMap(qos);
 }
 
 API_ATTRIBUTE((visibility("default")))
@@ -147,10 +146,10 @@ ffrt_qos_t ffrt_task_attr_get_qos(const ffrt_task_attr_t *attr)
 {
     if (!attr) {
         FFRT_LOGE("attr should be a valid address");
-        return ffrt_qos_default;
+        return static_cast<int>(ffrt_qos_default);
     }
     ffrt_task_attr_t *p = const_cast<ffrt_task_attr_t *>(attr);
-    return static_cast<ffrt_qos_t>((reinterpret_cast<ffrt::task_attr_private *>(p))->qos_);
+    return (reinterpret_cast<ffrt::task_attr_private *>(p))->qos_map.m_qos;
 }
 
 API_ATTRIBUTE((visibility("default")))
@@ -378,37 +377,32 @@ void ffrt_wait()
 }
 
 API_ATTRIBUTE((visibility("default")))
-void ffrt_set_cpuworker_num(ffrt_qos_t qos, int num)
-{
-    ffrt::GlobalConfig::Instance().setCpuWorkerNum(static_cast<ffrt::qos>(qos), num);
-}
-
-API_ATTRIBUTE((visibility("default")))
 int ffrt_set_cgroup_attr(ffrt_qos_t qos, ffrt_os_sched_attr *attr)
 {
     if (!attr) {
         FFRT_LOGE("attr should not be empty");
         return -1;
     }
-    return ffrt::OSAttrManager::Instance()->UpdateSchedAttr(static_cast<ffrt::qos>(qos), attr);
+    ffrt::QoS _qos = ffrt::Qos(ffrt::QoSMap(qos).m_qos);
+    return ffrt::OSAttrManager::Instance()->UpdateSchedAttr(_qos, attr);
 }
 
 API_ATTRIBUTE((visibility("default")))
-int ffrt_this_task_update_qos(ffrt_qos_t qos_)
+int ffrt_this_task_update_qos(int qos_)
 {
-    auto qos = static_cast<ffrt::qos>(qos_);
+    ffrt::QoS _qos = ffrt::QoS(ffrt::QoSMap(qos).m_qos);
     auto curTask = ffrt::ExecuteCtx::Cur()->task;
     if (curTask == nullptr) {
         FFRT_LOGW("task is nullptr");
         return 1;
     }
 
-    if (qos == curTask->qos) {
+    if (_qos() == curTask->qos) {
         FFRT_LOGW("the target qos is euqal to current qos, no need update");
         return 0;
     }
 
-    curTask->ChargeQoSSubmit(qos);
+    curTask->SetQos(_qos);
     ffrt_yield();
 
     return 0;
