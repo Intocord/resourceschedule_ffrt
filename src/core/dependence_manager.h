@@ -195,6 +195,14 @@ public:
 #ifdef FFRT_BBOX_ENABLE
         TaskSubmitCounterInc();
 #endif
+    }
+
+    void onSubmitUV(ffrt_executor_task_t *task, const task_attr_private *attr)
+    {
+        FFRT_TRACE_SCOPE(1, onSubmit);
+#ifdef FFRT_BBOX_ENABLE
+        TaskSubmitCounterInc();
+#endif
         QoS qos = (attr == nullptr ? QoS() : QoS(attr->qos_));
 
         LinkedList* node = (LinkedList *)(&task->wq);
