@@ -17,59 +17,79 @@
 #define FFRT_QOS_H
 
 #include "ffrt.h"
+#include "qos_def.h"
 
 namespace ffrt {
+#define CAL_INNER_QOS(qos) ((qos) - ffrt_inner_qos_begin + ffrt_qos_max + 1)
+#define CAL_CUSTOM_QOS(qos) ((qos) - ffrt_qos_custom_begin + 1 + CAL_INNER_QOS(ffrt_inner_qos_max))
+struct QoSMap {
+    QoSMap(int _qos = qos_default)
+    {
+        if (_qos <= qos_inherit) {
+            m_qos = qos_inherit;
+        } else if (_qos >= qos_background && _qos <= qos_max) {
+            m_qos = _qos;
+        } else if (_qos >= qos_inner_begin && _qos <= qos_inner_max) {
+            m_qos = CAL_INNER_QOS(_qos);
+        } else if (_qos >= qos_custom_begin && _qos <= qos_custom_max) {
+            m_qos = CAL_CUSTOM_QOS(_qos);
+        } else {
+            m_qos = qos_default;
+        }
+    }
+    int m_qos
+}
 class QoS {
 public:
-    QoS(enum qos qos = qos_default)
+    QoS(int qos = qos_default)
     {
         if (qos < qos_inherit) {
             qos = qos_inherit;
-        } else if (qos > qos_defined_ive) {
-            qos = qos_defined_ive;
+        } else if (qos > CAL_CUSTOM_QOS(qos_custom_max)) {
+            qos = CAL_CUSTOM_QOS(qos_custom_max);
         }
-
-        this->qos = qos;
+        qos_ = qos;
     }
 
-    QoS(const QoS& qos) : qos(qos.qos)
+    QoS(const QoSMap& qosattr)
+    {
+        qos_ = qosattr.m_qos;
+    }
+
+    QoS(const QoS& qos) : qos_(qos())
     {
     }
 
-    QoS(int qos) : QoS(static_cast<enum qos>(qos))
+    int operator()() const
     {
+        return qos_;
     }
 
-    enum qos operator()() const
+    QoS& operator=(int qos)
     {
-        return qos;
-    }
-
-    QoS& operator=(enum qos qos)
-    {
-        this->qos = qos;
+        qos_ = qos;
         return *this;
     }
 
     QoS& operator=(const QoS& qos)
     {
         if (this != &qos) {
-            this->qos = qos.qos;
+            qos_ = qos();
         }
         return *this;
     }
 
-    bool operator==(enum qos qos) const
+    bool operator==(int qos) const
     {
-        return this->qos == qos;
+        return qos_ = qos();
     }
 
     bool operator==(const QoS& qos) const
     {
-        return this->qos == qos.qos;
+        return qos_ = qos();
     }
 
-    bool operator!=(enum qos qos) const
+    bool operator!=(int qos) const
     {
         return !(*this == qos);
     }
@@ -81,7 +101,7 @@ public:
 
     operator int() const
     {
-        return static_cast<int>(qos);
+        return qos_;
     }
 
     static constexpr int Min()
@@ -91,11 +111,11 @@ public:
 
     static constexpr int Max()
     {
-        return qos_defined_ive + 1;
+        return CAL_CUSTOM_QOS(qos_custom_max) + 1;
     }
 
 private:
-    enum qos qos;
+    int qos_;
 };
 }; // namespace ffrt
 #endif

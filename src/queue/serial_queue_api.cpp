@@ -74,8 +74,7 @@ API_ATTRIBUTE((visibility("default")))
 void ffrt_queue_attr_set_qos(ffrt_queue_attr_t* attr, ffrt_qos_t qos)
 {
     FFRT_COND_DO_ERR((attr == nullptr), return, "input invalid, attr == nullptr");
-    ffrt::QoS _qos = ffrt::QoS(qos);
-    (reinterpret_cast<ffrt::task_attr_private*>(attr))->qos_ = static_cast<ffrt::qos>(_qos());
+    (reinterpret_cast<ffrt::task_attr_private*>(attr))->qos_map = qos;
 }
 
 API_ATTRIBUTE((visibility("default")))
@@ -83,7 +82,7 @@ ffrt_qos_t ffrt_queue_attr_get_qos(const ffrt_queue_attr_t* attr)
 {
     FFRT_COND_DO_ERR((attr == nullptr), return ffrt_qos_default, "input invalid, attr == nullptr");
     ffrt_queue_attr_t* p = const_cast<ffrt_queue_attr_t*>(attr);
-    return static_cast<ffrt_qos_t>((reinterpret_cast<ffrt::task_attr_private*>(p))->qos_);
+    return (reinterpret_cast<ffrt::task_attr_private*>(p))->qos_map.m_qos;
 }
 
 API_ATTRIBUTE((visibility("default")))
@@ -127,7 +126,7 @@ ffrt_queue_t ffrt_queue_create(ffrt_queue_type_t type, const char* name, const f
     FFRT_COND_DO_ERR((type != ffrt_queue_serial), return nullptr, "input invalid, type unsupport");
     FFRT_COND_DO_ERR((attr == nullptr), return nullptr, "input invalid, attr == nullptr");
 
-    ffrt::qos qos = static_cast<ffrt::qos>(ffrt_queue_attr_get_qos(attr));
+    int qos = ffrt_queue_attr_get_qos(attr);
     shared_ptr<SerialLooper> looper =
         make_shared<SerialLooper>(name, qos, ffrt_queue_attr_get_timeout(attr), ffrt_queue_attr_get_timeoutCb(attr));
     FFRT_COND_DO_ERR((looper == nullptr), return nullptr, "failed to construct SerialLooper");
