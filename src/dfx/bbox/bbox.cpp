@@ -316,7 +316,7 @@ std::string SaveTaskCounterInfo(void)
     } else {
         ss << "TaskRunCounter is not equal to TaskSwitchCounter + TaskFinishCounter" << std::endl;
     }
-    return ss.str()
+    return ss.str();
 }
 
 std::string SaveWorkerStatusInfo(void)
@@ -324,7 +324,7 @@ std::string SaveWorkerStatusInfo(void)
     std::ostringstream ss;
     WorkerGroupCtl* workerGroup = ExecuteUnit::Instance().GetGroupCtl();
     ss << "<<<=== woker status ===>>>" << std::endl;
-    ffrt::QoS _qos = ffrt:QoS(static_cast<int>(qos_custom_max));
+    ffrt::QoS _qos = ffrt::QoS(static_cast<int>(qos_custom_max));
     for (int i = 0; i < _qos() + 1; i++) {
         std::unique_lock lock(workerGroup[i].tgMutex);
         for (auto& thread : workerGroup[i].threads) {
@@ -370,9 +370,20 @@ std::string SaveTaskStatusInfo(void)
 {
     std::string ffrtStackInfo;
     std::ostringstream ss;
-    audo unfree = SimpleAllocator<TaskCtx>::getUnfreedMem();
+    auto unfree = SimpleAllocator<TaskCtx>::getUnfreedMem();
     auto apply = [&](const char* tag, const std::function<bool(TaskCtx*)>& filter) {
         decltype(unfree) tmp;
+        for (auto t : unfree) {
+            if (filter(t)) {
+                tmp.emplace_back(t);
+            }
+        }
+
+        if (tmp.size() > 0) {
+            ss << "<<<=== " << tag << "===>>>" << std::endl;
+            ffrtStackInfo += ss.str();
+        }
+        size_t idx = 1;
         for (auto t : tmp) {
             ss.str("");
             ss << "<" << idx++ << "/" << tmp.size() << ">" << t->gid << "qos"
