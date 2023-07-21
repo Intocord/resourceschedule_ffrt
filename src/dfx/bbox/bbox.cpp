@@ -323,7 +323,7 @@ std::string SaveWorkerStatusInfo(void)
 {
     std::ostringstream ss;
     WorkerGroupCtl* workerGroup = ExecuteUnit::Instance().GetGroupCtl();
-    ss << "<<<=== woker status ===>>>" << std::endl;
+    ss << "<<<=== worker status ===>>>" << std::endl;
     ffrt::QoS _qos = ffrt::QoS(static_cast<int>(qos_custom_max));
     for (int i = 0; i < _qos() + 1; i++) {
         std::unique_lock lock(workerGroup[i].tgMutex);
@@ -331,21 +331,21 @@ std::string SaveWorkerStatusInfo(void)
             TaskCtx* t = thread.first->curTask;
             if (t == nullptr) {
                 ss << "qos " << i << ": worker tid " << thread.first->Id()
-                   << "is running nothing" << std::endl;
+                   << " is running nothing" << std::endl;
                 continue;
             }
             ss << "qos " << i << ": worker tid " << thread.first->Id()
-               << "is running task id " << t->gid << " name " << t->label.c_str() << std::endl;
+               << " is running task id " << t->gid << " name " << t->label.c_str() << std::endl;
         }
     }
     return ss.str();
 }
 
-std::string SaveReadyQueueStatusInfo(void)
+std::string SaveReadyQueueStatusInfo()
 {
     std::ostringstream ss;
     ss << "<<<=== ready queue status ===>>>" << std::endl;
-    ffrt::QoS _qos = ffrt:QoS(static_cast<int>(qos_custom_max));
+    ffrt::QoS _qos = ffrt::QoS(static_cast<int>(qos_custom_max));
     for (int i = 0; i < _qos() + 1; i++) {
         int nt = FFRTScheduler::Instance()->GetScheduler(QoS(i)).RQSize();
         if (!nt) {
@@ -359,7 +359,7 @@ std::string SaveReadyQueueStatusInfo(void)
                    << " null" << std::endl;
                 continue;
             }
-            ss << "qos " << (i + 1) << ": ready queue task " << j << "/" << nt << "> id"
+            ss << "qos " << (i + 1) << ": ready queue task <" << j << "/" << nt << "> id"
                << t->gid << " name " << t->label.c_str() << std::endl;
         }
     }
@@ -387,7 +387,7 @@ std::string SaveTaskStatusInfo(void)
         for (auto t : tmp) {
             ss.str("");
             ss << "<" << idx++ << "/" << tmp.size() << ">" << t->gid << "qos"
-               << t-qos() << "name" << t->label.c_str() << std::endl;
+               << t->qos() << "name" << t->label.c_str() << std::endl;
             ffrtStackInfo += ss.str();
             if (t->coRoutine && (t->coRoutine->status.load() == static_cast<int>(CoStatus::CO_NOT_FINISH))) {
                 std::string dumpInfo;

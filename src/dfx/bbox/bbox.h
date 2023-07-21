@@ -40,7 +40,7 @@ bool FFRTIsWork(void);
 #ifdef FFRT_CO_BACKTRACE_OH_ENABLE
 std::string SaveTaskCounterInfo(void);
 std::string SaveWorkerStatusInfo(void);
-std::string SaveReadyQueueStatusInfo(void);
+std::string SaveReadyQueueStatusInfo();
 std::string SaveTaskStatusInfo(void);
 #endif
 #else
