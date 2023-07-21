@@ -187,7 +187,8 @@ void backtrace(int ignoreDepth)
     FFRT_BBOX_LOG("backtrace");
 
 #ifdef FFRT_CO_BACKTRACE_OH_ENABLE
-    TaskCtx::DumpTask(nullptr);
+    std::string dumpInfo
+    TaskCtx::DumpTask(nullptr, dumpInfo);
 #endif
 }
 
