@@ -266,17 +266,17 @@ void TaskCtx::DumpTask(TaskCtx* task, std::string& stackInfo, uint8_t flag)
                           (unw_proc.start_ip - reinterpret_cast<unw_word_t>(info.dli_fbase)), symbol);
             } else {
                 ss << "FFRT | #" << frame_id << " pc: " << unw_proc.start_ip << " " << info.dli_fname;
-                ss << "(" << (unw_proc.start_ip - reinterpret_cast<unw_word_t>(info.dli_fbase)) << ")";
+                ss << "(" << (unw_proc.start_ip - reinterpret_cast<unw_word_t>(info.dli_fbase)) << ") ";
                 ss << std::string(symbol, strlen(symbol)) <<std::endl;
-            }         
+            }
         } else {
             if (flag == 0) {
-                 FFRT_LOGE("FFRT | #%d pc: %lx %s(%p)", frame_id, unw_proc.start_ip, info.dli_fname,
-                      (unw_proc.start_ip - reinterpret_cast<unw_word_t>(info.dli_fbase)));
+                FFRT_LOGE("FFRT | #%d pc: %lx %s(%p)", frame_id, unw_proc.start_ip, info.dli_fname,
+                          (unw_proc.start_ip - reinterpret_cast<unw_word_t>(info.dli_fbase)));
             } else {
                 ss << "FFRT | #" << frame_id << " pc: " << unw_proc.start_ip << " " << info.dli_fname;
-                ss << "(" << (unw_proc.start_ip - reinterpret_cast<unw_word_t>(info.dli_fbase)) << ")";
-                ss << std::string(symbol, strlen(symbol)) <<std::endl;
+                ss << "(" << (unw_proc.start_ip - reinterpret_cast<unw_word_t>(info.dli_fbase)) << ") ";
+                ss << std::endl;
             }
         }
         ++frame_id;

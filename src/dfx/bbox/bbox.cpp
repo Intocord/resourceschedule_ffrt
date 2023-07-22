@@ -324,8 +324,7 @@ std::string SaveWorkerStatusInfo(void)
     std::ostringstream ss;
     WorkerGroupCtl* workerGroup = ExecuteUnit::Instance().GetGroupCtl();
     ss << "<<<=== worker status ===>>>" << std::endl;
-    ffrt::QoS _qos = ffrt::QoS(static_cast<int>(qos_custom_max));
-    for (int i = 0; i < _qos() + 1; i++) {
+    for (int i = 0; i < static_cast<int>(qos_max) + 1; i++) {
         std::unique_lock lock(workerGroup[i].tgMutex);
         for (auto& thread : workerGroup[i].threads) {
             TaskCtx* t = thread.first->curTask;
@@ -345,8 +344,7 @@ std::string SaveReadyQueueStatusInfo()
 {
     std::ostringstream ss;
     ss << "<<<=== ready queue status ===>>>" << std::endl;
-    ffrt::QoS _qos = ffrt::QoS(static_cast<int>(qos_custom_max));
-    for (int i = 0; i < _qos() + 1; i++) {
+    for (int i = 0; i < static_cast<int>(qos_max) + 1; i++) {
         int nt = FFRTScheduler::Instance()->GetScheduler(QoS(i)).RQSize();
         if (!nt) {
             continue;
@@ -359,7 +357,7 @@ std::string SaveReadyQueueStatusInfo()
                    << " null" << std::endl;
                 continue;
             }
-            ss << "qos " << (i + 1) << ": ready queue task <" << j << "/" << nt << "> id"
+            ss << "qos " << (i + 1) << ": ready queue task <" << j << "/" << nt << "> id "
                << t->gid << " name " << t->label.c_str() << std::endl;
         }
     }
@@ -386,7 +384,7 @@ std::string SaveTaskStatusInfo(void)
         size_t idx = 1;
         for (auto t : tmp) {
             ss.str("");
-            ss << "<" << idx++ << "/" << tmp.size() << ">" << t->gid << "qos"
+            ss << "<" << idx++ << "/" << tmp.size() << ">" << "id" << t->gid << "qos"
                << t->qos() << "name" << t->label.c_str() << std::endl;
             ffrtStackInfo += ss.str();
             if (t->coRoutine && (t->coRoutine->status.load() == static_cast<int>(CoStatus::CO_NOT_FINISH))) {

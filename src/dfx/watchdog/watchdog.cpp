@@ -32,7 +32,7 @@ public:
     uint32_t interval;
     ffrt_watchdog_cb *callback;
 
-    static inline WatchdogCfg* Instance(ffrt_watchdog_cb* cb, uint32_t timeout_ms = 30000,
+    static inline WatchdogCfg* Instance(ffrt_watchdog_cb* cb = nullptr, uint32_t timeout_ms = 30000,
                                         uint32_t interval_ms = 30000)
     {
         static WatchdogCfg inst(cb, timeout_ms, interval_ms);
