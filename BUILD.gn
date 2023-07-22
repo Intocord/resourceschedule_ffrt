@@ -30,6 +30,7 @@ config("ffrt_config") {
     "//foundation/resourceschedule/frame_aware_sched/common/include/",
     "//third_party/libunwind/include",
     "//base/hiviewdfx/hitrace/interfaces/native/innerkits/include/hitrace_meter/",
+    "//base/hiviewdfx/faultloggerd/interfaces/innerkits/backtrace/include",
   ]
 
   ffrt_defaults_cflags = [
@@ -82,6 +83,7 @@ ohos_shared_library("libffrt") {
     "src/core/task_ctx.cpp",
     "src/core/version_ctx.cpp",
     "src/dfx/bbox/bbox.cpp",
+    "src/dfx/watchdog/watchdog.cpp",
     "src/dfx/log/ffrt_log.cpp",
     "src/dfx/log/hmos/log_base.cpp",
     "src/dfx/trace/ffrt_trace.cpp",
