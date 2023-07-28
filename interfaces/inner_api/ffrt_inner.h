@@ -12,11 +12,12 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef FFRT_API_C_THREAD_H
-#define FFRT_API_C_THREAD_H
-#include "type_def.h"
-
-FFRT_C_API int ffrt_thread_create(ffrt_thread_t* thr, const ffrt_thread_attr_t* attr, void*(*func)(void*), void* arg);
-FFRT_C_API int ffrt_thread_join(ffrt_thread_t thr, void** res);
-FFRT_C_API int ffrt_thread_detach(ffrt_thread_t thr);
+#ifndef FFRT_API_FFRT_INNER_H
+#define FFRT_API_FFRT_INNER_H
+#ifdef __cplusplus
+#include "cpp/thread.h"
+#include "cpp/future.h"
+#else
+#include "c/thread.h"
+#endif
 #endif

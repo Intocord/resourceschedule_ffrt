@@ -12,20 +12,19 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+ 
+ /**
+ * @file condition_variable.h
+ *
+ * @brief Declares the condition variable interfaces in C.
+ *
+ * @since 10
+ * @version 1.0
+ **/
 #ifndef FFRT_API_C_CONDITION_VARIABLE_H
 #define FFRT_API_C_CONDITION_VARIABLE_H
 #include <time.h>
 #include "type_def.h"
-
-typedef enum {
-    ffrt_clock_realtime = CLOCK_REALTIME,
-    ffrt_clock_monotonic = CLOCK_MONOTONIC
-} ffrt_clockid_t;
-
-FFRT_C_API int ffrt_condattr_init(ffrt_condattr_t* attr);
-FFRT_C_API int ffrt_condattr_destroy(ffrt_condattr_t* attr);
-FFRT_C_API int ffrt_condattr_setclock(ffrt_condattr_t* attr, ffrt_clockid_t clock);
-FFRT_C_API int ffrt_condattr_getclock(const ffrt_condattr_t* attr, ffrt_clockid_t* clock);
 
 FFRT_C_API int ffrt_cond_init(ffrt_cond_t* cond, const ffrt_condattr_t* attr);
 FFRT_C_API int ffrt_cond_signal(ffrt_cond_t* cond);

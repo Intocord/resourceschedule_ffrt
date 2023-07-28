@@ -12,8 +12,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef FFRT_QUEUE_MONITOR_H
-#define FFRT_QUEUE_MONITOR_H
+#ifndef FFRT_API_C_EXECUTOR_TASK_H
+#define FFRT_API_C_EXECUTOR_TASK_H
 
 #include "c/type_def.h"
 
