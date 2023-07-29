@@ -12,6 +12,15 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+ 
+ /**
+ * @file type_def.h
+ *
+ * @brief Declares common types.
+ *
+ * @since 10
+ * @version 1.0
+ */
 #ifndef FFRT_API_C_TYPE_DEF_H
 #define FFRT_API_C_TYPE_DEF_H
 #include <stdint.h>
@@ -23,6 +32,10 @@
 #define FFRT_C_API
 #endif
 
+/**
+ * @brief Enumerates the task QoS types.
+ *
+ */
 typedef enum {
     ffrt_coroutine_stackless,
     ffrt_coroutine_stackfull,
@@ -45,9 +58,13 @@ typedef ffrt_coroutine_ret_t(*ffrt_coroutine_ptr_t)(void*);
 
 typedef enum {
     ffrt_qos_inherit = -1,
+    /** Background task. */
     ffrt_qos_background,
+    /** Real-time tool. */
     ffrt_qos_utility,
+    /** Default type. */
     ffrt_qos_default,
+    /** User initiated. */
     ffrt_qos_user_initiated,
     ffrt_qos_deadline_request,
     ffrt_qos_user_interactive,
@@ -62,23 +79,44 @@ typedef enum {
 
 typedef void(*ffrt_function_t)(void*);
 
+/**
+ * @brief Defines a task executor.
+ *
+ */
 typedef struct {
+    /** Function used to execute a task. */
     ffrt_function_t exec;
+    /** Function used to destroy a task. */
     ffrt_function_t destroy;
     uint64_t reserve[2];
 } ffrt_function_header_t;
 
+/**
+ * @brief Defines the storage size of multiple types of structs.
+ *
+ */
 typedef enum {
+    /** Task attribute storage size. */
     ffrt_task_attr_storage_size = 128,
+    /** Task executor storage size. */
     ffrt_auto_managed_function_storage_size = 64 + sizeof(ffrt_function_header_t),
+    /* Mutex storage size. */
     ffrt_mutex_storage_size = 64,
+    /** Condition variable storage size. */
     ffrt_cond_storage_size = 64,
     ffrt_thread_attr_storage_size = 64,
+    /** Queue storage size. */
     ffrt_queue_attr_storage_size = 128,
 } ffrt_storage_size_t;
 
+/**
+ * @brief Enumerates the task types.
+ *
+ */
 typedef enum {
+    /** General task. */
     ffrt_function_kind_general,
+    /** Queue task. */
     ffrt_function_kind_queue
 } ffrt_function_kind_t;
 
@@ -92,8 +130,14 @@ typedef struct {
     const void* ptr;
 } ffrt_dependence_t;
 
+/**
+ * @brief Defines the dependency struct.
+ *
+ */
 typedef struct {
+    /** Number of dependencies. */
     uint32_t len;
+    /** Dependent data. */
     const ffrt_dependence_t* items;
 } ffrt_deps_t;
 
