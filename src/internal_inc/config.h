@@ -66,4 +66,5 @@ private:
     size_t cpu_worker_num[QoS::Max()];
 };
 }
+
 #endif /* GLOBAL_CONFIG_H */
