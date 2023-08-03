@@ -38,7 +38,8 @@
         },
         "build": {
             "sub_component": [
-                "//foundation/resourceschedule/ffrt:libffrt"
+                "//foundation/resourceschedule/ffrt:libffrt",
+                "//foundation/resourceschedule/ffrt:ffrt_ndk"
             ],
             "inner_kits": [
                 {
