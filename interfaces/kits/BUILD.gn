@@ -23,11 +23,6 @@ ohos_ndk_headers("ffrt_header") {
     "c/sleep.h",
     "c/task.h",
     "c/type_def.h",
-    "cpp/condition_variable.h",
-    "cpp/mutex.h",
-    "cpp/queue.h",
-    "cpp/sleep.h",
-    "cpp/task.h",
     "ffrt.h",
   ]
 }
@@ -37,17 +32,12 @@ ohos_ndk_library("libffrt_ndk") {
   ndk_description_file = "./ffrt.ndk.json"
   system_capability = "SystemCapability.Resourceschedule.Ffrt.Core"
   system_capability_headers = [
-    "ffrt/c/condition_variable.h",
-    "ffrt/c/mutex.h",
-    "ffrt/c/queue.h",
-    "ffrt/c/sleep.h",
-    "ffrt/c/task.h",
-    "ffrt/c/type_def.h",
-    "ffrt/cpp/condition_variable.h",
-    "ffrt/cpp/mutex.h",
-    "ffrt/cpp/queue.h",
-    "ffrt/cpp/sleep.h",
-    "ffrt/cpp/task.h",
+    "ffrt/condition_variable.h",
+    "ffrt/mutex.h",
+    "ffrt/queue.h",
+    "ffrt/sleep.h",
+    "ffrt/task.h",
+    "ffrt/type_def.h",
     "ffrt/ffrt.h",
   ]
 }
