@@ -12,6 +12,27 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+/**
+ * @addtogroup Ffrt
+ * @{
+ *
+ * @brief ffrt provides APIs.
+ *
+ *
+ * @syscap SystemCapability.Resourceschedule.Ffrt.Core
+ *
+ * @since 10
+ */
+
+ /**
+ * @file ffrt.h
+ *
+ * @brief Declares all interfaces in C.
+ *
+ * @syscap SystemCapability.Resourceschedule.Ffrt.Core
+ * @since 10
+ * @version 1.0
+ */
 #ifndef FFRT_API_FFRT_H
 #define FFRT_API_FFRT_H
 #ifdef __cplusplus
