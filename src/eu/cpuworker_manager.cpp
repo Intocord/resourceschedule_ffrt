@@ -97,7 +97,7 @@ TaskCtx* CPUWorkerManager::PickUpTaskBatch(WorkerThread* thread)
     if (task == nullptr) return nullptr;
     struct queue_s *queue = &(((CPUWorker *)thread)->local_fifo);
     int expected_task = (GetTaskCount(thread->GetQos()) / monitor.WakedWorkerNum(thread->GetQos()));
-    for (int i = 0; i <expected_task; i++) {
+    for (int i = 0; i < expected_task; i++) {
         if (queue_length(queue) == queue_capacity(queue)) {
             return task;
         }

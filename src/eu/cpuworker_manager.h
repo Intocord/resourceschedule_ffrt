@@ -87,7 +87,7 @@ public:
                 return;
             }
             if (atomic_compare_exchange_weak(&stealWorkers[qos], &stealWorkersNum, stealWorkersNum - 1)) return;
-            }
+        }
     }
 
     uint64_t GetStealingWorkers(const QoS& qos)
