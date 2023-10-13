@@ -22,6 +22,7 @@
 #include <sstream>
 #include "dfx_dump_catcher.h"
 #endif
+
 #include "sched/qos.h"
 #include "core/task_ctx.h"
 
