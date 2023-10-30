@@ -17,6 +17,9 @@
 #define FFRT_WORKER_THREAD_HPP
 
 #include <atomic>
+#ifdef FFRT_PTHREAD_ENABLE
+#include <pthread.h>
+#endif
 #include <thread>
 
 #include "sched/qos.h"
@@ -26,9 +29,7 @@ namespace ffrt {
 class WorkerThread {
 public:
     TaskCtx* curTask = nullptr;
-    explicit WorkerThread(const QoS& qos) : exited(false), idle(false), tid(-1), qos(qos)
-    {
-    }
+    explicit WorkerThread(const QoS& qos);
 
     virtual ~WorkerThread()
     {
@@ -67,6 +68,36 @@ public:
         return qos;
     }
 
+#ifdef FFRT_PTHREAD_ENABLE
+    void Start(void*(*ThreadFunc)(void*), void* args)
+    {
+        pthread_create(&thread_, &attr_, ThreadFunc, args);
+        pthread_attr_destroy(&attr_);
+    }
+
+    void Join()
+    {
+        if (tid > 0) {
+            pthread_join(thread_, nullptr);
+        }
+        tid = -1;
+    }
+
+    void Detach()
+    {
+        if (tid > 0) {
+            pthread_detach(thread_);
+        } else {
+            FFRT_LOGE("qos %d thread not joinable.", qos());
+        }
+        tid = -1;
+    }
+
+    pthread_t& GetThread()
+    {
+        return this->thread_;
+    }
+#else
     template <typename F, typename... Args>
     void Start(F&& f, Args&&... args)
     {
@@ -93,22 +124,28 @@ public:
         tid = -1;
     }
 
-    std::thread& GetThread()
+    pthread_t GetThread()
     {
-        return this->thread;
+        return this->thread.native_handle();
     }
+#endif
 
     void WorkerSetup(WorkerThread* wthread, const QoS& qos);
-private:
     void NativeConfig();
 
+private:
     std::atomic_bool exited;
     std::atomic_bool idle;
 
     std::atomic<pid_t> tid;
 
     QoS qos;
+#ifdef FFRT_PTHREAD_ENABLE
+    pthread_t thread_;
+    pthread_attr_t attr_;
+#else
     std::thread thread;
+#endif
 };
 } // namespace ffrt
 #endif

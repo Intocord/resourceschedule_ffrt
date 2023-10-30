@@ -32,7 +32,11 @@ public:
 #ifdef FFRT_IO_TASK_SCHEDULER
         queue_init(&local_fifo, LOCAL_QUEUE_SIZE);
 #endif
+#ifdef FFRT_PTHREAD_ENABLE
+        Start(CPUWorker::WarpDispatch, this);
+#else
         Start(CPUWorker::Dispatch, this);
+#endif
     }
 
     CpuWorkerOps ops;
@@ -46,6 +50,7 @@ public:
 #endif
 
 private:
+    static void* WarpDispatch(void* worker);
     static void Dispatch(CPUWorker* worker);
     static void Run(TaskCtx* task);
     static void Run(ffrt_executor_task_t* data, ffrt_qos_t qos);

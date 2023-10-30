@@ -23,9 +23,10 @@
 #include "util/linked_list.h"
 #include "internal_inc/osal.h"
 #ifdef FFRT_IO_TASK_SCHEDULER
-#include "queue/queue.h"
 #include "c/type_def.h"
 #include "c/executor_task.h"
+#include "queue/queue.h"
+#include "sched/qos.h"
 #endif
 
 namespace ffrt {
@@ -87,6 +88,7 @@ struct ExecuteCtx {
     ffrt_executor_task_t* exec_task;
     void** priority_task_ptr;
     struct queue_s* local_fifo;
+    QoS qos;
 #endif
     
     TaskCtx* task; // 当前正在执行的Task

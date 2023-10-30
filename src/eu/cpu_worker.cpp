@@ -65,6 +65,13 @@ void CPUWorker::Run(ffrt_executor_task_t* task, ffrt_qos_t qos)
 #endif
 }
 
+void* CPUWorker::WarpDispatch(void* worker)
+{
+    reinterpret_cast<CPUWorker*>(worker)->NativeConfig();
+    Dispatch(reinterpret_cast<CPUWorker*>(worker));
+    return nullptr;
+}
+
 #ifdef FFRT_IO_TASK_SCHEDULER
 void CPUWorker::RunTask(ffrt_executor_task_t* curtask, CPUWorker* worker, TaskCtx* &lastTask)
 {
@@ -133,6 +140,7 @@ void CPUWorker::Dispatch(CPUWorker* worker)
     auto ctx = ExecuteCtx::Cur();
     ctx->local_fifo = &(worker->local_fifo);
     ctx->priority_task_ptr = &(worker->priority_task);
+    ctx->qos = worker->GetQos();
     TaskCtx* lastTask = nullptr;
     unsigned int buf_len = 0;
 

@@ -91,7 +91,7 @@ void queue_destroy(struct queue_s *queue)
     atomic_store(&queue->tail, (unsigned int)0);
 }
 
-unsigned int queue_length(struct queue_s *queue)
+unsigned int queue_length(const struct queue_s* queue)
 {
     unsigned int head;
     unsigned int tail;

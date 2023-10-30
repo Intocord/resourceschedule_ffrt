@@ -27,7 +27,13 @@
 #ifdef FFRT_IO_TASK_SCHEDULER
 #include "sync/poller.h"
 #include "queue/queue.h"
+
+namespace {
+const int TIGGER_SUPPRESS_WORKER_COUNT = 4;
+const int TRGGER_SUPPRESS_EXECUTION_NUM = 2;
+}
 #endif
+
 namespace ffrt {
 void CPUMonitor::HandleBlocked(const QoS& qos)
 {
@@ -287,12 +293,11 @@ void CPUMonitor::OutOfPollWait(const QoS& qos)
 void CPUMonitor::Poke(const QoS& qos)
 {
     WorkerCtrl& workerCtrl = ctrlQueue[static_cast<int>(qos)];
-#ifdef FFRT_IO_TASK_SCHEDULER
-    int taskCount = ops.GetTaskCount(qos);
-#endif
     workerCtrl.lock.lock();
 #ifdef FFRT_IO_TASK_SCHEDULER
-    if (workerCtrl.executionNum > 4 && taskCount < workerCtrl.executionNum) {
+    bool tiggerSuppression = (ops.GetWorkerCount(qos) > TIGGER_SUPPRESS_WORKER_COUNT) &&
+        (workerCtrl.executionNum > TIGGER_SUPPRESS_EXECUTION_NUM) && (ops.GetTaskCount(qos) < workerCtrl.executionNum);
+    if (tiggerSuppression) {
         workerCtrl.lock.unlock();
         return;
     }
