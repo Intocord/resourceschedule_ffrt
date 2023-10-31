@@ -19,6 +19,7 @@
 #include <atomic>
 #ifdef FFRT_PTHREAD_ENABLE
 #include <pthread.h>
+#include "dfx/log/ffrt_log_api.h"
 #endif
 #include <thread>
 
