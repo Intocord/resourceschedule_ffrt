@@ -29,8 +29,8 @@
 #include "queue/queue.h"
 
 namespace {
-const int TIGGER_SUPPRESS_WORKER_COUNT = 4;
-const int TRGGER_SUPPRESS_EXECUTION_NUM = 2;
+const int TRIGGER_SUPPRESS_WORKER_COUNT = 4;
+const int TRIGGER_SUPPRESS_EXECUTION_NUM = 2;
 }
 #endif
 
@@ -295,9 +295,9 @@ void CPUMonitor::Poke(const QoS& qos)
     WorkerCtrl& workerCtrl = ctrlQueue[static_cast<int>(qos)];
     workerCtrl.lock.lock();
 #ifdef FFRT_IO_TASK_SCHEDULER
-    bool tiggerSuppression = (ops.GetWorkerCount(qos) > TIGGER_SUPPRESS_WORKER_COUNT) &&
-        (workerCtrl.executionNum > TIGGER_SUPPRESS_EXECUTION_NUM) && (ops.GetTaskCount(qos) < workerCtrl.executionNum);
-    if (tiggerSuppression) {
+    bool triggerSuppression = (ops.GetWorkerCount(qos) > TRIGGER_SUPPRESS_WORKER_COUNT) &&
+        (workerCtrl.executionNum > TRIGGER_SUPPRESS_EXECUTION_NUM) && (ops.GetTaskCount(qos) < workerCtrl.executionNum);
+    if (triggerSuppression) {
         workerCtrl.lock.unlock();
         return;
     }
