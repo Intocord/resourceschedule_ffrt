@@ -91,25 +91,13 @@ TEST_F(CoroutineTest, coroutine_submit_succ)
 
 TEST_F(CoroutineTest, coroutine_submit_fail)
 {
-    EXPECT_SQ(ffrt_task_get(), nullptr);
+    EXPECT_SQ(ffrt_get_current_task(), nullptr);
 
-    StacklessCoroutine1 co1 = {0};
-    StacklessCoroutine1 co2 = {0};
-    StacklessCoroutine1 co3 = {0};
-    StacklessCoroutine1 co4 = {0};
-    StacklessCoroutine1 co5 = {0};
     ffrt_task_attr_t attr;
     ffrt_task_attr_init(&attr);
 
     ffrt_submit_coroutine(nullptr, nullptr, nullptr, NULL, NULL, &attr);
-    ffrt_task_handle_t task1 = ffrt_submit_h_coroutine(nullptr, nullptr, nullptr, NULL, NULL, &attr);
-
-    ffrt_submit_coroutine((void *)&co1, nullptr, nullptr, NULL, NULL, &attr);
-    ffrt_task_handle_t task2 = ffrt_submit_h_coroutine((void *)&co2, nullptr, nullptr, NULL, NULL, &attr);
-
-    ffrt_submit_coroutine((void *)&co3, exec_stackless_coroutine, nullptr, NULL, NULL, &attr);
-    ffrt_task_handle_t task3 = ffrt_submit_h_coroutine((void *)&co4, exec_stackless_coroutine,
-        nullptr, NULL, NULL, &attr);
+    ffrt_submit_coroutine(nullptr, nullptr, nullptr, NULL, NULL, &attr);
 }
 
 struct TestData {

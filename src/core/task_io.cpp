@@ -97,30 +97,6 @@ void ffrt_submit_coroutine(void* co, ffrt_coroutine_ptr_t exec, ffrt_function_t 
     ffrt_executor_task_submit((ffrt_executor_task_t*)task, attr);
 }
 
-API_ATTRIBUTE((visibility("default")))
-ffrt_task_handle_t ffrt_submit_h_coroutine(void* co, ffrt_coroutine_ptr_t exec,
-    ffrt_function_t destroy, const ffrt_deps_t* in_deps, const ffrt_deps_t* out_deps, const ffrt_task_attr_t* attr)
-{
-    pthread_once(&ffrt::once, ffrt::ffrt_executor_io_task_init);
-    ffrt_function_header_t* f = ffrt_create_function_coroutine_wrapper(co, exec, destroy);
-    if (unlikely(!f)) {
-        FFRT_LOGE("function handler should not be empty");
-        return nullptr;
-    }
-
-    ffrt::ffrt_executor_io_task* task = nullptr;
-    ffrt::task_attr_private *p = reinterpret_cast<ffrt::task_attr_private *>(const_cast<ffrt_task_attr_t *>(attr));
-    ffrt::QoS qos = (p == nullptr ? ffrt::QoS() : ffrt::QoS(p->qos_));
-    {
-        task = reinterpret_cast<ffrt::ffrt_executor_io_task*>(static_cast<uintptr_t>(
-            static_cast<size_t>(reinterpret_cast<uintptr_t>(f)) - OFFSETOF(ffrt::ffrt_executor_io_task, func_storage)));
-        new (task)ffrt::ffrt_executor_io_task(qos);
-    }
-    task->status = ffrt::ExecTaskStatus::ET_READY;
-    ffrt::DependenceManager::Instance()->onSubmitUV(task, p);
-    return task;
-}
-
 // waker
 API_ATTRIBUTE((visibility("default")))
 void ffrt_wake_by_handle(void* callable, ffrt_function_t exec, ffrt_function_t destroy,
