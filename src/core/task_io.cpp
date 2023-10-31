@@ -132,7 +132,7 @@ void ffrt_wake_coroutine(void* task, uint8_t priority)
     }
 
     ffrt::LinkedList* node = (ffrt::LinkedList *)(&wakedTask->wq);
-    if (!ffrt::FFRTScheduler::Instance()->InsertNode(node, wakeTask->qos)) {
+    if (!ffrt::FFRTScheduler::Instance()->InsertNode(node, wakedTask->qos)) {
         FFRT_LOGE("Submit IO task failed");
     }
 }

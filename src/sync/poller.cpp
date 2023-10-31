@@ -42,7 +42,7 @@ Poller::~Poller() noexcept
     timerHandle_ = -1;
     m_wakeDataMap.clear();
     m_delCntMap.clear();
-    timerMap_.clear():
+    timerMap_.clear();
     executedHandle_.clear();
     flag_ = EpollStatus::TEARDOWN;
 }
@@ -245,7 +245,7 @@ void Poller::DeregisterTimer(ffrt_timer_handle_t handle) noexcept
     timerEmpty_.store(timerMap_.empty());
 
     if (wake) {
-        WakeUp;
+        WakeUp();
     }
 }
 

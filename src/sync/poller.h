@@ -47,11 +47,11 @@ enum class TimerStatus {
 
 struct WakeDataWithCb {
     WakeDataWithCb() {}
-    WakeDataWithCb(int fdVal, void *dataVal, std::function<void(void *, uint32_t)> cbVal)
+    WakeDataWithCb(int fdVal, void *dataVal, std::function<void(void *, uint32_t, uint8_t)> cbVal)
         : fd(fdVal), data(dataVal), cb(cbVal) {}
 
-    int fd;
-    void *data;
+    int fd = 0;
+    void *data = nullptr;
     std::function<void(void *, uint32_t)> cb;
 };
 
