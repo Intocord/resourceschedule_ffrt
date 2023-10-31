@@ -205,7 +205,7 @@ ffrt_timer_handle_t Poller::RegisterTimer(uint64_t timeout, void* data, void(*cb
     TimerDataWithCb timerMapValue(data, cb);
     timerHandle_ += 1;
     timerMapValue.handle = timerHandle_;
-    timerMap_emplace(absoluteTime, timerMapValue);
+    timerMap_.emplace(absoluteTime, timerMapValue);
     timerEmpty_.store(false);
 
     if (wake) {
@@ -232,7 +232,7 @@ void Poller::DeregisterTimer(ffrt_timer_handle_t handle) noexcept
     }
 
     bool wake = false;
-    for (auto cur = timerMap_.begin(); cut != timerMap_.end(); cur++) {
+    for (auto cur = timerMap_.begin(); cur != timerMap_.end(); cur++) {
         if (cur->second.handle == handle) {
             if (cur == timerMap_.begin() && flag_ == EpollStatus::WAIT) {
                 wake = true;
