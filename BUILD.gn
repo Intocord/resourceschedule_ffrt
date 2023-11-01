@@ -78,6 +78,10 @@ config("ffrt_config") {
   #defines += ffrt_release_defines
 }
 
+config("ndk_config") {
+  defines += [ "FFRT_NDK_ENABLE" ]
+}
+
 ohos_shared_library("libffrt") {
   public_configs = [ ":ffrt_config" ]
 
@@ -163,7 +167,10 @@ ohos_shared_library("libffrt") {
 
 ohos_shared_library("ffrt_ndk") {
   output_name = "ffrt"
-  configs = [ ":ffrt_config" ]
+  configs = [
+    ":ffrt_config",
+    ":ndk_config"
+  ]
 
   sources = [
     "src/core/entity.cpp",

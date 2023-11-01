@@ -105,6 +105,11 @@ public:
     void onSubmit(ffrt_task_handle_t &handle, ffrt_function_header_t *f, const ffrt_deps_t *ins,
         const ffrt_deps_t *outs, const task_attr_private *attr)
     {
+#ifdef FFRT_NDK_ENABLE
+        FFRT_LOGE("onsubmit: executing from ndk");
+#else
+        FFRT_LOGE("onsubmit: executing from normal mode");        
+#endif
         FFRT_TRACE_SCOPE(1, onSubmit);
         // 1 Init eu and scheduler
         auto ctx = ExecuteCtx::Cur();
@@ -215,6 +220,11 @@ public:
 
     void onWait()
     {
+#ifdef FFRT_NDK_ENABLE
+        FFRT_LOGE("onWait: executing from ndk");
+#else
+        FFRT_LOGE("onWait: executing from normal mode");        
+#endif
         auto ctx = ExecuteCtx::Cur();
         auto task = ctx->task ? ctx->task : DependenceManager::Root();
         if (!USE_COROUTINE || task->parent == nullptr) {

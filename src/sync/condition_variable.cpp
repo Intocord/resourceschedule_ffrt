@@ -56,6 +56,11 @@ int ffrt_cond_signal(ffrt_cond_t* cond)
 API_ATTRIBUTE((visibility("default")))
 int ffrt_cond_broadcast(ffrt_cond_t* cond)
 {
+#ifdef FFRT_NDK_ENABLE
+        FFRT_LOGE("ffrt_cond_broadcast: executing from ndk");
+#else
+        FFRT_LOGE("ffrt_cond_broadcast: executing from normal mode");        
+#endif
     if (!cond) {
         FFRT_LOGE("cond should not be empty");
         return ffrt_error_inval;
