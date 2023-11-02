@@ -95,7 +95,7 @@ task4(OUT A);
 task5(OUT A);
 ```
 
-<img src="images/image-20220926150341102.png" style="zoom:60%" />
+<img src="images/2023-11-02 173514.png" style="zoom:60%" />
 
 > 为表述方便，本文中的数据流图均以圆圈表示 Task，方块表示数据。
 
@@ -231,7 +231,7 @@ num: 2
 
 **data verison**
 
-<img src="images/image-20220926150341102.png" style="zoom:60%" />
+<img src="images/2023-11-02 173514.png" style="zoom:60%" />
 
 ```{.cpp}
 #include <iostream>
@@ -2228,7 +2228,7 @@ void ffrt_yield();
 # 部署
 
 ## 部署方式
-<img src="images/image-20230120153923679.png" alt="image-20230120153923679" style="zoom:67%;" />
+<img src="images/2023-11-02 115530.png" alt="2023-11-02 115530" style="zoom:67%;" />
 
 * FFRT的部署依赖FFRT动态库libffrt.so和一组header头文件
 
