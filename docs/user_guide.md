@@ -804,7 +804,7 @@ int ffrt_this_task_update_qos(ffrt_qos_t qos);
 <hr />
 * FFRT提供queue来实现Andorid中类似WorkQueue能力，且在使用得当的情况下将有更好的性能
 
-### ffrt_queue_attr_t [稳定] [计划开源]
+### ffrt_queue_attr_t
 
 #### 声明
 ```{.c}
@@ -832,7 +832,7 @@ void ffrt_queue_attr_destroy(ffrt_queue_attr_t* attr);
 ### 样例
 将ffrt_queue_t章节的样例
 
-### ffrt_queue_t [稳定] [计划开源]
+### ffrt_queue_t
 
 #### 声明
 ```{.c}
