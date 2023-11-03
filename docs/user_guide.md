@@ -95,7 +95,7 @@ task4(OUT A);
 task5(OUT A);
 ```
 
-<img src="images/2023-11-02 173514.png" style="zoom:60%" />
+<img src="images/2023-11-03 101720.png" style="zoom:60%" />
 
 > 为表述方便，本文中的数据流图均以圆圈表示 Task，方块表示数据。
 
