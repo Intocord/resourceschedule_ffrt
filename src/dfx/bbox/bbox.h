@@ -25,7 +25,6 @@ extern void TaskFinishCounterInc(void);
 extern unsigned int GetBboxEnableState(void);
 #ifdef FFRT_IO_TASK_SCHEDULER
 extern void TaskWakeCounterInc(void);
-extern void TaskPendingCounterInc(void);
 #endif
 
 // undefine in header for non-inline to explain why stop

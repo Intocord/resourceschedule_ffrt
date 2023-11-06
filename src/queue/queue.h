@@ -43,7 +43,7 @@ struct queue_s {
     void **buf;
 };
 
-unsigned int queue_length(const struct queue_s* queue);
+unsigned int queue_length(struct queue_s *queue);
 
 unsigned int queue_capacity(struct queue_s *queue);
 

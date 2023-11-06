@@ -106,7 +106,6 @@ private:
     {return false;}
     void WakeupWorkers(const QoS& qos);
     int GetTaskCount(const QoS& qos);
-    int GetWorkerCount(const QoS& qos);
     void WorkerRetired(WorkerThread* thread);
     TaskCtx* PickUpTask(WorkerThread* thread);
     void NotifyTaskPicked(const WorkerThread* thread);

@@ -48,8 +48,6 @@ config("ffrt_config") {
     "-DTASKSTAT_LOG_ENABLE=0",
     "-DIDLE_WORKER_DESTRUCT",
     "-DOHOS_THREAD_STACK_DUMP",
-    "-DFFRT_IO_TASK_SCHEDULER",
-    "-DFFRT_PTHREAD_ENABLE",
   ]
 
   cflags = ffrt_defaults_cflags

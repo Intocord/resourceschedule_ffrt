@@ -72,11 +72,6 @@ int CPUWorkerManager::GetTaskCount(const QoS& qos)
     return sched.RQSize();
 }
 
-int CPUWorkerManager::GetWorkerCount(const QoS& qos)
-{
-    return groupCtl[qos()].threads.size();
-}
-
 TaskCtx* CPUWorkerManager::PickUpTask(WorkerThread* thread)
 {
     if (tearDown) {
@@ -231,10 +226,8 @@ WorkerAction CPUWorkerManager::WorkerIdleAction(const WorkerThread* thread)
 #if defined(IDLE_WORKER_DESTRUCT)
 #ifdef FFRT_IO_TASK_SCHEDULER
     if (ctl.cv.wait_for(lk, std::chrono::seconds(5), [this, thread] {
-        bool taskExistence = GetTaskCount(thread->GetQos()) ||
-            reinterpret_cast<const CPUWorker*>(thread)->priority_task ||
-            queue_length(&(reinterpret_cast<const CPUWorker*>(thread)->local_fifo));
-        return tearDown || taskExistence || !PollerProxy::Instance()->GetPoller(thread->GetQos()).DetermineEmptyMap();
+        return tearDown || GetTaskCount(thread->GetQos()) || ((CPUWorker *)thread)->priority_task ||
+        queue_length(&(((CPUWorker *)thread)->local_fifo));
         })) {
 #else
     if (ctl.cv.wait_for(lk, std::chrono::seconds(5), [this, thread] {
@@ -274,8 +267,7 @@ void CPUWorkerManager::NotifyTaskAdded(const QoS& qos)
 CPUWorkerManager::CPUWorkerManager() : monitor({
     std::bind(&CPUWorkerManager::IncWorker, this, std::placeholders::_1),
     std::bind(&CPUWorkerManager::WakeupWorkers, this, std::placeholders::_1),
-    std::bind(&CPUWorkerManager::GetTaskCount, this, std::placeholders::_1),
-    std::bind(&CPUWorkerManager::GetWorkerCount, this, std::placeholders::_1)})
+    std::bind(&CPUWorkerManager::GetTaskCount, this, std::placeholders::_1)})
 {
     groupCtl[qos_deadline_request].tg = std::unique_ptr<ThreadGroup>(new ThreadGroup());
 }

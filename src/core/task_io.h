@@ -39,9 +39,9 @@
 #ifdef FFRT_IO_TASK_SCHEDULER
 namespace ffrt {
 typedef struct {
-    ffrt_coroutine_ptr_t exec;
+    ffrt_function_t exec;
     ffrt_function_t destroy;
-    void* data;
+    void* callable;
 } ffrt_io_callable_t;
 
 struct ffrt_executor_io_task: public ffrt_executor_task {
@@ -49,10 +49,21 @@ struct ffrt_executor_io_task: public ffrt_executor_task {
     {
         type = ffrt_io_task;
     }
-
+    bool wakeFlag = true;
+    bool withHandle = true;
+    uint8_t func_storage[ffrt_auto_managed_function_storage_size];
+    ffrt_io_callable_t wake_callable_on_finish {nullptr, nullptr, nullptr};
     QoS qos;
-    ffrt_io_callable_t work;
     ExecTaskStatus status = ExecTaskStatus::ET_PENDING;
+    fast_mutex lock;
+    inline void freeMem()
+    {
+        SimpleAllocator<ffrt_executor_io_task>::freeMem(this);
+    }
+    void SetWakeFlag(bool wakeFlagIn)
+    {
+        wakeFlag = wakeFlagIn;
+    }
 };
 }
 #endif

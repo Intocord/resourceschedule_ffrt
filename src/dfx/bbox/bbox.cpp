@@ -35,7 +35,6 @@ static std::atomic<unsigned int> g_taskRunCounter(0);
 static std::atomic<unsigned int> g_taskSwitchCounter(0);
 static std::atomic<unsigned int> g_taskFinishCounter(0);
 #ifdef FFRT_IO_TASK_SCHEDULER
-static std::atomic<unsigned int> g_taskPendingCounter(0);
 static std::atomic<unsigned int> g_taskWakeCounter(0);
 #endif
 
@@ -78,11 +77,6 @@ void TaskWakeCounterInc(void)
 {
     ++g_taskWakeCounter;
 }
-
-void TaskPendingCounterInc(void)
-{
-    ++g_taskPendingCounter;
-}
 #endif
 
 static inline void SaveCurrent()
@@ -108,8 +102,7 @@ static inline void SaveTaskCounter()
     FFRT_BBOX_LOG("FFRT BBOX TaskRunCounter:%u TaskSwitchCounter:%u TaskFinishCounter:%u", g_taskRunCounter.load(),
         g_taskSwitchCounter.load(), g_taskFinishCounter.load());
 #ifdef FFRT_IO_TASK_SCHEDULER
-    FFRT_BBOX_LOG("FFRT BBOX TaskWakeCounterInc:%u, TaskPendingCounter:%u",
-        g_taskWakeCounter.load(), g_taskPendingCounter.load());
+    FFRT_BBOX_LOG("FFRT BBOX TaskWakeCounterInc:%u", g_taskWakeCounter.load());
 #endif
     if (g_taskSwitchCounter.load() + g_taskFinishCounter.load() == g_taskRunCounter.load()) {
         FFRT_BBOX_LOG("TaskRunCounter equals TaskSwitchCounter + TaskFinishCounter");
