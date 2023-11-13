@@ -25,6 +25,7 @@ config("ffrt_config") {
     "src",
     "interfaces/kits",
     "interfaces/inner_api",
+    "interfaces/staging_api/qos"
     "src/dfx/log",
     "//third_party/jsoncpp/include",
     "//foundation/resourceschedule/frame_aware_sched/common/include/",
@@ -108,7 +109,6 @@ ohos_shared_library("libffrt") {
     "src/eu/rtg_perf_ctrl.c",
     "src/eu/worker_manager.cpp",
     "src/eu/worker_thread.cpp",
-    "src/queue/queue.cpp",
     "src/queue/queue_monitor.cpp",
     "src/queue/serial_handler.cpp",
     "src/queue/serial_looper.cpp",
@@ -137,6 +137,7 @@ ohos_shared_library("libffrt") {
     "src/sync/wait_queue.cpp",
     "src/util/graph_check.cpp",
     "src/util/task_deleter.cpp",
+    "src/util/spmc_queue.cpp",
   ]
 
   external_deps = [
@@ -192,7 +193,6 @@ ohos_shared_library("ffrt_ndk") {
     "src/eu/rtg_perf_ctrl.c",
     "src/eu/worker_manager.cpp",
     "src/eu/worker_thread.cpp",
-    "src/queue/queue.cpp",
     "src/queue/queue_monitor.cpp",
     "src/queue/serial_handler.cpp",
     "src/queue/serial_looper.cpp",
@@ -220,6 +220,7 @@ ohos_shared_library("ffrt_ndk") {
     "src/sync/thread.cpp",
     "src/sync/wait_queue.cpp",
     "src/util/graph_check.cpp",
+    "src/util/spmc_queue.cpp",
     "src/util/task_deleter.cpp",
   ]
 

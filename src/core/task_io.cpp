@@ -25,7 +25,7 @@
 #include "util/slab.h"
 #include "internal_inc/osal.h"
 #ifdef FFRT_IO_TASK_SCHEDULER
-#include "queue/queue.h"
+#include "util/spmc_queue.h"
 #include "core/task_io.h"
 #endif
 
@@ -105,7 +105,7 @@ void* ffrt_get_current_task()
 }
 
 API_ATTRIBUTE((visibility("default")))
-void ffrt_wake_coroutine(void* task, uint8_t priority)
+void ffrt_wake_coroutine(void* task)
 {
     if (task == nullptr) {
         FFRT_LOGE("Task is nullptr");
@@ -119,13 +119,14 @@ void ffrt_wake_coroutine(void* task, uint8_t priority)
     ffrt::ffrt_executor_io_task* wakedTask = static_cast<ffrt::ffrt_executor_io_task*>(task);
     wakedTask->status = ffrt::ExecTaskStatus::ET_READY;
 
-    if (priority && ffrt::ExecuteCtx::Cur()->PushTaskToPriorityStack(wakedTask)) {
+    bool selfAwake = (ffrt::ExecuteCtx::Cur()->exec_task == task);
+    if (!selfAwake && ffrt::ExecuteCtx::Cur()->PushTaskToPriorityStack(wakedTask)) {
         return;
     }
 
-    if (rand() % INSERT_GLOBAL_QUEUE_FREQ) {
-        if (ffrt::ExecuteCtx::Cur()->local_fifo != nullptr &&
-            queue_pushtail(ffrt::ExecuteCtx::Cur()->local_fifo, task) != ERROR_QUEUE_FULL) {
+    if (selfAwake || rand() % INSERT_GLOBAL_QUEUE_FREQ) {
+        if (ffrt::ExecuteCtx::Cur()->local_Fifo != nullptr &&
+            ffrt::ExecuteCtx::Cur()->local_Fifo->Pushtail(task) == 0) {
                 ffrt::ExecuteUnit::Instance().NotifyLocalTaskAdded(wakedTask->qos);
                 return;
             }

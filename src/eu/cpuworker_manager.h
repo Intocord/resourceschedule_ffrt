@@ -22,6 +22,7 @@
 #include "eu/cpu_manager_interface.h"
 #ifdef FFRT_IO_TASK_SCHEDULER
 #include "sync/poller.h"
+#include "util/spmc_queue.h"
 #endif
 
 

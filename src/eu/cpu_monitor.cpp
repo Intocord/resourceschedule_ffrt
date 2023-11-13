@@ -26,7 +26,7 @@
 #include "eu/cpu_monitor.h"
 #ifdef FFRT_IO_TASK_SCHEDULER
 #include "sync/poller.h"
-#include "queue/queue.h"
+#include "util/spmc_queue.h"
 
 namespace {
 const int TRIGGER_SUPPRESS_WORKER_COUNT = 4;

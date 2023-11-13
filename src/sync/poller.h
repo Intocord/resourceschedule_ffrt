@@ -61,7 +61,7 @@ struct TimerDataWithCb {
 
     void* data = nullptr;
     void(*cb)(void*) = nullptr;
-    ffrt_timer_handle_t handle = -1; 
+    int handle = -1; 
 };
 
 class Poller : private NonCopyable {
@@ -76,10 +76,10 @@ public:
     PollerRet PollOnce(int timeout = -1) noexcept;
     void WakeUp() noexcept;
 
-    ffrt_timer_handle_t RegisterTimer(uint64_t timeout, void* data, void(*cb)(void*)) noexcept;
-    void DeregisterTimer(ffrt_timer_handle_t handle) noexcept;
+    int RegisterTimer(uint64_t timeout, void* data, void(*cb)(void*)) noexcept;
+    void DeregisterTimer(int handle) noexcept;
     bool DetermineEmptyMap() noexcept;
-    ffrt_timer_query_t GetTimerStatus(ffrt_timer_handle_t) noexcept;
+    ffrt_timer_query_t GetTimerStatus(int handle) noexcept;
 
 private:
     void ReleaseFdWakeData() noexcept;
@@ -87,12 +87,12 @@ private:
 
     int m_epFd;
     uint8_t pollerCount_ = 0;
-    ffrt_timer_handle_t timerHandle_ = -1;
+    int timerHandle_ = -1;
     EpollStatus flag_;
     struct WakeDataWithCb m_wakeData;
     std::unordered_map<int, WakeDataList> m_wakeDataMap;
     std::unordered_map<int, int> m_delCntMap;
-    std::unordered_map<ffrt_timer_handle_t, TimerStatus> executedHandle_;
+    std::unordered_map<int, TimerStatus> executedHandle_;
     std::multimap<time_point_t, TimerDataWithCb> timerMap_;
     std::atomic_bool fdEmpty_ {true};
     std::atomic_bool timerEmpty_ {true};

@@ -16,7 +16,7 @@
 #include <memory>
 #include <vector>
 #include <cstdarg>
-#include <limits.h>
+#include <climits>
 
 #include "ffrt_inner.h"
 #include "cpp/task.h"
@@ -35,7 +35,7 @@
 #ifdef FFRT_IO_TASK_SCHEDULER
 #include "core/task_io.h"
 #include "sync/poller.h"
-#include "queue/queue.h"
+#include "util/spmc_queue.h"
 #endif
 
 namespace ffrt {
@@ -391,10 +391,10 @@ void ffrt_poller_wakeup()
 }
 
 API_ATTRIBUTE((visibility("default")))
-ffrt_timer_handle_t ffrt_timer_start(uint64_t timeout, void* data, ffrt_timer_cb cb)
+int ffrt_timer_start(uint64_t timeout, void* data, ffrt_timer_cb cb)
 {
     ffrt::QoS qos = ffrt::ExecuteCtx::Cur()->qos;
-    ffrt_timer_handle_t handle = ffrt::PollerProxy::Instance()->GetPoller(qos).RegisterTimer(timeout, data, cb);
+    int handle = ffrt::PollerProxy::Instance()->GetPoller(qos).RegisterTimer(timeout, data, cb);
     if (handle >= 0) {
         ffrt::ExecuteUnit::Instance().NotifyLocalTaskAdded(qos);
     }
@@ -402,14 +402,14 @@ ffrt_timer_handle_t ffrt_timer_start(uint64_t timeout, void* data, ffrt_timer_cb
 }
 
 API_ATTRIBUTE((visibility("default")))
-void ffrt_timer_stop(ffrt_timer_handle_t handle)
+void ffrt_timer_stop(int handle)
 {
     ffrt::QoS qos = ffrt::ExecuteCtx::Cur()->qos;
     ffrt::PollerProxy::Instance()->GetPoller(qos).DeregisterTimer(handle);
 }
 
 API_ATTRIBUTE((visibility("default")))
-ffrt_timer_query_t ffrt_timer_query(ffrt_timer_handle_t handle)
+ffrt_timer_query_t ffrt_timer_query(int handle)
 {
     ffrt::QoS qos = ffrt::ExecuteCtx::Cur()->qos;
     return ffrt::PollerProxy::Instance()->GetPoller(qos).GetTimerStatus(handle);

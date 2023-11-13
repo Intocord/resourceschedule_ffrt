@@ -25,7 +25,7 @@
 #ifdef FFRT_IO_TASK_SCHEDULER
 #include "c/type_def.h"
 #include "c/executor_task.h"
-#include "queue/queue.h"
+#include "util/spmc_queue.h"
 #include "sched/qos.h"
 #endif
 
@@ -77,17 +77,12 @@ struct ExecuteCtx {
     ExecuteCtx()
     {
         task = nullptr;
-#ifdef FFRT_IO_TASK_SCHEDULER
-        exec_task = nullptr;
-        local_fifo = nullptr;
-        priority_task_ptr = nullptr;
-#endif
         wn.weType = 2;
     }
 #ifdef FFRT_IO_TASK_SCHEDULER
-    ffrt_executor_task_t* exec_task;
-    void** priority_task_ptr;
-    struct queue_s* local_fifo;
+    ffrt_executor_task_t* exec_task = nullptr;
+    void** priority_task_ptr = nullptr;
+    SpmcQueue localFifo = nullptr;
     QoS qos;
 #endif
     

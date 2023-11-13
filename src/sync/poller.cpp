@@ -192,7 +192,7 @@ void Poller::ExcuteTimerCb(std::multimap<time_point_t, TimerDataWithCb>::iterato
     }
 }
 
-ffrt_timer_handle_t Poller::RegisterTimer(uint64_t timeout, void* data, void(*cb)(void*)) noexcept
+int Poller::RegisterTimer(uint64_t timeout, void* data, void(*cb)(void*)) noexcept
 {
     if (cb == nullptr || flag_ == EpollStatus::TEARDOWN) {
         return -1;
@@ -215,7 +215,7 @@ ffrt_timer_handle_t Poller::RegisterTimer(uint64_t timeout, void* data, void(*cb
     return timerHandle_;
 }
 
-void Poller::DeregisterTimer(ffrt_timer_handle_t handle) noexcept
+void Poller::DeregisterTimer(int handle) noexcept
 {
     if (flag_ == EpollStatus::TEARDOWN) {
         return;
@@ -254,7 +254,7 @@ bool Poller::DetermineEmptyMap() noexcept
     return fdEmpty_ && timerEmpty_;
 }
 
-ffrt_timer_query_t Poller::GetTimerStatus(ffrt_timer_handle_t handle) noexcept
+ffrt_timer_query_t Poller::GetTimerStatus(int handle) noexcept
 {
     if (flag_ == EpollStatus::TEARDOWN) {
         return ffrt_timer_notfound;
