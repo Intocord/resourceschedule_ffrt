@@ -64,7 +64,7 @@ public:
     void PopHeadToGlobalQueue(uint32_t elementNum, int qos, PushFunc func);
 
 private:
-    void** buf_ == nullptr;
+    void** buf_ = nullptr;
     uint32_t capacity_ = 0;
     std::atomic<uint32_t> head_ {0};
     std::atomic<uint32_t> tail_ {0};

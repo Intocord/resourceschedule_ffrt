@@ -125,8 +125,8 @@ void ffrt_wake_coroutine(void* task)
     }
 
     if (selfAwake || rand() % INSERT_GLOBAL_QUEUE_FREQ) {
-        if (ffrt::ExecuteCtx::Cur()->local_Fifo != nullptr &&
-            ffrt::ExecuteCtx::Cur()->local_Fifo->Pushtail(task) == 0) {
+        if (ffrt::ExecuteCtx::Cur()->localFifo != nullptr &&
+            ffrt::ExecuteCtx::Cur()->localFifo->PushTail(task) == 0) {
                 ffrt::ExecuteUnit::Instance().NotifyLocalTaskAdded(wakedTask->qos);
                 return;
             }
