@@ -107,7 +107,7 @@ TaskCtx* CPUWorkerManager::PickUpTaskBatch(WorkerThread* thread)
 
     SpmcQueue* queue = &(reinterpret_cast<CPUWorker*>(thread)->localFifo);
     int expectedTask = GetTaskCount(thread->GetQos()) / wakedWorkerNum;
-    for (int i = 0; i < expected_task; i++) {
+    for (int i = 0; i < expectedTask; i++) {
         if (queue->GetLength() == queue->GetCapacity()) {
             return task;
         }

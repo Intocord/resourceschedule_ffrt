@@ -82,7 +82,7 @@ struct ExecuteCtx {
 #ifdef FFRT_IO_TASK_SCHEDULER
     ffrt_executor_task_t* exec_task = nullptr;
     void** priority_task_ptr = nullptr;
-    SpmcQueue localFifo = nullptr;
+    SpmcQueue* localFifo = nullptr;
     QoS qos;
 #endif
     
