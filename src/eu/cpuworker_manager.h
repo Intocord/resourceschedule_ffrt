@@ -22,6 +22,7 @@
 #include "eu/cpu_manager_interface.h"
 #ifdef FFRT_IO_TASK_SCHEDULER
 #include "sync/poller.h"
+#include "util/spmc_queue.h"
 #endif
 
 
@@ -106,6 +107,7 @@ private:
     {return false;}
     void WakeupWorkers(const QoS& qos);
     int GetTaskCount(const QoS& qos);
+    int GetWorkerCount(const QoS& qos);
     void WorkerRetired(WorkerThread* thread);
     TaskCtx* PickUpTask(WorkerThread* thread);
     void NotifyTaskPicked(const WorkerThread* thread);

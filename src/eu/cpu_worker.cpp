@@ -23,7 +23,7 @@
 #include "core/dependence_manager.h"
 #ifdef FFRT_IO_TASK_SCHEDULER
 #include "sync/poller.h"
-#include "queue/queue.h"
+#include "util/spmc_queue.h"
 #endif
 
 namespace ffrt {
@@ -63,6 +63,13 @@ void CPUWorker::Run(ffrt_executor_task_t* task, ffrt_qos_t qos)
 #ifdef FFRT_BBOX_ENABLE
     TaskFinishCounterInc();
 #endif
+}
+
+void* CPUWorker::WarpDispatch(void* worker)
+{
+    reinterpret_cast<CPUWorker*>(worker)->NativeConfig();
+    Dispatch(reinterpret_cast<CPUWorker*>(worker));
+    return nullptr;
 }
 
 #ifdef FFRT_IO_TASK_SCHEDULER
@@ -119,20 +126,20 @@ void* CPUWorker::GetTask(CPUWorker* worker)
         worker->priority_task = nullptr;
         return task;
     }
-    return queue_pophead(&(worker->local_fifo));
+    return worker->localFifo.PopHead();
 }
 
 bool CPUWorker::LocalEmpty(CPUWorker* worker)
 {
-    if (worker->priority_task == nullptr && queue_length(&(worker->local_fifo)) == 0) return true;
-    return false;
+    return (worker->priority_task == nullptr) && (worker->localFifo.GetLength() == 0);
 }
 
 void CPUWorker::Dispatch(CPUWorker* worker)
 {
     auto ctx = ExecuteCtx::Cur();
-    ctx->local_fifo = &(worker->local_fifo);
+    ctx->localFifo = &(worker->localFifo);
     ctx->priority_task_ptr = &(worker->priority_task);
+    ctx->qos = worker->GetQos();
     TaskCtx* lastTask = nullptr;
     unsigned int buf_len = 0;
 
@@ -172,7 +179,7 @@ void CPUWorker::Dispatch(CPUWorker* worker)
             continue;
         }
 
-        if (queue_length(&(worker->local_fifo)) == 0) {
+        if (worker->localFifo.GetLength() == 0) {
             buf_len = worker->ops.StealTaskBatch(worker);
         }
         if (!LocalEmpty(worker)) {
@@ -199,7 +206,6 @@ void CPUWorker::Dispatch(CPUWorker* worker)
 
     CoWorkerExit();
     FFRT_LOGD("ExecutionThread exited");
-    queue_destroy(&worker->local_fifo);
     free(worker->steal_buffer);
     worker->ops.WorkerRetired(worker);
 }

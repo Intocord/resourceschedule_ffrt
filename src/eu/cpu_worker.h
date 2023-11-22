@@ -20,32 +20,39 @@
 #include "eu/cpu_manager_interface.h"
 #include "c/executor_task.h"
 #ifdef FFRT_IO_TASK_SCHEDULER
-#include "queue/queue.h"
+#include "util/spmc_queue.h"
 #include "sync/poller.h"
 #endif
 
 namespace ffrt {
+const uint32_t LOCAL_QUEUE_SIZE = 128;
+const uint32_t STEAL_BUFFER_SIZE = LOCAL_QUEUE_SIZE / 2;
 class CPUWorker : public WorkerThread {
 public:
     CPUWorker(const QoS& qos, CpuWorkerOps&& ops) : WorkerThread(qos), ops(ops)
     {
 #ifdef FFRT_IO_TASK_SCHEDULER
-        queue_init(&local_fifo, LOCAL_QUEUE_SIZE);
+        localFifo.Init(LOCAL_QUEUE_SIZE);
 #endif
+#ifdef FFRT_PTHREAD_ENABLE
+        Start(CPUWorker::WarpDispatch, this);
+#else
         Start(CPUWorker::Dispatch, this);
+#endif
     }
 
     CpuWorkerOps ops;
 #ifdef FFRT_IO_TASK_SCHEDULER
+    SpmcQueue localFifo;
     void* priority_task = nullptr;
     unsigned int tick = 0;
-    struct queue_s local_fifo;
     unsigned int global_interval = 60;
     unsigned int budget = 10;
     void** steal_buffer;
 #endif
 
 private:
+    static void* WarpDispatch(void* worker);
     static void Dispatch(CPUWorker* worker);
     static void Run(TaskCtx* task);
     static void Run(ffrt_executor_task_t* data, ffrt_qos_t qos);

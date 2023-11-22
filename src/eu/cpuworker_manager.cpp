@@ -16,9 +16,6 @@
 #include <climits>
 #include <cstring>
 #include <sys/stat.h>
-#ifdef FFER_IO_TASK_SCHEDULER
-#include "queue/queue.h"
-#endif
 #include "eu/cpu_manager_interface.h"
 #include "eu/cpu_monitor.h"
 #include "eu/qos_interface.h"
@@ -72,6 +69,11 @@ int CPUWorkerManager::GetTaskCount(const QoS& qos)
     return sched.RQSize();
 }
 
+int CPUWorkerManager::GetWorkerCount(const QoS& qos)
+{
+    return groupCtl[qos()].threads.size();
+}
+
 TaskCtx* CPUWorkerManager::PickUpTask(WorkerThread* thread)
 {
     if (tearDown) {
@@ -94,21 +96,30 @@ TaskCtx* CPUWorkerManager::PickUpTaskBatch(WorkerThread* thread)
     auto lock = GetSleepCtl(static_cast<int>(thread->GetQos()));
     std::lock_guard lg(*lock);
     TaskCtx* task = sched.PickNextTask();
-    if (task == nullptr) return nullptr;
-    struct queue_s *queue = &(((CPUWorker *)thread)->local_fifo);
-    int expected_task = (GetTaskCount(thread->GetQos()) / monitor.WakedWorkerNum(thread->GetQos()));
-    for (int i = 0; i < expected_task; i++) {
-        if (queue_length(queue) == queue_capacity(queue)) {
+    if (task == nullptr) {
+        return nullptr;
+    }
+
+    int wakedWorkerNum = monitor.WakedWorkerNum(thread->GetQos());
+    if (wakedWorkerNum <= 1) {
+        return task;
+    }
+
+    SpmcQueue* queue = &(reinterpret_cast<CPUWorker*>(thread)->localFifo);
+    int expectedTask = GetTaskCount(thread->GetQos()) / wakedWorkerNum;
+    for (int i = 0; i < expectedTask; i++) {
+        if (queue->GetLength() == queue->GetCapacity()) {
             return task;
         }
+
         TaskCtx* task2local = sched.PickNextTask();
         if (task2local == nullptr) {
             return task;
         }
-        if (((CPUWorker *)thread)->priority_task == nullptr) {
-            ((CPUWorker *)thread)->priority_task = task2local;
+        if (reinterpret_cast<CPUWorker*>(thread)->priority_task == nullptr) {
+            reinterpret_cast<CPUWorker*>(thread)->priority_task = task2local;
         } else {
-            int ret = queue_pushtail(queue, task2local);
+            queue->PushTail(task2local);
         }
     }
     return task;
@@ -126,9 +137,10 @@ void CPUWorkerManager::TryMoveLocal2Global(WorkerThread* thread)
     if (tearDown) {
         return;
     }
-    struct queue_s *queue = &(((CPUWorker *)(thread))->local_fifo);
-    if (queue_length(queue) == queue_capacity(queue)) {
-        queue_pophead_to_gqueue_batch(queue, queue_length(queue) / 2, thread->GetQos(), InsertTask);
+
+    SpmcQueue* queue = &(reinterpret_cast<CPUWorker*>(thread)->localFifo);
+    if (queue->GetLength() == queue->GetCapacity()) {
+        queue->PopHeadToGlobalQueue(queue->GetLength() / 2, thread->GetQos(), InsertTask);
     }
     
 }
@@ -141,18 +153,18 @@ unsigned int CPUWorkerManager::StealTaskBatch(WorkerThread* thread)
     if (GetStealingWorkers(thread->GetQos()) > groupCtl[thread->GetQos()].threads.size() / 2) {
         return 0;
     }
+
     std::shared_lock<std::shared_mutex> lck(groupCtl[thread->GetQos()].tgMutex);
     AddStealingWorker(thread->GetQos());
     std::unordered_map<WorkerThread*, std::unique_ptr<WorkerThread>>::iterator iter =
         groupCtl[thread->GetQos()].threads.begin();
     while (iter != groupCtl[thread->GetQos()].threads.end()) {
-        struct queue_s *queue = &(((CPUWorker *)(iter->first))->local_fifo);
-        unsigned int queue_len = queue_length(queue);
-        if (iter->first != thread && queue_len > 1) {
-            unsigned int buf_len = queue_pophead_pushtail_batch(queue, &(((CPUWorker *)(thread))->local_fifo),
-                queue_len /2);
+        SpmcQueue* queue = &(reinterpret_cast<CPUWorker*>(iter->first)->localFifo);
+        uint32_t queueLen = queue->GetLength();
+        if (iter->first != thread && queueLen > 1) {
+            int popLen = queue->PopHeadToAnotherQueue(reinterpret_cast<CPUWorker*>(thread)->localFifo, queueLen /2);
             SubStealingWorker(thread->GetQos());
-            return buf_len;
+            return popLen;
         }
         iter++;
     }
@@ -162,7 +174,7 @@ unsigned int CPUWorkerManager::StealTaskBatch(WorkerThread* thread)
 
 PollerRet CPUWorkerManager::TryPoll(const WorkerThread* thread, int timeout)
 {
-    if (tearDown) {
+    if (tearDown || PollerProxy::Instance()->GetPoller(thread->GetQos()).DetermineEmptyMap()) {
         return PollerRet::RET_NULL;
     }
 
@@ -226,8 +238,10 @@ WorkerAction CPUWorkerManager::WorkerIdleAction(const WorkerThread* thread)
 #if defined(IDLE_WORKER_DESTRUCT)
 #ifdef FFRT_IO_TASK_SCHEDULER
     if (ctl.cv.wait_for(lk, std::chrono::seconds(5), [this, thread] {
-        return tearDown || GetTaskCount(thread->GetQos()) || ((CPUWorker *)thread)->priority_task ||
-        queue_length(&(((CPUWorker *)thread)->local_fifo));
+        bool taskExistence = GetTaskCount(thread->GetQos()) ||
+            reinterpret_cast<const CPUWorker*>(thread)->priority_task ||
+            reinterpret_cast<const CPUWorker*>(thread)->localFifo.GetLength();
+        return tearDown || taskExistence || !PollerProxy::Instance()->GetPoller(thread->GetQos()).DetermineEmptyMap();
         })) {
 #else
     if (ctl.cv.wait_for(lk, std::chrono::seconds(5), [this, thread] {
@@ -246,7 +260,9 @@ WorkerAction CPUWorkerManager::WorkerIdleAction(const WorkerThread* thread)
 #ifdef FFRT_IO_TASK_SCHEDULER
     ctl.cv.wait(lk, [this, thread] {
         return tearDown || GetTaskCount(thread->GetQos()) ||
-        ((CPUWorker *)thread)->priority_task || queue_length(&(((CPUWorker *)thread)->local_fifo));
+
+        reinterpret_cast<CPUWorker*>(thread)->priority_task ||
+        reinterpret_cast<CPUWorker*>(thread)->localFifo.GetLength();
         });
 #else
     ctl.cv.wait(lk, [this, thread] {
@@ -267,7 +283,8 @@ void CPUWorkerManager::NotifyTaskAdded(const QoS& qos)
 CPUWorkerManager::CPUWorkerManager() : monitor({
     std::bind(&CPUWorkerManager::IncWorker, this, std::placeholders::_1),
     std::bind(&CPUWorkerManager::WakeupWorkers, this, std::placeholders::_1),
-    std::bind(&CPUWorkerManager::GetTaskCount, this, std::placeholders::_1)})
+    std::bind(&CPUWorkerManager::GetTaskCount, this, std::placeholders::_1),
+    std::bind(&CPUWorkerManager::GetWorkerCount, this, std::placeholders::_1)})
 {
     groupCtl[qos_deadline_request].tg = std::unique_ptr<ThreadGroup>(new ThreadGroup());
 }

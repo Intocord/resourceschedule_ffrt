@@ -64,7 +64,7 @@ void SetPriority(unsigned char priority, WorkerThread* thread)
     if (priority < MAX_RT_PRIO) {
         struct sched_param param;
         param.sched_priority = MAX_RT_PRIO - priority;
-        ret = pthread_setschedparam(thread->GetThread().native_handle(), SCHED_RR, &param);
+        ret = pthread_setschedparam(thread->GetThread(), SCHED_RR, &param);
         if (ret != 0) {
             FFRT_LOGE("[%d] set priority failed ret[%d] errno[%d]\n", thread->Id(), ret, errno);
         }
@@ -76,7 +76,7 @@ void SetPriority(unsigned char priority, WorkerThread* thread)
     } else {
         struct sched_param param;
         param.sched_priority = 0;
-        ret = pthread_setschedparam(thread->GetThread().native_handle(), SCHED_OTHER, &param);
+        ret = pthread_setschedparam(thread->GetThread(), SCHED_OTHER, &param);
         if (ret != 0) {
             FFRT_LOGE("[%d] set priority sched_normal failed ret[%d] errno[%d]\n", thread->Id(), ret, errno);
         }

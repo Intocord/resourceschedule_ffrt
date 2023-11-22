@@ -21,7 +21,6 @@
 #include "sched/qos.h"
 #ifdef FFRT_IO_TASK_SCHEDULER
 #include "sync/poller.h"
-#define LOCAL_QUEUE_SIZE 128
 #endif
 namespace ffrt {
 enum class WorkerAction {
@@ -55,6 +54,7 @@ struct CpuMonitorOps {
     std::function<bool (const QoS& qos)> IncWorker;
     std::function<void (const QoS& qos)> WakeupWorkers;
     std::function<int (const QoS& qos)> GetTaskCount;
+    std::function<int (const QoS& qos)> GetWorkerCount;
 };
 }
 #endif
