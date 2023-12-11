@@ -55,7 +55,6 @@ config("ffrt_config") {
     "FFRT_BBOX_ENABLE",
     "FFRT_OH_EVENT_RECORD",
     "FFRT_CO_BACKTRACE_OH_ENABLE",
-    "FFRT_OH_TRACE_ENABLE",
     "FFRT_TRACE_LEVEL=1",
   ]
 
@@ -117,6 +116,7 @@ ohos_shared_library("libffrt") {
     "src/eu/sexecute_unit.cpp",
     "src/eu/worker_manager.cpp",
     "src/eu/worker_thread.cpp",
+    "src/ipc/ipc.cpp",
     "src/queue/queue.cpp",
     "src/queue/queue_monitor.cpp",
     "src/queue/serial_handler.cpp",
@@ -156,8 +156,6 @@ ohos_shared_library("libffrt") {
     "faultloggerd:libdfx_dumpcatcher",
     "hilog:libhilog",
     "hisysevent:libhisysevent",
-    "hitrace:hitrace_meter",
-    "ipc:ipc_core",
   ]
 
   deps = [
@@ -253,7 +251,6 @@ ohos_shared_library("ffrt_ndk") {
     "hilog:libhilog",
     "hisysevent:libhisysevent",
     "hitrace:hitrace_meter",
-    "ipc:ipc_core",
   ]
 
   deps = [

@@ -27,7 +27,6 @@
                 "hilog",
                 "hisysevent",
                 "hitrace",
-                "ipc",
                 "napi",
                 "faultloggerd"
             ],
