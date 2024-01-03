@@ -37,7 +37,6 @@ public:
     virtual ~WorkerThread()
     {
         if (!exited) {
-            
 #ifdef OHOS_THREAD_STACK_DUMP
             OHOS::HiviewDFX::DfxDumpCatcher dumplog;
             std::string msg = "";
