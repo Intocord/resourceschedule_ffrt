@@ -10,7 +10,7 @@
  * distributed under the License is distributed on an "AS IS" BASIS,
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
- * limitations under the License.     测试 git客户端 下载 上传 代码
+ * limitations under the License.
  */
 
 #ifndef FFRT_WORKER_THREAD_HPP
@@ -42,9 +42,7 @@ public:
             OHOS::HiviewDFX::DfxDumpCatcher dumplog;
             std::string msg = "";
             bool result = dumplog.DumpCatch(getpid(), gettid(), msg);
-            
-            if (result) {
-                
+            if (result) { 
                 std::vector<std::string> out;
                 std::stringstream ss(msg);
                 std::string s;
