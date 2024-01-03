@@ -42,7 +42,7 @@ public:
             OHOS::HiviewDFX::DfxDumpCatcher dumplog;
             std::string msg = "";
             bool result = dumplog.DumpCatch(getpid(), gettid(), msg);
-            if (result) { 
+            if (result) {
                 std::vector<std::string> out;
                 std::stringstream ss(msg);
                 std::string s;
