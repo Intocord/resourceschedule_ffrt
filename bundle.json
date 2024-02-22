@@ -29,7 +29,9 @@
                 "hilog",
                 "hisysevent",
                 "napi",
-                "faultloggerd"
+                "faultloggerd",
+                "hiprofiler",
+                "init"
             ],
             "third_party": [
                 "bounds_checking_function",

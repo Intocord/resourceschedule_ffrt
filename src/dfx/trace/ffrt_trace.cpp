@@ -47,6 +47,7 @@ ScopedTrace::ScopedTrace(uint64_t level, const char* name)
         isTraceEnable_ = true;
         FFRT_TRACE_BEGIN(name);
     }
+    FfrtProfilerIns->FfrtProfilerPoint(name);
 }
 
 ScopedTrace::~ScopedTrace()

@@ -172,6 +172,8 @@ ohos_shared_library("libffrt") {
     "faultloggerd:libdfx_dumpcatcher",
     "hilog:libhilog",
     "hisysevent:libhisysevent",
+    "hiprofiler:libffrt_profiler",
+    "init:libbegetutil",
   ]
 
   deps = [
@@ -267,6 +269,8 @@ ohos_shared_library("ffrt_ndk") {
     "faultloggerd:libdfx_dumpcatcher",
     "hilog:libhilog",
     "hisysevent:libhisysevent",
+    "hiprofiler:libffrt_profiler",
+    "init:libbegetutil",
   ]
 
   deps = [

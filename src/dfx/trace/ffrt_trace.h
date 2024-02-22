@@ -20,6 +20,7 @@
 #include <chrono>
 #include "internal_inc/osal.h"
 #include "dfx/log/ffrt_log_api.h"
+#include "ffrt_profiler.h"
 
 #ifdef FFRT_OH_TRACE_ENABLE
 #include <dlfcn.h>
@@ -186,23 +187,33 @@ static bool _IsTagEnabled(uint64_t label)
         } \
     } while (0)
 
+#define FFRT_PROFILER_POINT(tag, taskId) \
+    do { \
+        FfrtProfilerIns->FfrtProfilerPoint(tag, taskId); \
+    } while (false)
+
 #define FFRT_TRACE_BEGIN(tag) \
     do { \
+        FfrtProfilerIns->CheckFFrtProfilerParam(); \
+        FFRT_PROFILER_POINT(tag, 0); \
         if (__builtin_expect(!!(_IsTagEnabled(HITRACE_TAG_FFRT)), 0)) \
             _StartTrace(HITRACE_TAG_FFRT, tag, -1); \
     } while (false)
 #define FFRT_TRACE_END() \
     do { \
+        FFRT_PROFILER_POINT("end", 0); \
         if (__builtin_expect(!!(_IsTagEnabled(HITRACE_TAG_FFRT)), 0)) \
             _FinishTrace(HITRACE_TAG_FFRT); \
     } while (false)
 #define FFRT_TRACE_ASYNC_BEGIN(tag, tid) \
     do { \
+        FFRT_PROFILER_POINT(tag, tid); \
         if (__builtin_expect(!!(_IsTagEnabled(HITRACE_TAG_FFRT)), 0)) \
             _StartAsyncTrace(HITRACE_TAG_FFRT, tag, tid, -1); \
     } while (false)
 #define FFRT_TRACE_ASYNC_END(tag, tid) \
     do { \
+        FFRT_PROFILER_POINT(tag, tid); \
         if (__builtin_expect(!!(_IsTagEnabled(HITRACE_TAG_FFRT)), 0)) \
             _FinishAsyncTrace(HITRACE_TAG_FFRT, tag, tid); \
     } while (false)
