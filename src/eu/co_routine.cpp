@@ -230,6 +230,7 @@ void CoStart(ffrt::CPUEUTask* task)
 
     for (;;) {
         FFRT_LOGD("Costart task[%lu], name[%s]", task->gid, task->label.c_str());
+        thread_local static uint64_t stackId = ffrt::ExecuteCtx::Cur()->task->stackId;
         ffrt::TaskLoadTracking::Begin(task);
         FFRT_TASK_BEGIN(task->label, task->gid);
         CoSwitchInTrace(task);

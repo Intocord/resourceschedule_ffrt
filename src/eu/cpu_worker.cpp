@@ -69,7 +69,7 @@ void CPUWorker::Run(ffrt_executor_task_t* task, ffrt_qos_t qos)
         FFRT_LOGE("Static func is nullptr");
         return;
     }
-
+    thread_local static uint64_t stackId = ffrt::ExecuteCtx::Cur()->task->stackId;
     FFRT_EXECUTOR_TASK_BEGIN(task);
     func(task, qos);
     FFRT_EXECUTOR_TASK_END();

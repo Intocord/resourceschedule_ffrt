@@ -76,6 +76,7 @@ public:
     std::atomic<uint64_t> childNum {0};
 
     std::string label; // used for debug
+    uint64_t stackId = 0;
 
     QoS qos;
     void SetQos(QoS& newQos);

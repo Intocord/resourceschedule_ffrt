@@ -15,7 +15,8 @@
 
 #include "sdependence_manager.h"
 #include "util/worker_monitor.h"
-
+#include "fp_unwinder.h"
+#include "unique_stack_table.h"
 namespace ffrt {
 
 SDependenceManager::SDependenceManager() : criticalMutex_(Entity::Instance()->criticalMutex_)
@@ -31,6 +32,9 @@ SDependenceManager::SDependenceManager() : criticalMutex_(Entity::Instance()->cr
 #endif
     FFRTScheduler::Instance();
     ExecuteUnit::Instance();
+    if (getuid() == 1201) {
+        UniqueStackTable::Instance();
+    }
     TaskState::RegisterOps(TaskState::EXITED,
         [this](CPUEUTask* task) { return this->onTaskDone(static_cast<SCPUEUTask*>(task)), true; });
 #ifdef FFRT_OH_TRACE_ENABLE
@@ -43,7 +47,19 @@ SDependenceManager::SDependenceManager() : criticalMutex_(Entity::Instance()->cr
 SDependenceManager::~SDependenceManager()
 {
 }
-
+void fillTaskStackId(SCPUEUTask* ctx)
+{
+    FFRT_LOGI("Maple fillTaskStackId0-0\n");
+    if (ctx == nullptr) {
+        return;
+    }
+    FFRT_LOGI("Maple fillTaskStackId0-1\n");
+    uintptr_t pcs[64] = {0};
+    int32_t sz = FpUnwinder::Unwind(pcs, 64);
+    FFRT_LOGI("Maple fillTaskStackId1 %d\n", sz);
+    UniqueStackTable::Instance()->PutIpsInTable((StackId*)&(ctx->stackId), pcs, sz);
+    FFRT_LOGI("Maple fillTaskStackId2 %lld\n", (long long int)(ctx->stackId));
+}
 void SDependenceManager::onSubmit(bool has_handle, ffrt_task_handle_t &handle, ffrt_function_header_t *f,
     const ffrt_deps_t *ins, const ffrt_deps_t *outs, const task_attr_private *attr)
 {
@@ -83,6 +99,10 @@ void SDependenceManager::onSubmit(bool has_handle, ffrt_task_handle_t &handle, f
 #ifdef FFRT_BBOX_ENABLE
     TaskSubmitCounterInc();
 #endif
+    // fill caller stack
+    if(getuid() == 1201) {
+        fillTaskStackId(task);
+    }
     if (has_handle) {
         task->IncDeleteRef();
         handle = static_cast<ffrt_task_handle_t>(task);
