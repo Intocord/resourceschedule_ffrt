@@ -27,7 +27,8 @@
                 "hilog",
                 "hisysevent",
                 "napi",
-                "faultloggerd"
+                "faultloggerd",
+                "hitrace"
             ],
             "third_party": [
                 "bounds_checking_function",

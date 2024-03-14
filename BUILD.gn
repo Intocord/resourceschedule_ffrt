@@ -77,6 +77,7 @@ config("ffrt_config") {
   }
 
   #defines += ffrt_release_defines
+  defines += [ "ENABLE_HITRACE" ]
 }
 
 config("ffrt_inner_config") {
@@ -171,6 +172,7 @@ ohos_shared_library("libffrt") {
     "faultloggerd:libdfx_dumpcatcher",
     "hilog:libhilog",
     "hisysevent:libhisysevent",
+    "hitrace:libhitracechain",
   ]
 
   deps = [
@@ -266,6 +268,7 @@ ohos_shared_library("ffrt_ndk") {
     "faultloggerd:libdfx_dumpcatcher",
     "hilog:libhilog",
     "hisysevent:libhisysevent",
+    "hitrace:libhitracechain",
   ]
 
   deps = [

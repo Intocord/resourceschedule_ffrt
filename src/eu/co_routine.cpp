@@ -33,6 +33,8 @@
 
 static thread_local CoRoutineEnv* g_CoThreadEnv = nullptr;
 
+using namespace OHOS::HiviewDFX;
+
 static inline void CoSwitch(CoCtx* from, CoCtx* to)
 {
     co2_switch_context(from, to);
@@ -229,6 +231,14 @@ void CoStart(ffrt::CPUEUTask* task)
 #endif
 
     for (;;) {
+#ifdef ENABLE_HITRACE
+        auto that = reinterpret_cast<ffrt::SCPUEUTask*>(task);
+        if (that->traceId_ != nullptr) {
+            HiTraceChain::StoreAndSet(*(that->traceId_.get()));
+        }
+        HiTraceChain::Tracepoint(HITRACE_TP_SR, HiTraceChain::GetId(), "CoStart");
+#endif
+
         FFRT_LOGD("Costart task[%lu], name[%s]", task->gid, task->label.c_str());
         ffrt::TaskLoadTracking::Begin(task);
         FFRT_TASK_BEGIN(task->label, task->gid);
@@ -237,6 +247,12 @@ void CoStart(ffrt::CPUEUTask* task)
         CoSwitch(&co->thEnv->schCtx, &co->ctx);
         FFRT_TASK_END();
         ffrt::TaskLoadTracking::End(task); // Todo: deal with CoWait()
+
+#ifdef ENABLE_HITRACE
+        HiTraceChain::Tracepoint(HITRACE_TP_SS, HiTraceChain::GetId(), "CoStart");
+        HiTraceChain::Restore();
+#endif
+
         CoStackCheck(co);
         auto pending = g_CoThreadEnv->pending;
         if (pending == nullptr) {

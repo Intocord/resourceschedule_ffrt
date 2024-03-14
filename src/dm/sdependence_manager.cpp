@@ -16,6 +16,8 @@
 #include "sdependence_manager.h"
 #include "util/worker_monitor.h"
 
+using namespace OHOS::HiviewDFX;
+
 namespace ffrt {
 
 SDependenceManager::SDependenceManager() : criticalMutex_(Entity::Instance()->criticalMutex_)
@@ -80,6 +82,15 @@ void SDependenceManager::onSubmit(bool has_handle, ffrt_task_handle_t &handle, f
         new (task)SCPUEUTask(attr, parent, ++parent->childNum, QoS());
     }
     FFRT_LOGD("submit task[%lu], name[%s]", task->gid, task->label.c_str());
+
+#ifdef ENABLE_HITRACE
+    if (HiTraceChain::GetId().IsValid()) {
+        task->traceId_ = std::make_unique<HiTraceId>(HiTraceChain::StoreAndSet(HiTraceChain::GetId()));
+    }
+    HiTraceChain::Tracepoint(HITRACE_TP_CS, HiTraceChain::GetId(), "onSubmit");
+#endif
+
+
 #ifdef FFRT_BBOX_ENABLE
     TaskSubmitCounterInc();
 #endif
@@ -125,6 +136,11 @@ void SDependenceManager::onSubmit(bool has_handle, ffrt_task_handle_t &handle, f
         task->in_handles.swap(in_handles);
         if (task->depRefCnt != 0) {
             FFRT_BLOCK_TRACER(task->gid, dep);
+
+#ifdef ENABLE_HITRACE
+            HiTraceChain::Tracepoint(HITRACE_TP_CR, HiTraceChain::GetId(), "onSubmit");
+            HiTraceChain::Restore();
+#endif
             return;
         }
     }
@@ -133,6 +149,11 @@ void SDependenceManager::onSubmit(bool has_handle, ffrt_task_handle_t &handle, f
     task->UpdateState(TaskState::READY);
 #ifdef FFRT_BBOX_ENABLE
     TaskEnQueuCounterInc();
+#endif
+
+#ifdef ENABLE_HITRACE
+    HiTraceChain::Tracepoint(HITRACE_TP_CR, HiTraceChain::GetId(), "onSubmit");
+    HiTraceChain::Restore();
 #endif
 }
 
