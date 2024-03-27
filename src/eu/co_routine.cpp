@@ -244,15 +244,17 @@ void CoStart(ffrt::CPUEUTask* task)
     TaskRunCounterInc();
 #endif
 
-    for (;;) {
 #ifdef ENABLE_HITRACE
-        auto that = reinterpret_cast<ffrt::SCPUEUTask*>(task);
-        if (that->traceId_ != nullptr) {
-            HiTraceChain::StoreAndSet(*(that->traceId_.get()));
+        using namespace OHOS::HiviewDFX;
+        auto scpuTask = reinterpret_cast<ffrt::SCPUEUTask*>(task);
+        HiTraceId currentId = HiTraceChain::GetId();
+        if (scpuTask->traceId_ != nullptr) {
+            HiTraceChain::SaveAndSet(*(scpuTask->traceId_));
+            HiTraceChain::Tracepoint(HITRACE_TP_SR, *(scpuTask->traceId_), "ffrt::CoStart");
         }
-        HiTraceChain::Tracepoint(HITRACE_TP_SR, HiTraceChain::GetId(), "CoStart");
 #endif
 
+    for (;;) {
         FFRT_LOGD("Costart task[%lu], name[%s]", task->gid, task->label.c_str());
         ffrt::TaskLoadTracking::Begin(task);
 #ifdef ASYNC_STACKTRACE
@@ -264,11 +266,6 @@ void CoStart(ffrt::CPUEUTask* task)
         CoSwitch(&co->thEnv->schCtx, &co->ctx);
         FFRT_TASK_END();
         ffrt::TaskLoadTracking::End(task); // Todo: deal with CoWait()
-
-#ifdef ENABLE_HITRACE
-        HiTraceChain::Tracepoint(HITRACE_TP_SS, HiTraceChain::GetId(), "CoStart");
-        HiTraceChain::Restore();
-#endif
 
         CoStackCheck(co);
         auto pending = g_CoThreadEnv->pending;
@@ -285,11 +282,20 @@ void CoStart(ffrt::CPUEUTask* task)
 #ifdef FFRT_BBOX_ENABLE
             TaskSwitchCounterInc();
 #endif
+
+#ifdef ENABLE_HITRACE
+        HiTraceChain::Tracepoint(HITRACE_TP_SS, HiTraceChain::GetId(), "ffrt::CoStart");
+        HiTraceChain::Restore(currentId);
+#endif
             return;
         }
         FFRT_WAKE_TRACER(task->gid); // fast path wk
         g_CoThreadEnv->runningCo = co;
     }
+#ifdef ENABLE_HITRACE
+    HiTraceChain::Tracepoint(HITRACE_TP_SS, HiTraceChain::GetId(), "ffrt::CoStart");
+    HiTraceChain::Restore(currentId);
+#endif
 }
 
 // called by thread work

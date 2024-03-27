@@ -96,11 +96,10 @@ void SDependenceManager::onSubmit(bool has_handle, ffrt_task_handle_t &handle, f
 
 #ifdef ENABLE_HITRACE
     if (HiTraceChain::GetId().IsValid()) {
-        task->traceId_ = std::make_unique<HiTraceId>(HiTraceChain::StoreAndSet(HiTraceChain::GetId()));
+        task->traceId_ = std::make_unique<HiTraceId>(HiTraceChain::CreateSpan());
+        HiTraceChain::Tracepoint(HITRACE_TP_CS, *(task->traceId_), "ffrt::SDependenceManager::onSubmit");
     }
-    HiTraceChain::Tracepoint(HITRACE_TP_CS, HiTraceChain::GetId(), "onSubmit");
 #endif
-
 
 #ifdef FFRT_BBOX_ENABLE
     TaskSubmitCounterInc();
@@ -155,12 +154,19 @@ void SDependenceManager::onSubmit(bool has_handle, ffrt_task_handle_t &handle, f
             FFRT_BLOCK_TRACER(task->gid, dep);
 
 #ifdef ENABLE_HITRACE
-            HiTraceChain::Tracepoint(HITRACE_TP_CR, HiTraceChain::GetId(), "onSubmit");
-            HiTraceChain::Restore();
+            if (task->traceId_ != nullptr) {
+                HiTraceChain::Tracepoint(HITRACE_TP_CR, *(task->traceId_), "ffrt::SDependenceManager::onSubmit");
+            }
 #endif
             return;
         }
     }
+
+#ifdef ENABLE_HITRACE
+    if (task->traceId_ != nullptr) {
+        HiTraceChain::Tracepoint(HITRACE_TP_CR, *(task->traceId_), "ffrt::SDependenceManager::onSubmit");
+    }
+#endif
 
     FFRT_LOGD("Submit completed, enter ready queue, task[%lu], name[%s]", task->gid, task->label.c_str());
     task->UpdateState(TaskState::READY);
