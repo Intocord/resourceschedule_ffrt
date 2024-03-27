@@ -19,6 +19,7 @@
 #ifdef ASYNC_STACKTRACE
 #include "async_stack.h"
 #endif
+using namespace OHOS::HiviewDFX;
 
 namespace ffrt {
 
@@ -92,6 +93,15 @@ void SDependenceManager::onSubmit(bool has_handle, ffrt_task_handle_t &handle, f
         task->stackId = CollectAsyncStack();
     }
 #endif
+
+#ifdef ENABLE_HITRACE
+    if (HiTraceChain::GetId().IsValid()) {
+        task->traceId_ = std::make_unique<HiTraceId>(HiTraceChain::StoreAndSet(HiTraceChain::GetId()));
+    }
+    HiTraceChain::Tracepoint(HITRACE_TP_CS, HiTraceChain::GetId(), "onSubmit");
+#endif
+
+
 #ifdef FFRT_BBOX_ENABLE
     TaskSubmitCounterInc();
 #endif
@@ -143,6 +153,11 @@ void SDependenceManager::onSubmit(bool has_handle, ffrt_task_handle_t &handle, f
         task->in_handles.swap(in_handles);
         if (task->depRefCnt != 0) {
             FFRT_BLOCK_TRACER(task->gid, dep);
+
+#ifdef ENABLE_HITRACE
+            HiTraceChain::Tracepoint(HITRACE_TP_CR, HiTraceChain::GetId(), "onSubmit");
+            HiTraceChain::Restore();
+#endif
             return;
         }
     }
@@ -151,6 +166,11 @@ void SDependenceManager::onSubmit(bool has_handle, ffrt_task_handle_t &handle, f
     task->UpdateState(TaskState::READY);
 #ifdef FFRT_BBOX_ENABLE
     TaskEnQueuCounterInc();
+#endif
+
+#ifdef ENABLE_HITRACE
+    HiTraceChain::Tracepoint(HITRACE_TP_CR, HiTraceChain::GetId(), "onSubmit");
+    HiTraceChain::Restore();
 #endif
 }
 
