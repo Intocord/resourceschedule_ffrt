@@ -42,7 +42,7 @@ static inline void BboxCheckAndFreeze(void)
 }
 
 bool FFRTIsWork(void);
-
+int32_t GetFaultLoggerFd(void);
 #ifdef FFRT_CO_BACKTRACE_OH_ENABLE
 std::string SaveTaskCounterInfo(void);
 std::string SaveWorkerStatusInfo(void);

@@ -25,6 +25,9 @@
 #include "sched/scheduler.h"
 #include "tm/task_factory.h"
 #include "eu/cpuworker_manager.h"
+#ifdef FFRT_CO_BACKTRACE_OH_ENABLE
+#include "faultloggerd_client.h"
+#endif
 
 using namespace ffrt;
 
@@ -216,11 +219,24 @@ void BboxFreeze()
     g_bbox_cv.wait(lk, [] { return g_bbox_tid_is_dealing.load() == 0; });
 }
 
+int32_t GetFaultLoggerFd()
+{
+#ifdef FFRT_CO_BACKTRACE_OH_ENABLE
+    static int32_t fd = RequestFileDescriptor(FaultLoggerType::FFRT_CRASH_LOG);
+#else
+    static int32_t fd = -1;
+#endif
+    return fd;
+}
+
 void backtrace(int ignoreDepth)
 {
 #ifdef FFRT_CO_BACKTRACE_OH_ENABLE
     std::string dumpInfo;
-    CPUEUTask::DumpTask(nullptr, dumpInfo);
+    CPUEUTask::DumpTask(nullptr, dumpInfo, 1);
+    if (!dumpInfo.empty()) {
+        FFRT_BBOX_LOG("%s", dumpInfo.c_str());
+    }
 #endif
 }
 
@@ -247,7 +263,7 @@ void SaveTheBbox()
             unsigned int expect = 0;
             unsigned int tid = static_cast<unsigned int>(gettid());
             (void)g_bbox_tid_is_dealing.compare_exchange_strong(expect, tid);
-
+            int fd = GetFaultLoggerFd();
             FFRT_BBOX_LOG("<<<=== ffrt black box(BBOX) start ===>>>");
             SaveCurrent();
             SaveTaskCounter();
@@ -255,7 +271,7 @@ void SaveTheBbox()
             SaveReadyQueueStatus();
             SaveTaskStatus();
             FFRT_BBOX_LOG("<<<=== ffrt black box(BBOX) finish ===>>>");
-
+            close(fd);
             std::unique_lock handle_end_lk(bbox_handle_lock);
             bbox_handle_end.notify_one();
 

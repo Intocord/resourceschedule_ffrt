@@ -32,6 +32,8 @@
 
 unsigned int GetLogId(void);
 
+void WriteLogger(const char* format, ...);
+
 #ifdef OHOS_STANDARD_SYSTEM
 template<size_t N>
 constexpr auto convertFmtToPublic(const char(&str)[N])
@@ -127,8 +129,12 @@ constexpr auto convertFmtToPublic(const char(&str)[N])
 #define FFRT_LOGE(format, ...) FFRT_LOG(FFRT_LOG_ERROR, format, ##__VA_ARGS__)
 #endif
 
-
+#ifdef OHOS_STANDARD_SYSTEM
+#define FFRT_BBOX_LOG(format, ...) FFRT_LOGE(format, ##__VA_ARGS__); \
+WriteLogger(format, ##__VA_ARGS__)
+#else
 #define FFRT_BBOX_LOG(format, ...) FFRT_LOGE(format, ##__VA_ARGS__)
+#endif
 
 #define FFRT_COND_DO_ERR(cond, expr, format, ...) \
     if (cond) {                                   \
