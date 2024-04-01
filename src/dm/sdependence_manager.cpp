@@ -173,11 +173,6 @@ void SDependenceManager::onSubmit(bool has_handle, ffrt_task_handle_t &handle, f
 #ifdef FFRT_BBOX_ENABLE
     TaskEnQueuCounterInc();
 #endif
-
-#ifdef ENABLE_HITRACE
-    HiTraceChain::Tracepoint(HITRACE_TP_CR, HiTraceChain::GetId(), "onSubmit");
-    HiTraceChain::Restore();
-#endif
 }
 
 void SDependenceManager::onSubmitUV(ffrt_executor_task_t *task, const task_attr_private *attr)
