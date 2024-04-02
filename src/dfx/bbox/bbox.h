@@ -14,6 +14,7 @@
  */
 #ifndef __FFRT_BBOX_H__
 #define __FFRT_BBOX_H__
+#include <cstdint>
 #ifdef FFRT_BBOX_ENABLE
 #ifdef FFRT_CO_BACKTRACE_OH_ENABLE
 #include <string>

@@ -43,7 +43,7 @@ void WriteLogger(const char* format, ...)
     if (vsnprintf_s(buf, sizeof(buf), sizeof(buf) - 1, logStr.c_str(), args) > 0) {
         int fd = GetFaultLoggerFd();
         if (fd != -1) {
-            write(fd, logStr.data(), logStr.size());
+            write(fd, buf, strlen(buf));
         }
     }
     va_end(args);
