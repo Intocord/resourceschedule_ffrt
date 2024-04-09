@@ -168,7 +168,9 @@ ohos_shared_library("libffrt") {
       "faultloggerd:libbacktrace_local",
       "faultloggerd:libdfx_dumpcatcher",
       "hilog:libhilog",
+      "hiprofiler:libffrt_profiler",
       "hisysevent:libhisysevent",
+      "init:libbegetutil",
       "libunwind:libunwind",
     ]
 
@@ -262,7 +264,9 @@ ohos_shared_library("ffrt_ndk") {
     "faultloggerd:libbacktrace_local",
     "faultloggerd:libdfx_dumpcatcher",
     "hilog:libhilog",
+    "hiprofiler:libffrt_profiler",
     "hisysevent:libhisysevent",
+    "init:libbegetutil",
     "libunwind:libunwind",
   ]
 
