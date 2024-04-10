@@ -32,6 +32,11 @@
 #include "core/task_io.h"
 #include "util/task_deleter.h"
 
+
+#ifdef ENABLE_HITRACE
+#include "hitrace/trace.h"
+#endif
+
 namespace ffrt {
 struct VersionCtx;
 class SCPUEUTask;
