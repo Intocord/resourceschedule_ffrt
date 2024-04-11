@@ -168,11 +168,17 @@ ohos_shared_library("libffrt") {
       "faultloggerd:libbacktrace_local",
       "faultloggerd:libdfx_dumpcatcher",
       "hilog:libhilog",
-      "hiprofiler:libffrt_profiler",
       "hisysevent:libhisysevent",
-      "init:libbegetutil",
       "libunwind:libunwind",
     ]
+
+    if (ffrt_profiler_enable) {
+      external_deps += [
+        "hiprofiler:libffrt_profiler",
+        "init:libbegetutil",
+      ]
+      defines = [ "FFRT_PROFILER" ]
+    }
 
     output_extension = "so"
     part_name = "ffrt"
@@ -264,11 +270,17 @@ ohos_shared_library("ffrt_ndk") {
     "faultloggerd:libbacktrace_local",
     "faultloggerd:libdfx_dumpcatcher",
     "hilog:libhilog",
-    "hiprofiler:libffrt_profiler",
     "hisysevent:libhisysevent",
-    "init:libbegetutil",
     "libunwind:libunwind",
   ]
+
+  if (ffrt_profiler_enable) {
+    external_deps += [
+      "hiprofiler:libffrt_profiler",
+      "init:libbegetutil",
+    ]
+    defines = [ "FFRT_PROFILER" ]
+  }
 
   part_name = "ffrt"
   subsystem_name = "resourceschedule"
