@@ -15,8 +15,10 @@
 
 #include <string>
 #include <atomic>
+#include <securec.h>
 #include "ffrt_log_api.h"
 #include "internal_inc/osal.h"
+#include "dfx/bbox/bbox.h"
 
 static int g_ffrtLogLevel = FFRT_LOG_DEBUG;
 static std::atomic<unsigned int> g_ffrtLogId(0);
@@ -29,6 +31,22 @@ unsigned int GetLogId(void)
 int GetFFRTLogLevel(void)
 {
     return g_ffrtLogLevel;
+}
+
+void WriteLogger(const char* format, ...)
+{
+    va_list args;
+    va_start(args, format);
+    char buf[1024] = {0};
+    std::string logStr(format);
+    logStr = logStr + "\n";
+    if (vsnprintf_s(buf, sizeof(buf), sizeof(buf) - 1, logStr.c_str(), args) > 0) {
+        int fd = GetFaultLoggerFd();
+        if (fd != -1) {
+            write(fd, buf, strlen(buf));
+        }
+    }
+    va_end(args);
 }
 
 static void SetLogLevel(void)
