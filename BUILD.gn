@@ -179,6 +179,14 @@ ohos_shared_library("libffrt") {
       "libunwind:libunwind",
     ]
 
+    if (ffrt_profiler_enable) {
+      external_deps += [
+        "hiprofiler:libffrt_profiler",
+        "init:libbegetutil",
+      ]
+      defines = [ "FFRT_PROFILER" ]
+    }
+
     output_extension = "so"
     part_name = "ffrt"
     subsystem_name = "resourceschedule"
@@ -280,6 +288,14 @@ ohos_shared_library("ffrt_ndk") {
     "hisysevent:libhisysevent",
     "libunwind:libunwind",
   ]
+
+  if (ffrt_profiler_enable) {
+    external_deps += [
+      "hiprofiler:libffrt_profiler",
+      "init:libbegetutil",
+    ]
+    defines = [ "FFRT_PROFILER" ]
+  }
 
   part_name = "ffrt"
   subsystem_name = "resourceschedule"

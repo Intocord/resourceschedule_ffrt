@@ -57,4 +57,14 @@ ScopedTrace::~ScopedTrace()
 
     FFRT_TRACE_END();
 }
+
+void FfrtProfilerWithTrace(uint8_t trace_type, const std::string& lable, uint64_t cookie)
+{
+#ifdef FFRT_PROFILER
+    if (__builtin_expect(!!(FfrtProfilerIns->IsProfilerEnable()), 0)) {
+        FfrtProfilerIns->FfrtProfilerTrace(trace_type, lable, cookie);
+    }
+#endif
+}
+
 } // namespace ffrt
