@@ -289,14 +289,6 @@ ohos_shared_library("ffrt_ndk") {
     "libunwind:libunwind",
   ]
 
-  if (ffrt_profiler_enable) {
-    external_deps += [
-      "hiprofiler:libffrt_profiler",
-      "init:libbegetutil",
-    ]
-    defines = [ "FFRT_PROFILER" ]
-  }
-
   part_name = "ffrt"
   subsystem_name = "resourceschedule"
   innerapi_tags = [ "ndk" ]

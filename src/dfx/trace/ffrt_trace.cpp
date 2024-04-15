@@ -16,6 +16,10 @@
 #include "ffrt_trace.h"
 #include "internal_inc/osal.h"
 
+#ifdef FFRT_PROFILER
+#include "ffrt_profiler.h"
+#endif
+
 namespace ffrt {
 TraceLevelManager::TraceLevelManager()
 {

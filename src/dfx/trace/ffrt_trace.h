@@ -20,7 +20,6 @@
 #include <chrono>
 #include "internal_inc/osal.h"
 #include "dfx/log/ffrt_log_api.h"
-#include "ffrt_profiler.h"
 
 #ifdef FFRT_OH_TRACE_ENABLE
 #include <dlfcn.h>
