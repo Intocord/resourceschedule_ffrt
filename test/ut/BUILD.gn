@@ -31,8 +31,6 @@ ffrt_ut_base_external_deps = [
   "faultloggerd:libbacktrace_local",
   "faultloggerd:libdfx_dumpcatcher",
   "hilog:libhilog",
-  "hiprofiler:libffrt_profiler",
-  "init:libbegetutil",
 ]
 
 config("ffrt_test_config") {
