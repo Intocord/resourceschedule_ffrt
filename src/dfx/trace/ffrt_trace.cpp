@@ -65,7 +65,7 @@ ScopedTrace::~ScopedTrace()
 void FfrtProfilerWithTrace(uint8_t trace_type, const std::string& lable, uint64_t cookie)
 {
 #ifdef FFRT_PROFILER
-    if (__builtin_expect(!!(FfrtProfilerIns->IsProfilerEnable()), 0)) {
+    if (__builtin_expect(!!(FfrtProfilerIns->IsProfilerEnabled()), 0)) {
         FfrtProfilerIns->FfrtProfilerTrace(trace_type, lable, cookie);
     }
 #endif
