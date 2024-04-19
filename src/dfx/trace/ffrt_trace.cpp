@@ -16,6 +16,10 @@
 #include "ffrt_trace.h"
 #include "internal_inc/osal.h"
 
+#ifdef FFRT_PROFILER
+#include "ffrt_profiler.h"
+#endif
+
 namespace ffrt {
 TraceLevelManager::TraceLevelManager()
 {
@@ -57,4 +61,14 @@ ScopedTrace::~ScopedTrace()
 
     FFRT_TRACE_END();
 }
+
+void FfrtProfilerWithTrace(uint8_t trace_type, const std::string& lable, uint64_t cookie)
+{
+#ifdef FFRT_PROFILER
+    if (__builtin_expect(!!(FfrtProfilerIns->IsProfilerEnabled()), 0)) {
+        FfrtProfilerIns->FfrtProfilerTrace(trace_type, lable, cookie);
+    }
+#endif
+}
+
 } // namespace ffrt

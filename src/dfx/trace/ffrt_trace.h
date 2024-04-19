@@ -62,6 +62,7 @@ public:
 private:
     std::atomic<bool> isTraceEnable_;
 };
+void FfrtProfilerWithTrace(uint8_t trace_type, const std::string& lable = "", uint64_t cookie = 0);
 } // namespace ffrt
 
 #ifdef FFRT_OH_TRACE_ENABLE
@@ -187,21 +188,25 @@ static bool _IsTagEnabled(uint64_t label)
 
 #define FFRT_TRACE_BEGIN(tag) \
     do { \
+        ffrt::FfrtProfilerWithTrace('B', tag); \
         if (__builtin_expect(!!(_IsTagEnabled(HITRACE_TAG_FFRT)), 0)) \
             _StartTrace(HITRACE_TAG_FFRT, tag, -1); \
     } while (false)
 #define FFRT_TRACE_END() \
     do { \
+        ffrt::FfrtProfilerWithTrace('E'); \
         if (__builtin_expect(!!(_IsTagEnabled(HITRACE_TAG_FFRT)), 0)) \
             _FinishTrace(HITRACE_TAG_FFRT); \
     } while (false)
 #define FFRT_TRACE_ASYNC_BEGIN(tag, tid) \
     do { \
+        ffrt::FfrtProfilerWithTrace('S', tag, tid); \
         if (__builtin_expect(!!(_IsTagEnabled(HITRACE_TAG_FFRT)), 0)) \
             _StartAsyncTrace(HITRACE_TAG_FFRT, tag, tid, -1); \
     } while (false)
 #define FFRT_TRACE_ASYNC_END(tag, tid) \
     do { \
+        ffrt::FfrtProfilerWithTrace('F', tag, tid); \
         if (__builtin_expect(!!(_IsTagEnabled(HITRACE_TAG_FFRT)), 0)) \
             _FinishAsyncTrace(HITRACE_TAG_FFRT, tag, tid); \
     } while (false)
