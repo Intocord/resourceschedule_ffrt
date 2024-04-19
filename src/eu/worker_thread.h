@@ -158,6 +158,7 @@ public:
 
     void WorkerSetup(WorkerThread* wthread);
     void NativeConfig();
+    virtual void SetWorkerBlocked(bool var) = 0;
 
 private:
     std::atomic_bool exited;
