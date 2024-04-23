@@ -39,7 +39,9 @@
                 "init",
                 "hitrace",
                 "libunwind",
-                "eventhandler"
+                "eventhandler",
+                "hiprofiler",
+                "init"
             ],
             "third_party": [
                 "bounds_checking_function",
