@@ -44,6 +44,7 @@ public:
 #ifdef FFRT_IO_TASK_SCHEDULER
     void NotifyLocalTaskAdded(const QoS& qos) override;
 #endif
+    void NotifyWorker(const QoS& qos, int number) override;
 
     std::mutex* GetSleepCtl(int qos) override
     {
@@ -104,7 +105,7 @@ protected:
     bool tearDown = false;
     WorkerSleepCtl sleepCtl[QoS::Max()];
 #ifdef FFRT_IO_TASK_SCHEDULER
-    bool polling_ = false;
+    uint8_t polling_[QoS::Max()] = {};
     fast_mutex pollersMtx[QoS::Max()];
 #endif
 

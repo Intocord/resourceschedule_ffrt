@@ -159,8 +159,13 @@ void* CPUWorker::GetTask(CPUWorker* worker)
     // periodically pick up tasks from the global queue to prevent global queue starvation
     if (worker->tick % worker->global_interval == 0) {
         worker->tick = 0;
-        void* task = worker->ops.PickUpTaskBatch(worker);
+        CPUEUTask* task = worker->ops.PickUpTaskBatch(worker);
+        // the worker is not notified when the task attribute is set not to notify worker
         if (task != nullptr) {
+            if (task->type == ffrt_normal_task && !task->notifyWorker_) {
+                task->notifyWorker_ = true;
+                return task;
+            }
             worker->ops.NotifyTaskPicked(worker);
         }
         return task;
@@ -224,8 +229,13 @@ void CPUWorker::Dispatch(CPUWorker* worker)
 
         // pick up tasks from global queue
         CPUEUTask* task = worker->ops.PickUpTaskBatch(worker);
-        if (task) {
-            worker->ops.NotifyTaskPicked(worker);
+        // the worker is not notified when the task attribute is set not to notify worker
+        if (task != nullptr) {
+            if (task->type == ffrt_normal_task && !task->notifyWorker_) {
+                task->notifyWorker_ = true;
+            } else {
+                worker->ops.NotifyTaskPicked(worker);
+            }
             ffrt_executor_task_t* work = reinterpret_cast<ffrt_executor_task_t*>(task);
             RunTask(work, worker, lastTask);
             continue;

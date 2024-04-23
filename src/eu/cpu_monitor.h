@@ -47,26 +47,27 @@ public:
     uint32_t GetMonitorTid() const;
     void HandleBlocked(const QoS& qos);
     void DecExeNumRef(const QoS& qos);
+    void RegWorker(const QoS& qos);
+    void UnRegWorker();
+
     void IncSleepingRef(const QoS& qos);
     void DecSleepingRef(const QoS& qos);
     virtual SleepType IntoSleep(const QoS& qos) = 0;
     void WakeupCount(const QoS& qos);
     void IntoDeepSleep(const QoS& qos);
     void OutOfDeepSleep(const QoS& qos);
+    void TimeoutCount(const QoS& qos);
+    bool isExceedDeepSleepThreshold();
+    
 #ifdef FFRT_IO_TASK_SCHEDULER
     void IntoPollWait(const QoS& qos);
     void OutOfPollWait(const QoS& qos);
-#endif
-    void TimeoutCount(const QoS& qos);
-    void RegWorker(const QoS& qos);
-    void UnRegWorker();
-    virtual void Notify(const QoS& qos, TaskNotifyType notifyType) = 0;
-    int SetWorkerMaxNum(const QoS& qos, int num);
-    bool IsExceedDeepSleepThreshold();
-#ifdef FFRT_IO_TASK_SCHEDULER
     int WakedWorkerNum(const QoS& qos);
 #endif
-    bool IsExceedMaxConcurrency(const QoS& qos);
+    virtual void Notify(const QoS& qos, TaskNotifyType notifyType) = 0;
+    void NotifyWorkers(const QoS& qos, int number);
+
+    int SetWorkerMaxNum(const QoS& qos, int num);
 
     uint32_t monitorTid = 0;
 protected:

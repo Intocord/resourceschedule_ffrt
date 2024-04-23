@@ -203,6 +203,16 @@ uint64_t ffrt_task_attr_get_timeout(const ffrt_task_attr_t *attr)
 }
 
 API_ATTRIBUTE((visibility("default")))
+void ffrt_task_attr_set_notify_worker(ffrt_task_attr_t* attr, bool notify)
+{
+    if (unlikely(!attr)) {
+        FFRT_LOGE("attr should be a valid address");
+        return;
+    }
+    (reinterpret_cast<ffrt::task_attr_private *>(attr))->notifyWorker_ = notify;
+}
+
+API_ATTRIBUTE((visibility("default")))
 void ffrt_task_attr_set_queue_priority(ffrt_task_attr_t* attr, ffrt_queue_priority_t priority)
 {
     if (unlikely(!attr)) {
@@ -359,6 +369,17 @@ int ffrt_set_cpu_worker_max_num(ffrt_qos_t qos, uint32_t num)
     }
     ffrt::CPUMonitor *monitor = ffrt::FFRTFacade::GetEUInstance().GetCPUMonitor();
     return monitor->SetWorkerMaxNum(_qos, num);
+}
+
+API_ATTRIBUTE((visibility("default")))
+void ffrt_notify_workers(ffrt_qos_t qos, int number)
+{
+    if (qos < ffrt::QoS::Min() || qos >= ffrt::QoS::Max() || number <= 0) {
+        FFRT_LOGE("qos [%d] or number [%d] or is invalid.", qos, number);
+        return;
+    }
+
+    ffrt::FFRTFacade::GetEUInstance().NotifyWorkers(ffrt::QoS(qos), number);
 }
 
 API_ATTRIBUTE((visibility("default")))

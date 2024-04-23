@@ -54,6 +54,7 @@ public:
 #ifdef FFRT_IO_TASK_SCHEDULER
     virtual void NotifyLocalTaskAdded(const QoS& qos) = 0;
 #endif
+    virtual void NotifyWorkers(const QoS& qos, int number) = 0;
     virtual std::mutex* GetSleepCtl(int qos) = 0;
     virtual CPUMonitor* GetCPUMonitor() = 0;
 
