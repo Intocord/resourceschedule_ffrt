@@ -62,8 +62,9 @@ public:
 #ifdef FFRT_IO_TASK_SCHEDULER
     void IntoPollWait(const QoS& qos);
     void OutOfPollWait(const QoS& qos);
-    int WakedWorkerNum(const QoS& qos);
 #endif
+    int WakedWorkerNum(const QoS& qos);
+   
     virtual void Notify(const QoS& qos, TaskNotifyType notifyType) = 0;
     void NotifyWorkers(const QoS& qos, int number);
 
