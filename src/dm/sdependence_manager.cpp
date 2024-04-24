@@ -163,6 +163,10 @@ void SDependenceManager::onSubmit(bool has_handle, ffrt_task_handle_t &handle, f
         }
     }
 
+    if (attr != nullptr)  {
+        task->notifyWorker_ = attr->notifyWorker_;
+    }
+
 #ifdef FFRT_HITRACE_ENABLE
     if (task != nullptr && task->traceId_ != nullptr) {
         HiTraceChain::Tracepoint(HITRACE_TP_CR, *(task->traceId_), "ffrt::SDependenceManager::onSubmit");

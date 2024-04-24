@@ -181,7 +181,7 @@ PollerRet CPUWorkerManager::TryPoll(const WorkerThread* thread, int timeout)
     }
     auto& pollerMtx = pollersMtx[thread->GetQos()];
     if (pollerMtx.try_lock()) {
-        polling_ = true;
+        polling_[thread->GetQos()] = 1;
         if (timeout == -1) {
             monitor->IntoPollWait(thread->GetQos());
         }
@@ -189,7 +189,7 @@ PollerRet CPUWorkerManager::TryPoll(const WorkerThread* thread, int timeout)
         if (timeout == -1) {
             monitor->OutOfPollWait(thread->GetQos());
         }
-        polling_ = false;
+        polling_[thread->GetQos()] = 0;
         pollerMtx.unlock();
         return ret;
     }
@@ -232,6 +232,11 @@ void CPUWorkerManager::WorkerRetired(WorkerThread* thread)
 void CPUWorkerManager::NotifyTaskAdded(const QoS& qos)
 {
     monitor->Notify(qos, TaskNotifyType::TASK_ADDED);
+}
+
+void CPUWorkerManager::NotifyWorkers(const QoS& qos, int number)
+{
+    monitor->NotifyWorkers(qos, number);
 }
 
 CPUWorkerManager::CPUWorkerManager()

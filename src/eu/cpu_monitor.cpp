@@ -327,6 +327,29 @@ void CPUMonitor::Poke(const QoS& qos, TaskNotifyType notifyType)
     }
 }
 
+void CPUMonitor::NotifyWorkers(const QoS& qos, int number)
+{
+    WorkerCtrl& workerCtrl = ctrlQueue[static_cast<int>(qos)];
+    workerCtrl.lock.lock();
+
+    int increasableNumber = static_cast<int>(workerCtrl.maxConcurrency) -
+        (workerCtrl.executionNum + workerCtrl.sleepingWorkerNum);
+    int wakeupNumber = std::min(number, workerCtrl.sleepingWorkerNum);
+    for (int idx = 0; idx < wakeupNumber; idx++) {
+        workerCtrl.executionNum++;
+        ops.WakeupWorkers(qos);
+    }
+
+    int incNumber = std::min(number - wakeupNumber, increasableNumber);
+    for (int idx = 0; idx < incNumber; idx++) {
+        workerCtrl.executionNum++;
+        ops.IncWorker(qos);
+    }
+
+    workerCtrl.lock.unlock();
+    FFRT_LOGD("qos[%d] inc [%d] workers, wakeup [%d] workers", static_cast<int>(qos), incNumber, wakeupNumber);
+}
+
 bool CPUMonitor::IsExceedMaxConcurrency(const QoS& qos)
 {
     bool ret = false;

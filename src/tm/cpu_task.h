@@ -68,6 +68,7 @@ public:
      */
     std::atomic<uint64_t> childNum {0};
     bool isWatchdogEnable = false;
+    bool notifyWorker_ = true;
 
     QoS qos;
     void SetQos(QoS& newQos);
