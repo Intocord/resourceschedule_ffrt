@@ -16,6 +16,7 @@
 #define FFRT_API_FFRT_INNER_H
 #include "ffrt.h"
 #ifdef __cplusplus
+#include "c/ffrt_dump.h"
 #include "cpp/thread.h"
 #include "cpp/future.h"
 #include "cpp/task_ext.h"
@@ -26,5 +27,6 @@
 #include "c/thread.h"
 #include "c/ffrt_watchdog.h"
 #include "c/executor_task.h"
+#include "c/ffrt_dump.h"
 #endif
 #endif
