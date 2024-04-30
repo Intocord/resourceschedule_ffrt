@@ -56,6 +56,7 @@ config("ffrt_config") {
     "FFRT_OH_TRACE_ENABLE",
     "FFRT_TRACE_LEVEL=1",
     "ASYNC_STACKTRACE",
+    "QOS_FRAME_RTG",
   ]
 
   #ffrt_release_defines = [
@@ -71,10 +72,6 @@ config("ffrt_config") {
 
   if (target_cpu == "arm") {
     defines += [ "APP_USE_ARM" ]
-  }
-
-  if (is_ohos) {
-    defines += [ "FFRT_TASK_LOCAL_ENABLE" ]
   }
 
   #defines += ffrt_release_defines
@@ -110,7 +107,6 @@ ohos_shared_library("libffrt") {
       "src/core/version_ctx.cpp",
       "src/dfx/bbox/bbox.cpp",
       "src/dfx/bbox/fault_logger_fd_manager.cpp",
-      "src/dfx/dump/dump.cpp",
       "src/dfx/log/ffrt_log.cpp",
       "src/dfx/trace/ffrt_trace.cpp",
       "src/dfx/watchdog/watchdog.cpp",
@@ -148,7 +144,6 @@ ohos_shared_library("libffrt") {
       "src/sched/interval.cpp",
       "src/sched/load_tracking.cpp",
       "src/sched/multi_workgroup.cpp",
-      "src/sched/qos.cpp",
       "src/sched/sched_deadline.cpp",
       "src/sched/scheduler.cpp",
       "src/sched/task_manager.cpp",
@@ -224,7 +219,6 @@ ohos_shared_library("ffrt_ndk") {
     "src/core/version_ctx.cpp",
     "src/dfx/bbox/bbox.cpp",
     "src/dfx/bbox/fault_logger_fd_manager.cpp",
-    "src/dfx/dump/dump.cpp",
     "src/dfx/log/ffrt_log.cpp",
     "src/dfx/trace/ffrt_trace.cpp",
     "src/dfx/watchdog/watchdog.cpp",
@@ -262,7 +256,6 @@ ohos_shared_library("ffrt_ndk") {
     "src/sched/interval.cpp",
     "src/sched/load_tracking.cpp",
     "src/sched/multi_workgroup.cpp",
-    "src/sched/qos.cpp",
     "src/sched/sched_deadline.cpp",
     "src/sched/scheduler.cpp",
     "src/sched/task_manager.cpp",
