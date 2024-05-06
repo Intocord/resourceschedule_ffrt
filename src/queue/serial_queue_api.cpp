@@ -37,15 +37,21 @@ inline SerialTask* ffrt_queue_submit_base(ffrt_queue_t queue, ffrt_function_head
     FFRT_COND_DO_ERR((queue == nullptr), return nullptr, "input invalid, queue == nullptr");
     FFRT_COND_DO_ERR((f == nullptr), return nullptr, "input invalid, function header == nullptr");
 
+    FFRT_TRACE_BEGIN("GetSerialTaskByFuncStorageOffset(f)");
     SerialTask* task = GetSerialTaskByFuncStorageOffset(f);
     new (task)ffrt::SerialTask();
+    FFRT_TRACE_END();
+    FFRT_TRACE_BEGIN("SerialHandler");
     SerialHandler* handler = static_cast<SerialHandler*>(queue);
     task->SetQueHandler(handler);
+    FFRT_TRACE_END();
 
     if (withHandle) {
         task->IncDeleteRef();
     }
+    FFRT_TRACE_BEGIN("SubmitDelayed");
     handler->SubmitDelayed(task, delayUs);
+    FFRT_TRACE_END();
     return task;
 }
 } // namespace
