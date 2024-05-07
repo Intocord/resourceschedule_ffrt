@@ -16,6 +16,7 @@
 #include "serial_queue.h"
 #include <chrono>
 #include "dfx/log/ffrt_log_api.h"
+#include "../dfx/trace/ffrt_trace.h"
 
 namespace ffrt {
 SerialQueue::~SerialQueue()
@@ -49,13 +50,21 @@ int SerialQueue::PushTask(ITask* task, uint64_t upTime)
 {
     FFRT_COND_DO_ERR((task == nullptr), return -1, "failed to push task, task is nullptr");
     FFRT_LOGI("push task gid=%llu to qid=%u [%s]", task->gid, qid_, name_.c_str());
+    FFRT_TRACE_BEGIN("PushTask");
     {
+        FFRT_TRACE_BEGIN("PushTask 1");
         std::unique_lock lock(mutex_);
+        FFRT_TRACE_END();
+        FFRT_TRACE_BEGIN("PushTask 2");
         whenMap_[upTime].emplace_back(task);
+        FFRT_TRACE_END();
         if (upTime == whenMap_.begin()->first) {
+            FFRT_TRACE_BEGIN("PushTask 3");
             cond_.notify_all();
+            FFRT_TRACE_END();
         }
     }
+    FFRT_TRACE_END();
     return 0;
 }
 
