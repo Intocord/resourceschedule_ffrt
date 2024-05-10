@@ -70,6 +70,7 @@ static CoRoutineEnv* GetCoEnv()
     } else {
         coEnv = new (std::nothrow) CoRoutineEnv();
         pthread_setspecific(g_coThreadTlsKey, coEnv);
+        FFRT_LOGI("====[ZR] create CoEnv=[%llx]", (uint64_t)coEnv);
     }
     return coEnv;
 }
@@ -123,6 +124,7 @@ void SwitchTsdAddrToTask(ffrt::CPUEUTask* task)
     auto threadTsd = pthread_gettsd();
     task->threadTsd = threadTsd;
     pthread_settsd(task->tsd);
+    FFRT_LOGI("====[ZR] switch thread tsd[%llx] to task tsd[%llx]", (uint64_t)threadTsd, (uint64_t)task->tsd);
 }
 } // namespace
 
@@ -131,11 +133,13 @@ static void SwitchTsdToTask(ffrt::CPUEUTask* task)
     if (!IsTaskLocalEnable(task)) {
         return;
     }
+    FFRT_LOGI("====[ZR] switch in, task=[%llx], co=[%llx], runnint co=[%llx]", (uint64_t)task, (uint64_t)task->coRoutine, (uint64_t)GetCoEnv()->runningCo);
 
     InitWorkerTsdValueToTask(task->tsd);
 
     SwitchTsdAddrToTask(task);
     FFRT_LOGI("switch tsd to task Success");
+    FFRT_LOGI("====[ZR] after switch in, task=[%llx], co=[%llx], runnint co=[%llx]", (uint64_t)task, (uint64_t)task->coRoutine, (uint64_t)GetCoEnv()->runningCo);
 }
 
 namespace {
@@ -181,6 +185,7 @@ void UpdateWorkerTsdValueToThread(void** taskTsd)
             abort();
         }
         taskTsd[key] = nullptr;
+        FFRT_LOGI("====[ZR] clear task tsd value done");
     }
 }
 } // namespace
@@ -484,10 +489,13 @@ void CoYield(void)
 {
     CoRoutine* co = static_cast<CoRoutine*>(GetCoEnv()->runningCo);
     co->status.store(static_cast<int>(CoStatus::CO_NOT_FINISH));
+    FFRT_LOGI("====[ZR] coyield start, co=[%llx]", (uint64_t)co);
     GetCoEnv()->runningCo = nullptr;
+    FFRT_LOGI("====[ZR] task=[%llx]", (uint64_t)co->task);
     CoSwitchOutTrace(co->task);
     FFRT_BLOCK_MARKER(co->task->gid);
 #ifdef FFRT_TASK_LOCAL_ENABLE
+    FFRT_LOGI("====[ZR] try to switchtsdtothread");
     SwitchTsdToThread(co->task);
 #endif
     CoSwitch(&co->ctx, &GetCoEnv()->schCtx);
