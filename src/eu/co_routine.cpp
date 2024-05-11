@@ -133,13 +133,15 @@ static void SwitchTsdToTask(ffrt::CPUEUTask* task)
     if (!IsTaskLocalEnable(task)) {
         return;
     }
-    FFRT_LOGI("====[ZR] switch in, task=[%llx], co=[%llx], runnint co=[%llx]", (uint64_t)task, (uint64_t)task->coRoutine, (uint64_t)GetCoEnv()->runningCo);
+    FFRT_LOGI("====[ZR] switch in, task=[%llx], co=[%llx], runnint co=[%llx], co task=[%llx], execute task=[%llx]",
+        (uint64_t)task, (uint64_t)task->coRoutine, (uint64_t)GetCoEnv()->runningCo, (uint64_t)task->coRoutine->task, (uint64_t)ExecuteCtx::Cur()->task);
 
     InitWorkerTsdValueToTask(task->tsd);
 
     SwitchTsdAddrToTask(task);
     FFRT_LOGI("switch tsd to task Success");
-    FFRT_LOGI("====[ZR] after switch in, task=[%llx], co=[%llx], runnint co=[%llx]", (uint64_t)task, (uint64_t)task->coRoutine, (uint64_t)GetCoEnv()->runningCo);
+    FFRT_LOGI("====[ZR] after switch in, task=[%llx], co=[%llx], runnint co=[%llx], co task=[%llx], execute task=[%llx]",
+        (uint64_t)task, (uint64_t)task->coRoutine, (uint64_t)GetCoEnv()->runningCo, (uint64_t)task->coRoutine->task, (uint64_t)ExecuteCtx::Cur()->task);    
 }
 
 namespace {
@@ -346,6 +348,10 @@ static inline void BindNewCoRoutione(ffrt::CPUEUTask* task)
     task->coRoutine = GetCoEnv()->runningCo;
     task->coRoutine->task = task;
     task->coRoutine->thEnv = GetCoEnv();
+    if (task->taskLocal) {
+        FFRT_LOGI("====[zr] task=[%llx] bind to new co=[%llx], co task=[%llx], execute task=[%llx]",
+            (uint64_t)task, (uint64_t)task->coRoutine, (uint64_t)task->coRoutine->task, (uint64_t)ExecuteCtx::Cur()->task);
+    }
 }
 
 static inline void UnbindCoRoutione(ffrt::CPUEUTask* task)
@@ -363,7 +369,9 @@ static inline int CoAlloc(ffrt::CPUEUTask* task)
         GetCoEnv()->runningCo = task->coRoutine;
     } else {
         if (!GetCoEnv()->runningCo) {
-            GetCoEnv()->runningCo = AllocNewCoRoutine();
+            auto newCo = AllocNewCoRoutine();
+            GetCoEnv()->runningCo = newCo;
+            FFRT_LOGI("====[ZR], alloc new co=[%llx] to coenv=[%llx]", (uint64_t)newCo, (uint64_t)GetCoEnv());
         }
     }
     BindNewCoRoutione(task);
@@ -437,7 +445,7 @@ void CoStart(ffrt::CPUEUTask* task)
 #endif
 
     for (;;) {
-        FFRT_LOGD("Costart task[%lu], name[%s]", task->gid, task->label.c_str());
+        FFRT_LOGI("Costart task[%lu], name[%s]", task->gid, task->label.c_str());
         ffrt::TaskLoadTracking::Begin(task);
 #ifdef ASYNC_STACKTRACE
         FFRTSetStackId(task->stackId);
@@ -491,7 +499,7 @@ void CoYield(void)
     co->status.store(static_cast<int>(CoStatus::CO_NOT_FINISH));
     FFRT_LOGI("====[ZR] coyield start, co=[%llx]", (uint64_t)co);
     GetCoEnv()->runningCo = nullptr;
-    FFRT_LOGI("====[ZR] task=[%llx]", (uint64_t)co->task);
+    FFRT_LOGI("====[ZR] task=[%llx], execute task=[%llx]", (uint64_t)co->task, (uint64_t)ExecuteCtx::Cur()->task);
     CoSwitchOutTrace(co->task);
     FFRT_BLOCK_MARKER(co->task->gid);
 #ifdef FFRT_TASK_LOCAL_ENABLE

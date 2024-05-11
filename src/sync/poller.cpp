@@ -131,6 +131,7 @@ int Poller::WaitFdEvent(struct epoll_event* eventsPtr, int maxevents, int timeou
         reinterpret_cast<SCPUEUTask*>(task)->childWaitCond_.wait(lck);
         return 0;
     }
+    FFRT_LOGI("====[zr], poller cowait task=[%llx]", (uint64_t)task);
 
     CoWait([&](CPUEUTask *task)->bool {
         m_mapMutex.lock();
