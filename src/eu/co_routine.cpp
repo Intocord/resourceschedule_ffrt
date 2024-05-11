@@ -367,6 +367,7 @@ static inline int CoAlloc(ffrt::CPUEUTask* task)
             CoMemFree(GetCoEnv()->runningCo);
         }
         GetCoEnv()->runningCo = task->coRoutine;
+        FFRT_LOGI("====[ZR], set task co=[%llx] to coenv=[%llx]", (uint64_t)task->coRoutine, (uint64_t)GetCoEnv());
     } else {
         if (!GetCoEnv()->runningCo) {
             auto newCo = AllocNewCoRoutine();
