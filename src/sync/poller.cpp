@@ -148,7 +148,7 @@ int Poller::WaitFdEvent(struct epoll_event* eventsPtr, int maxevents, int timeou
         m_mapMutex.unlock();
         return true;
     });
-    FFRT_LOGI("=====[ZR], task[%lx] get nfds=[%d]", (uint64_t)task, nfds);
+    FFRT_LOGI("=====[ZR],  task[%lx] get nfds=[%d]", (uint64_t)task, nfds);
     return 0;
 }
 
