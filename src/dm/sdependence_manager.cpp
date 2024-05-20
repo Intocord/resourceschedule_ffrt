@@ -15,6 +15,7 @@
 
 #include "sdependence_manager.h"
 #include "util/worker_monitor.h"
+#include "pthread_ffrt.h"
 
 #ifdef ASYNC_STACKTRACE
 #include "dfx/async_stack/ffrt_async_stack.h"
