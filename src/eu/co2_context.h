@@ -44,7 +44,14 @@ extern "C" {
 #endif
 #define FFRT_REG_LR 0
 #define FFRT_REG_SP 13
-
+#elif defined(__loongarch_lp64)
+#ifndef __loongarch_soft_float
+#define FFRT_REG_NR 20
+#else
+#define FFRT_REG_NR 12
+#endif
+#define FFRT_REG_LR 0
+#define FFRT_REG_SP 1
 #else
 #error "Unsupported architecture"
 #endif

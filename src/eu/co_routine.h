@@ -27,6 +27,8 @@ constexpr size_t STACK_MAGIC = 0x7BCDABCDABCDABCD;
 constexpr size_t STACK_MAGIC = 0x7BCDABCD;
 #elif defined(__x86_64__)
 constexpr size_t STACK_MAGIC = 0x7BCDABCDABCDABCD;
+#elif defined(__loongarch_lp64)
+constexpr size_t STACK_MAGIC = 0x7BCDABCDABCDABCD;
 #endif
 
 #ifndef FFRT_STACK_SIZE
