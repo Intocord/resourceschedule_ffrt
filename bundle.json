@@ -33,16 +33,15 @@
                 "c_utils",
                 "hilog",
                 "hisysevent",
-                "napi",
                 "faultloggerd",
                 "hiprofiler",
                 "init",
                 "hitrace",
-                "libunwind"
+
+                "napi"
             ],
             "third_party": [
-                "bounds_checking_function",
-                "libunwind"
+                "bounds_checking_function"
             ]
         },
         "build": {

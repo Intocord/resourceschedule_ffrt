@@ -57,7 +57,7 @@ int Poller::AddFdEvent(int op, uint32_t events, int fd, void* data, ffrt_poller_
     }
 
     epoll_event ev = { .events = events, .data = { .ptr = ptr } };
-    if (epoll_ctl(m_epFd, EPOLL_CTL_ADD, fd, &ev) != 0) {
+    if (epoll_ctl(m_epFd, op, fd, &ev) != 0) {
         FFRT_LOGE("epoll_ctl add fd error: efd=%d, fd=%d, errorno=%d", m_epFd, fd, errno);
         return -1;
     }
@@ -69,7 +69,7 @@ int Poller::AddFdEvent(int op, uint32_t events, int fd, void* data, ffrt_poller_
     } else if (op == EPOLL_CTL_MOD) {
         auto iter = m_wakeDataMap.find(fd);
         if (iter->second.size() < 1) {
-            FFRT_LOGE("epoll_ctl mod fd wakedata num invalid\n");
+            FFRT_LOGE("epoll_ctl mod fd wakedata num invalid");
             return -1;
         }
         iter->second.pop_back();
@@ -91,23 +91,17 @@ int Poller::DelFdEvent(int fd) noexcept
     return 0;
 }
 
-int Poller::WaitFdEvent(struct epoll_event* eventsPtr, int maxevents, int timeout) noexcept
+int Poller::WaitFdEvent(struct epoll_event* eventsVec, int maxevents, int timeout) noexcept
 {
-    if (eventsPtr == nullptr) {
-        FFRT_LOGE("eventsPtr cannot be null");
-        return -1;
-    }
+    FFRT_COND_DO_ERR((eventsVec == nullptr), return -1, "eventsVec cannot be null");
 
     auto task = ExecuteCtx::Cur()->task;
     if (!task) {
-        FFRT_LOGI("nonworker shall not call this fun.");
+        FFRT_LOGE("nonworker shall not call this fun.");
         return -1;
     }
 
-    if (maxevents < EPOLL_EVENT_SIZE) {
-        FFRT_LOGE("maxEvents:%d cannot be less than 1024", maxevents);
-        return -1;
-    }
+    FFRT_COND_DO_ERR((maxevents < EPOLL_EVENT_SIZE), return -1, "maxEvents:%d cannot be less than 1024", maxevents);
 
     bool legacyMode = LegacyMode(task);
     int nfds = 0;
@@ -122,14 +116,14 @@ int Poller::WaitFdEvent(struct epoll_event* eventsPtr, int maxevents, int timeou
             task->coRoutine->blockType = BlockType::BLOCK_THREAD;
         }
         auto currTime = std::chrono::steady_clock::now();
-        m_waitTaskMap[task] = {(void*)eventsPtr, maxevents, &nfds, currTime};
+        m_waitTaskMap[task] = {(void*)eventsVec, maxevents, &nfds, currTime};
         if (timeout > -1) {
-            FFRT_LOGE("poller meet timeout={%d}", timeout);
+            FFRT_LOGD("poller meet timeout={%d}", timeout);
             RegisterTimer(timeout, nullptr, nullptr);
         }
         m_mapMutex.unlock();
         reinterpret_cast<SCPUEUTask*>(task)->childWaitCond_.wait(lck);
-        return 0;
+        return nfds;
     }
 
     CoWait([&](CPUEUTask *task)->bool {
@@ -139,15 +133,15 @@ int Poller::WaitFdEvent(struct epoll_event* eventsPtr, int maxevents, int timeou
             return false;
         }
         auto currTime = std::chrono::steady_clock::now();
-        m_waitTaskMap[task] = {(void*)eventsPtr, maxevents, &nfds, currTime};
+        m_waitTaskMap[task] = {(void*)eventsVec, maxevents, &nfds, currTime};
         if (timeout > -1) {
-            FFRT_LOGE("poller meet timeout={%d}", timeout);
+            FFRT_LOGD("poller meet timeout={%d}", timeout);
             RegisterTimer(timeout, nullptr, nullptr);
         }
         m_mapMutex.unlock();
         return true;
     });
-    return 0;
+    return nfds;
 }
 
 void Poller::WakeUp() noexcept
@@ -164,7 +158,7 @@ void Poller::ProcessWaitedFds(int nfds, std::unordered_map<CPUEUTask*, EventVec>
         int currFd = data->fd;
         if (currFd == m_wakeData.fd) {
             uint64_t one = 1;
-            ssize_t n = ::read(m_wakeData.fd, &one, sizeof one);
+            (void)::read(m_wakeData.fd, &one, sizeof one);
             continue;
         }
 
@@ -355,42 +349,54 @@ void Poller::ExecuteTimerCb(time_point_t timer) noexcept
         break;
     }
     timerEmpty_.store(timerMap_.empty());
-
-    timerMutex_.unlock();
+   
     for (const auto& data : timerData) {
+        timerMutex_.unlock();
         if (data.cb) {
             data.cb(data.data);
         } else if (data.task != nullptr) {
             ProcessTimerDataCb(data.task);
         }
-        executedHandle_[data.handle] = TimerStatus::EXECUTED;
+        timerMutex_.lock();
+        if (data.repeat) {
+            executedHandle_.erase(data.handle);
+            RegisterTimerImpl(data);
+        } else {
+            executedHandle_[data.handle] = TimerStatus::EXECUTED;
+        }
     }
+    timerMutex_.unlock();
 }
 
-int Poller::RegisterTimer(uint64_t timeout, void* data, ffrt_timer_cb cb, bool repeat) noexcept
+void Poller::RegisterTimerImpl(const TimerDataWithCb& data) noexcept
 {
-    if (repeat) {
-        FFRT_LOGE("repeat not supported yet");
-        return -1;
-    }
     if (flag_ == EpollStatus::TEARDOWN) {
-        return -1;
+        return;
     }
 
-    std::lock_guard lock(timerMutex_);
-    time_point_t absoluteTime = std::chrono::steady_clock::now() + std::chrono::milliseconds(timeout);
+    time_point_t absoluteTime = std::chrono::steady_clock::now() + std::chrono::milliseconds(data.timeout);
     bool wake = timerMap_.empty() || (absoluteTime < timerMap_.begin()->first && flag_ == EpollStatus::WAIT);
 
-    TimerDataWithCb timerMapValue(data, cb, ExecuteCtx::Cur()->task);
-    timerHandle_ += 1;
-    timerMapValue.handle = timerHandle_;
-    timerMap_.emplace(absoluteTime, timerMapValue);
+    timerMap_.emplace(absoluteTime, data);
     timerEmpty_.store(false);
 
     if (wake) {
         WakeUp();
     }
+}
 
+int Poller::RegisterTimer(uint64_t timeout, void* data, ffrt_timer_cb cb, bool repeat) noexcept
+{
+    if (flag_ == EpollStatus::TEARDOWN) {
+        return -1;
+    }
+
+    std::lock_guard lock(timerMutex_);
+    timerHandle_ +=1;
+
+    TimerDataWithCb timerMapValue(data, cb, ExecuteCtx::Cur()->task, repeat, timeout);
+    timerMapValue.handle = timerHandle_;
+    RegisterTimerImpl(timerMapValue);
     return timerHandle_;
 }
 
