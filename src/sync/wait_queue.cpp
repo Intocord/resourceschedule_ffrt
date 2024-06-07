@@ -21,7 +21,7 @@
 #include "internal_inc/types.h"
 #include "sync/mutex_private.h"
 #include "tm/cpu_task.h"
-
+#include "../dfx/trace/ffrt_trace.h"
 namespace ffrt {
 TaskWithNode::TaskWithNode()
 {
@@ -147,6 +147,8 @@ bool WaitQueue::SuspendAndWaitUntil(mutexPrivate* lk, const TimePoint& tp) noexc
         lk->unlock(); // Unlock needs to be in wqlock protection, guaranteed to be executed before lk.lock after CoWake
         wqlock.unlock();
         if (DelayedWakeup(we->tp, we, we->cb)) {
+            FFRT_TRACE_BEGIN("delay SuspendAndWaitUntil");
+            FFRT_TRACE_END();
             return true;
         } else {
             if (!WeTimeoutProc(this, we)) {

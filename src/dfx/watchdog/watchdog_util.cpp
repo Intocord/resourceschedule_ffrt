@@ -20,6 +20,7 @@
 #ifdef FFRT_OH_WATCHDOG_ENABLE
 #include "c/ffrt_dump.h"
 #endif
+#include "../trace/ffrt_trace.h"
 namespace {
 constexpr uint64_t VALID_TIMEOUT_MIN = 10000;
 constexpr uint64_t VALID_TIMEOUT_MAX = 30000;
@@ -78,6 +79,8 @@ namespace ffrt {
         std::chrono::microseconds delayTime(delay);
         we->tp = (now + timeoutTime + delayTime);
         if (!DelayedWakeup(we->tp, we, we->cb)) {
+            FFRT_TRACE_BEGIN("delay SendTimeoutWatchdog");
+            FFRT_TRACE_END();
             SimpleAllocator<WaitUntilEntry>::FreeMem(we);
             FFRT_LOGE("failed to set watchdog for task gid=%llu with timeout [%llu ms] ", gid, timeout);
             return false;

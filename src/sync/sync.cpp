@@ -24,15 +24,23 @@
 #include <functional>
 #include <linux/futex.h>
 #include "sync.h"
-
+#include "../dfx/trace/ffrt_trace.h"
 #ifdef NS_PER_SEC
 #undef NS_PER_SEC
 #endif
 namespace ffrt {
 bool DelayedWakeup(const time_point_t& to, WaitEntry* we, const std::function<void(WaitEntry*)>& wakeup)
 {
+    time_point_t now = std::chrono::steady_clock::now();
+    auto dur_now = now.time_since_epoch();
+    auto us_now = std::chrono::duration_cast<std::chrono::microseconds>(dur_now);
+    auto dur_to = to.time_since_epoch();
+    auto us_to = std::chrono::duration_cast<std::chrono::microseconds>(dur_to);
+    FFRT_TRACE_BEGIN(("delay dispatch|" + std::to_string(us_to.count() - us_now.count())).c_str());
     static DelayedWorker w;
-    return w.dispatch(to, we, wakeup);
+    bool ret = w.dispatch(to, we, wakeup);
+    FFRT_TRACE_END();
+    return ret;
 }
 
 void spin_mutex::lock_contended()
