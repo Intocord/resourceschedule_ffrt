@@ -69,7 +69,7 @@ DelayedWorker::~DelayedWorker()
 
     while (!exited) {
         FFRT_TRACE_BEGIN("delay ~DelayedWorker destruct");
-        FFRT_LOGE("delay ~DelayedWorker destruct");
+        // FFRT_LOGE("delay ~DelayedWorker destruct");
         syscall(SYS_futex, &futex, FUTEX_WAKE_PRIVATE, 1);
         FFRT_TRACE_END();
     }
