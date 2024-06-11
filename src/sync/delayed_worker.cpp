@@ -85,7 +85,8 @@ void DelayedWorker::HandleWork(struct timespec** p)
         if (cur->first <= now) {
             DelayedWork w = cur->second;
             // FFRT_TRACE_BEGIN(("delay task|" + std::to_string(w.we->task->gid) + "|name|" + w.we->task->label + "|futex|" + std::to_string(futex.load())).c_str());
-            FFRT_LOGE("delay task:%u, name:%s, futex:%d", w.we->task->gid, w.we->task->label.c_str(), futex.load());
+            // FFRT_LOGE("delay task:%u, name:%s, futex:%d", w.we->task->gid, w.we->task->label.c_str(), futex.load());
+            FFRT_LOGE("delay task");
             map.erase(cur);
             lock.unlock();
             (*w.cb)(w.we);
@@ -100,7 +101,8 @@ void DelayedWorker::HandleWork(struct timespec** p)
             (*p)->tv_nsec = ns.count() % NS_PER_SEC;
             DelayedWork w = cur->second;
             // FFRT_TRACE_BEGIN(("delay ret|" + std::to_string(w.we->task->gid) + "|name|" + w.we->task->label + "|futex|" + std::to_string(futex.load())).c_str());
-            FFRT_LOGE("delay ret:%u, name:%s, futex:%d", w.we->task->gid, w.we->task->label.c_str(), futex.load());
+            // FFRT_LOGE("delay ret:%u, name:%s, futex:%d", w.we->task->gid, w.we->task->label.c_str(), futex.load());
+            FFRT_LOGE("delay ret");
             futex = 0;
             // FFRT_TRACE_END();
             return;
