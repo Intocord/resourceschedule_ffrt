@@ -45,6 +45,7 @@ DelayedWorker::DelayedWorker() : futex(0)
             struct timespec ts;
             struct timespec *p = &ts;
             FFRT_TRACE_BEGIN("delay HandleWork");
+            FFRT_LOGE("delay HandleWork");
             HandleWork(&p);
             FFRT_TRACE_END();
             lock.unlock();
@@ -75,6 +76,7 @@ void DelayedWorker::HandleWork(struct timespec** p)
         if (cur->first <= now) {
             DelayedWork w = cur->second;
             FFRT_TRACE_BEGIN(("delay task|" + std::to_string(w.we->task->gid) + "|name|" + w.we->task->label + "|futex|" + std::to_string(futex.load())).c_str());
+            FFRT_LOGE("delay task:%d, name:%s, futex:%d", w.we->task->gid, w.we->task->label.c_str(), futex.load());
             map.erase(cur);
             lock.unlock();
             (*w.cb)(w.we);
@@ -88,6 +90,7 @@ void DelayedWorker::HandleWork(struct timespec** p)
             (*p)->tv_sec = ns.count() / NS_PER_SEC;
             (*p)->tv_nsec = ns.count() % NS_PER_SEC;
             FFRT_TRACE_BEGIN("delay ret");
+            FFRT_LOGE("delay ret");
             futex = 0;
             FFRT_TRACE_END();
             return;
