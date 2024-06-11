@@ -27,6 +27,9 @@
 namespace ffrt {
 DelayedWorker::DelayedWorker() : futex(0)
 {
+    FFRT_TRACE_BEGIN("delay DelayedWorker");
+    FFRT_LOGE("delay DelayedWorker");
+    FFRT_TRACE_END();
     std::thread t([this]() {
     struct sched_param param;
     param.sched_priority = 1;
@@ -57,12 +60,18 @@ DelayedWorker::DelayedWorker() : futex(0)
 
 DelayedWorker::~DelayedWorker()
 {
+    FFRT_TRACE_BEGIN("delay ~DelayedWorker");
+    FFRT_LOGE("delay ~DelayedWorker");
+    FFRT_TRACE_END();
     lock.lock();
     futex = -1;
     lock.unlock();
 
     while (!exited) {
+        FFRT_TRACE_BEGIN("delay ~DelayedWorker destruct");
+        FFRT_LOGE("delay ~DelayedWorker destruct");
         syscall(SYS_futex, &futex, FUTEX_WAKE_PRIVATE, 1);
+        FFRT_TRACE_END();
     }
 }
 
@@ -89,8 +98,8 @@ void DelayedWorker::HandleWork(struct timespec** p)
             std::chrono::nanoseconds ns = cur->first.time_since_epoch();
             (*p)->tv_sec = ns.count() / NS_PER_SEC;
             (*p)->tv_nsec = ns.count() % NS_PER_SEC;
-            FFRT_TRACE_BEGIN("delay ret");
-            FFRT_LOGE("delay ret");
+            FFRT_TRACE_BEGIN(("delay ret|" + std::to_string(w.we->task->gid) + "|name|" + w.we->task->label + "|futex|" + std::to_string(futex.load())).c_str());
+            FFRT_LOGE("delay ret:%d, name:%s, futex:%d", w.we->task->gid, w.we->task->label.c_str(), futex.load());
             futex = 0;
             FFRT_TRACE_END();
             return;
