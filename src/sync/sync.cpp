@@ -36,11 +36,11 @@ bool DelayedWakeup(const time_point_t& to, WaitEntry* we, const std::function<vo
     auto us_now = std::chrono::duration_cast<std::chrono::microseconds>(dur_now);
     auto dur_to = to.time_since_epoch();
     auto us_to = std::chrono::duration_cast<std::chrono::microseconds>(dur_to);
-    // FFRT_LOGE("delay dispatch to:%lld", us_to.count() - us_now.count());
-    FFRT_TRACE_BEGIN(("delay dispatch|" + std::to_string(us_to.count() - us_now.count())).c_str());
+    FFRT_LOGE("delay dispatch to:%lld", us_to.count() - us_now.count());
+    // FFRT_TRACE_BEGIN(("delay dispatch|" + std::to_string(us_to.count() - us_now.count())).c_str());
     static DelayedWorker w;
     bool ret = w.dispatch(to, we, wakeup);
-    FFRT_TRACE_END();
+    // FFRT_TRACE_END();
     return ret;
 }
 

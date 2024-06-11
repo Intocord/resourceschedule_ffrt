@@ -66,9 +66,9 @@ void WorkerMonitor::SubmitSamplingTask()
     waitEntry_.tp = std::chrono::steady_clock::now() + std::chrono::microseconds(MONITOR_SAMPLING_CYCLE_US);
     waitEntry_.cb = ([this](WaitEntry* we) { CheckWorkerStatus(); });
     if (!DelayedWakeup(waitEntry_.tp, &waitEntry_, waitEntry_.cb)) {
-        FFRT_TRACE_BEGIN("delay SubmitSamplingTask");
-        // FFRT_LOGE("delay SubmitSamplingTask worker failed.");
-        FFRT_TRACE_END();
+        // FFRT_TRACE_BEGIN("delay SubmitSamplingTask");
+        FFRT_LOGE("delay SubmitSamplingTask worker failed.");
+        // FFRT_TRACE_END();
     }
 }
 

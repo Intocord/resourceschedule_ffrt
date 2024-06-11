@@ -283,9 +283,9 @@ void QueueHandler::SetTimeoutMonitor(QueueTask* task)
     we->tp = std::chrono::time_point_cast<std::chrono::steady_clock::duration>(now + timeout);
 
     if (!DelayedWakeup(we->tp, we, we->cb)) {
-        // FFRT_LOGE("delay SetTimeoutMonitor");
-        FFRT_TRACE_BEGIN("delay SetTimeoutMonitor");
-        FFRT_TRACE_END();
+        FFRT_LOGE("delay SetTimeoutMonitor");
+        // FFRT_TRACE_BEGIN("delay SetTimeoutMonitor");
+        // FFRT_TRACE_END();
         task->DecDeleteRef();
         SimpleAllocator<WaitUntilEntry>::FreeMem(we);
         FFRT_LOGW("failed to set watchdog for task gid=%llu in %s with timeout [%llu us] ", task->gid,

@@ -147,9 +147,9 @@ bool WaitQueue::SuspendAndWaitUntil(mutexPrivate* lk, const TimePoint& tp) noexc
         lk->unlock(); // Unlock needs to be in wqlock protection, guaranteed to be executed before lk.lock after CoWake
         wqlock.unlock();
         if (DelayedWakeup(we->tp, we, we->cb)) {
-            // FFRT_LOGE("delay SuspendAndWaitUntil");
-            FFRT_TRACE_BEGIN("delay SuspendAndWaitUntil");
-            FFRT_TRACE_END();
+            FFRT_LOGE("delay SuspendAndWaitUntil");
+            // FFRT_TRACE_BEGIN("delay SuspendAndWaitUntil");
+            // FFRT_TRACE_END();
             return true;
         } else {
             if (!WeTimeoutProc(this, we)) {

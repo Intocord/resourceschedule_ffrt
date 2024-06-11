@@ -125,18 +125,18 @@ void QueueMonitor::SendDelayedWorker(time_point_t delay)
     static WaitUntilEntry we;
     we.tp = delay;
     we.cb = ([this](WaitEntry* we) { CheckQueuesStatus(); });
-    FFRT_TRACE_BEGIN("delay SendDelayedWorker");
+    // FFRT_TRACE_BEGIN("delay SendDelayedWorker");
     bool result = DelayedWakeup(we.tp, &we, we.cb);
-    FFRT_TRACE_END();
-    // FFRT_LOGE("delay SendDelayedWorker");
+    // FFRT_TRACE_END();
+    FFRT_LOGE("delay SendDelayedWorker");
     // insurance mechanism, generally does not fail
     while (!result) {
         FFRT_LOGW("failed to set delayedworker because the given timestamp has passed");
         we.tp = GetDelayedTimeStamp(ALLOW_TIME_ACC_ERROR_US);
-        FFRT_TRACE_BEGIN("delay SendDelayedWorker!");
+        // FFRT_TRACE_BEGIN("delay SendDelayedWorker!");
         result = DelayedWakeup(we.tp, &we, we.cb);
-        FFRT_TRACE_END();
-        // FFRT_LOGE("delay SendDelayedWorker!");
+        // FFRT_TRACE_END();
+        FFRT_LOGE("delay SendDelayedWorker!");
     }
 }
 

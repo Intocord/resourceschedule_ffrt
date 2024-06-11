@@ -79,9 +79,9 @@ namespace ffrt {
         std::chrono::microseconds delayTime(delay);
         we->tp = (now + timeoutTime + delayTime);
         if (!DelayedWakeup(we->tp, we, we->cb)) {
-            // FFRT_LOGE("delay SendTimeoutWatchdog");
-            FFRT_TRACE_BEGIN("delay SendTimeoutWatchdog");
-            FFRT_TRACE_END();
+            FFRT_LOGE("delay SendTimeoutWatchdog");
+            // FFRT_TRACE_BEGIN("delay SendTimeoutWatchdog");
+            // FFRT_TRACE_END();
             SimpleAllocator<WaitUntilEntry>::FreeMem(we);
             FFRT_LOGE("failed to set watchdog for task gid=%llu with timeout [%llu ms] ", gid, timeout);
             return false;
