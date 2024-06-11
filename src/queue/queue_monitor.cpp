@@ -128,7 +128,7 @@ void QueueMonitor::SendDelayedWorker(time_point_t delay)
     FFRT_TRACE_BEGIN("delay SendDelayedWorker");
     bool result = DelayedWakeup(we.tp, &we, we.cb);
     FFRT_TRACE_END();
-    FFRT_LOGE("delay SendDelayedWorker");
+    // FFRT_LOGE("delay SendDelayedWorker");
     // insurance mechanism, generally does not fail
     while (!result) {
         FFRT_LOGW("failed to set delayedworker because the given timestamp has passed");
@@ -136,7 +136,7 @@ void QueueMonitor::SendDelayedWorker(time_point_t delay)
         FFRT_TRACE_BEGIN("delay SendDelayedWorker!");
         result = DelayedWakeup(we.tp, &we, we.cb);
         FFRT_TRACE_END();
-        FFRT_LOGE("delay SendDelayedWorker!");
+        // FFRT_LOGE("delay SendDelayedWorker!");
     }
 }
 
