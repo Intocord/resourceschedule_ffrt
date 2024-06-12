@@ -22,6 +22,10 @@
 #include "sched/execute_ctx.h"
 namespace ffrt {
 using time_point_t = std::chrono::steady_clock::time_point;
+struct timespec64 {
+    int64_t tv_sec;
+    int64_t tv_nsec;
+};
 
 struct DelayedWork {
     WaitEntry* we;
@@ -34,7 +38,7 @@ class DelayedWorker {
     std::atomic<int32_t> futex;
     bool exited = false;
 
-    void HandleWork(struct timespec** p);
+    void HandleWork(struct timespec64** p);
 
 public:
     DelayedWorker(DelayedWorker const&) = delete;
