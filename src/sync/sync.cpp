@@ -40,7 +40,7 @@ bool DelayedWakeup(const time_point_t& to, WaitEntry* we, const std::function<vo
     time_point_t_s system_now = std::chrono::system_clock::now();
     std::chrono::system_clock::duration system_to_dur = std::chrono::duration_cast<std::chrono::microseconds>(to.time_since_epoch()
     + system_now.time_since_epoch() - now.time_since_epoch());
-    time_point_t_s system_to = std::chrono::steady_clock::time_point(system_to_dur);
+    time_point_t_s system_to = std::chrono::system_clock::time_point(system_to_dur);
     // FFRT_TRACE_BEGIN(("delay dispatch|" + std::to_string(us_to.count() - us_now.count())).c_str());
     static DelayedWorker w;
     bool ret = w.dispatch(system_to, we, wakeup);
