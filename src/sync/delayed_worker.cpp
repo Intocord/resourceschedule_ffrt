@@ -102,7 +102,7 @@ void DelayedWorker::HandleWork(struct timespec** p)
             DelayedWork w = cur->second;
             std::chrono::nanoseconds ns_now = now.time_since_epoch();
             // FFRT_TRACE_BEGIN(("delay ret|" + std::to_string(w.we->task->gid) + "|name|" + w.we->task->label + "|futex|" + std::to_string(futex.load())).c_str());
-            FFRT_LOGE("delay ret name:%s, p.tv_sec:%ld, p.tv_nsec:%ld, now.tv_sec:%ld, now.tv_nsec:%ld", w.we->task->label.c_str(), 
+            FFRT_LOGE("delay ret, p.tv_sec:%ld, p.tv_nsec:%ld, now.tv_sec:%ld, now.tv_nsec:%ld", 
                 (*p)->tv_sec, (*p)->tv_nsec, ns_now.count() / NS_PER_SEC, ns_now.count() % NS_PER_SEC);
             // FFRT_LOGE("delay ret");
             futex = 0;
