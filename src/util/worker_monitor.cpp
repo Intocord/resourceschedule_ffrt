@@ -24,7 +24,7 @@
 #include "eu/worker_manager.h"
 #include "internal_inc/osal.h"
 #include "sched/scheduler.h"
-
+#include "../dfx/trace/ffrt_trace.h"
 namespace {
 constexpr int TASK_OVERRUN_THRESHOLD = 1000;
 constexpr uint64_t PROCESS_NAME_BUFFER_LENGTH = 1024;
@@ -66,7 +66,9 @@ void WorkerMonitor::SubmitSamplingTask()
     waitEntry_.tp = std::chrono::steady_clock::now() + std::chrono::microseconds(MONITOR_SAMPLING_CYCLE_US);
     waitEntry_.cb = ([this](WaitEntry* we) { CheckWorkerStatus(); });
     if (!DelayedWakeup(waitEntry_.tp, &waitEntry_, waitEntry_.cb)) {
-        FFRT_LOGW("Set delayed worker failed.");
+        // FFRT_TRACE_BEGIN("delay SubmitSamplingTask");
+        FFRT_LOGE("delay SubmitSamplingTask worker failed.");
+        // FFRT_TRACE_END();
     }
 }
 

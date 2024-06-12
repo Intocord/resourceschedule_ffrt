@@ -29,6 +29,7 @@
 #include "ffrt_trace.h"
 #include "tm/cpu_task.h"
 #include "cpp/sleep.h"
+#include "../dfx/trace/ffrt_trace.h"
 
 namespace ffrt {
 namespace this_task {
@@ -89,6 +90,9 @@ void ffrt_yield()
 API_ATTRIBUTE((visibility("default")))
 int ffrt_usleep(uint64_t usec)
 {
+    // FFRT_LOGE("delay ffrt_usleep:%lu", usec);
+    // FFRT_TRACE_BEGIN(("delay ffrt_usleep|" + std::to_string(usec)).c_str());
+    // FFRT_TRACE_END();
     auto duration = std::chrono::microseconds{usec};
     auto to = std::chrono::steady_clock::now() + duration;
 

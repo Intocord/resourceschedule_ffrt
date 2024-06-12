@@ -24,15 +24,28 @@
 #include <functional>
 #include <linux/futex.h>
 #include "sync.h"
-
+#include "../dfx/trace/ffrt_trace.h"
 #ifdef NS_PER_SEC
 #undef NS_PER_SEC
 #endif
 namespace ffrt {
 bool DelayedWakeup(const time_point_t& to, WaitEntry* we, const std::function<void(WaitEntry*)>& wakeup)
 {
+    const int NS_PER_SEC = 1000000000;
+    time_point_t now = std::chrono::steady_clock::now();
+    std::chrono::nanoseconds dur_now = now.time_since_epoch();
+    std::chrono::nanoseconds dur_to = to.time_since_epoch();
+    FFRT_LOGE("delay dispatch to_sec:%lld, to_nsec:%lld, now_sec:%lld, now_nsec:%lld, to-now-us:%lld", dur_to.count() / NS_PER_SEC, dur_to.count() % NS_PER_SEC, 
+        dur_now.count() / NS_PER_SEC, dur_now.count() % NS_PER_SEC, (dur_to.count() - dur_now.count()) / 1000);
+    time_point_t_s system_now = std::chrono::system_clock::now();
+    std::chrono::system_clock::duration system_to_dur = std::chrono::duration_cast<std::chrono::microseconds>(to.time_since_epoch()
+    + system_now.time_since_epoch() - now.time_since_epoch());
+    time_point_t_s system_to = std::chrono::system_clock::time_point(system_to_dur);
+    // FFRT_TRACE_BEGIN(("delay dispatch|" + std::to_string(us_to.count() - us_now.count())).c_str());
     static DelayedWorker w;
-    return w.dispatch(to, we, wakeup);
+    bool ret = w.dispatch(system_to, we, wakeup);
+    // FFRT_TRACE_END();
+    return ret;
 }
 
 void spin_mutex::lock_contended()

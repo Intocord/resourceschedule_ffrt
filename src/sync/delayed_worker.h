@@ -22,6 +22,11 @@
 #include "sched/execute_ctx.h"
 namespace ffrt {
 using time_point_t = std::chrono::steady_clock::time_point;
+using time_point_t_s = std::chrono::system_clock::time_point;
+struct timespec {
+    int64_t tv_sec;
+    int64_t tv_nsec;
+};
 
 struct DelayedWork {
     WaitEntry* we;
@@ -29,9 +34,9 @@ struct DelayedWork {
 };
 
 class DelayedWorker {
-    std::multimap<time_point_t, DelayedWork> map;
+    std::multimap<time_point_t_s, DelayedWork> map;
     std::mutex lock;
-    std::atomic_int futex;
+    std::atomic<int32_t> futex;
     bool exited = false;
 
     void HandleWork(struct timespec** p);
@@ -44,7 +49,7 @@ public:
 
     ~DelayedWorker();
 
-    bool dispatch(const time_point_t& to, WaitEntry* we, const std::function<void(WaitEntry*)>& wakeup);
+    bool dispatch(const time_point_t_s& to, WaitEntry* we, const std::function<void(WaitEntry*)>& wakeup);
 };
 } // namespace ffrt
 #endif

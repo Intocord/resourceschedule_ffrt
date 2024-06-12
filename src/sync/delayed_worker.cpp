@@ -22,9 +22,14 @@
 #include <linux/futex.h>
 #include "dfx/log/ffrt_log_api.h"
 #include "util/name_manager.h"
+#include "../dfx/trace/ffrt_trace.h"
+#include "tm/cpu_task.h"
 namespace ffrt {
 DelayedWorker::DelayedWorker() : futex(0)
 {
+    // FFRT_TRACE_BEGIN("delay DelayedWorker");
+    FFRT_LOGE("delay DelayedWorker");
+    // FFRT_TRACE_END();
     std::thread t([this]() {
     struct sched_param param;
     param.sched_priority = 1;
@@ -42,7 +47,10 @@ DelayedWorker::DelayedWorker() : futex(0)
             }
             struct timespec ts;
             struct timespec *p = &ts;
+            // FFRT_TRACE_BEGIN("delay HandleWork");
+            FFRT_LOGE("delay HandleWork");
             HandleWork(&p);
+            // FFRT_TRACE_END();
             lock.unlock();
             syscall(SYS_futex, &futex, FUTEX_WAIT_BITSET_PRIVATE, 0, p, 0, -1);
         }
@@ -52,12 +60,18 @@ DelayedWorker::DelayedWorker() : futex(0)
 
 DelayedWorker::~DelayedWorker()
 {
+    // FFRT_TRACE_BEGIN("delay ~DelayedWorker");
+    FFRT_LOGE("delay ~DelayedWorker");
+    // FFRT_TRACE_END();
     lock.lock();
     futex = -1;
     lock.unlock();
 
     while (!exited) {
+        // FFRT_TRACE_BEGIN("delay ~DelayedWorker destruct");
+        FFRT_LOGE("delay ~DelayedWorker destruct");
         syscall(SYS_futex, &futex, FUTEX_WAKE_PRIVATE, 1);
+        // FFRT_TRACE_END();
     }
 }
 
@@ -66,13 +80,23 @@ void DelayedWorker::HandleWork(struct timespec** p)
     const int NS_PER_SEC = 1000000000;
 
     while (!map.empty()) {
-        time_point_t now = std::chrono::steady_clock::now();
+        time_point_t now = std::chrono::system_clock::now();
         auto cur = map.begin();
+        std::chrono::nanoseconds ns_cur = cur->first.time_since_epoch();
+        (*p)->tv_sec = ns_cur.count() / NS_PER_SEC;
+        (*p)->tv_nsec = ns_cur.count() % NS_PER_SEC;
+        std::chrono::nanoseconds ns_now = now.time_since_epoch();
+        FFRT_LOGE("delay while, p.tv_sec:%lld, p.tv_nsec:%lld, now.tv_sec:%lld, now.tv_nsec:%lld", 
+                (*p)->tv_sec, (*p)->tv_nsec, ns_now.count() / NS_PER_SEC, ns_now.count() % NS_PER_SEC);
         if (cur->first <= now) {
             DelayedWork w = cur->second;
+            // FFRT_TRACE_BEGIN(("delay task|" + std::to_string(w.we->task->gid) + "|name|" + w.we->task->label + "|futex|" + std::to_string(futex.load())).c_str());
+            // FFRT_LOGE("delay task:%u, name:%s, futex:%d", w.we->task->gid, w.we->task->label.c_str(), futex.load());
+            FFRT_LOGE("delay task");
             map.erase(cur);
             lock.unlock();
             (*w.cb)(w.we);
+            // FFRT_TRACE_END();
             lock.lock();
             if (futex < 0) {
                 return;
@@ -81,7 +105,14 @@ void DelayedWorker::HandleWork(struct timespec** p)
             std::chrono::nanoseconds ns = cur->first.time_since_epoch();
             (*p)->tv_sec = ns.count() / NS_PER_SEC;
             (*p)->tv_nsec = ns.count() % NS_PER_SEC;
+            DelayedWork w = cur->second;
+            std::chrono::nanoseconds ns_now = now.time_since_epoch();
+            // FFRT_TRACE_BEGIN(("delay ret|" + std::to_string(w.we->task->gid) + "|name|" + w.we->task->label + "|futex|" + std::to_string(futex.load())).c_str());
+            // FFRT_LOGE("delay ret, p.tv_sec:%ld, p.tv_nsec:%ld, now.tv_sec:%ld, now.tv_nsec:%ld", 
+                // (*p)->tv_sec, (*p)->tv_nsec, ns_now.count() / NS_PER_SEC, ns_now.count() % NS_PER_SEC);
+            FFRT_LOGE("delay ret");
             futex = 0;
+            // FFRT_TRACE_END();
             return;
         }
     }
@@ -90,7 +121,7 @@ void DelayedWorker::HandleWork(struct timespec** p)
     futex = 0;
 }
 
-bool DelayedWorker::dispatch(const time_point_t& to, WaitEntry* we, const std::function<void(WaitEntry*)>& wakeup)
+bool DelayedWorker::dispatch(const time_point_t_s& to, WaitEntry* we, const std::function<void(WaitEntry*)>& wakeup)
 {
     bool w = false;
     std::lock_guard<decltype(lock)> l(lock);
@@ -99,7 +130,7 @@ bool DelayedWorker::dispatch(const time_point_t& to, WaitEntry* we, const std::f
         return false;
     }
 
-    time_point_t now = std::chrono::steady_clock::now();
+    time_point_t now = std::chrono::system_clock::now();
     if (to <= now) {
         return false;
     }
