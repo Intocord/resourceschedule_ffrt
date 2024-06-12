@@ -45,8 +45,8 @@ DelayedWorker::DelayedWorker() : futex(0)
                 exited = true;
                 break;
             }
-            struct timespec64 ts;
-            struct timespec64 *p = &ts;
+            struct timespec ts;
+            struct timespec *p = &ts;
             // FFRT_TRACE_BEGIN("delay HandleWork");
             FFRT_LOGE("delay HandleWork");
             HandleWork(&p);
@@ -75,12 +75,12 @@ DelayedWorker::~DelayedWorker()
     }
 }
 
-void DelayedWorker::HandleWork(struct timespec64** p)
+void DelayedWorker::HandleWork(struct timespec** p)
 {
     const int NS_PER_SEC = 1000000000;
 
     while (!map.empty()) {
-        time_point_t now = std::chrono::steady_clock::now();
+        time_point_t now = std::chrono::system_clock::now();
         auto cur = map.begin();
         std::chrono::nanoseconds ns_cur = cur->first.time_since_epoch();
         (*p)->tv_sec = ns_cur.count() / NS_PER_SEC;
@@ -124,7 +124,7 @@ void DelayedWorker::HandleWork(struct timespec64** p)
     futex = 0;
 }
 
-bool DelayedWorker::dispatch(const time_point_t& to, WaitEntry* we, const std::function<void(WaitEntry*)>& wakeup)
+bool DelayedWorker::dispatch(const time_point_t_s& to, WaitEntry* we, const std::function<void(WaitEntry*)>& wakeup)
 {
     bool w = false;
     std::lock_guard<decltype(lock)> l(lock);
@@ -133,7 +133,7 @@ bool DelayedWorker::dispatch(const time_point_t& to, WaitEntry* we, const std::f
         return false;
     }
 
-    time_point_t now = std::chrono::steady_clock::now();
+    time_point_t now = std::chrono::system_clock::now();
     if (to <= now) {
         return false;
     }
