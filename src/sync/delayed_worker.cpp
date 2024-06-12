@@ -82,6 +82,12 @@ void DelayedWorker::HandleWork(struct timespec** p)
     while (!map.empty()) {
         time_point_t now = std::chrono::steady_clock::now();
         auto cur = map.begin();
+        std::chrono::nanoseconds ns_cur = cur->first.time_since_epoch();
+        (*p)->tv_sec = ns_cur.count() / NS_PER_SEC;
+        (*p)->tv_nsec = ns_cur.count() % NS_PER_SEC;
+        std::chrono::nanoseconds ns_now = now.time_since_epoch();
+        FFRT_LOGE("delay while, p.tv_sec:%lld, p.tv_nsec:%lld, now.tv_sec:%lld, now.tv_nsec:%lld", 
+                (*p)->tv_sec, (*p)->tv_nsec, ns_now.count() / NS_PER_SEC, ns_now.count() % NS_PER_SEC);
         if (cur->first <= now) {
             DelayedWork w = cur->second;
             // FFRT_TRACE_BEGIN(("delay task|" + std::to_string(w.we->task->gid) + "|name|" + w.we->task->label + "|futex|" + std::to_string(futex.load())).c_str());
@@ -102,9 +108,9 @@ void DelayedWorker::HandleWork(struct timespec** p)
             DelayedWork w = cur->second;
             std::chrono::nanoseconds ns_now = now.time_since_epoch();
             // FFRT_TRACE_BEGIN(("delay ret|" + std::to_string(w.we->task->gid) + "|name|" + w.we->task->label + "|futex|" + std::to_string(futex.load())).c_str());
-            FFRT_LOGE("delay ret, p.tv_sec:%ld, p.tv_nsec:%ld, now.tv_sec:%ld, now.tv_nsec:%ld", 
-                (*p)->tv_sec, (*p)->tv_nsec, ns_now.count() / NS_PER_SEC, ns_now.count() % NS_PER_SEC);
-            // FFRT_LOGE("delay ret");
+            // FFRT_LOGE("delay ret, p.tv_sec:%ld, p.tv_nsec:%ld, now.tv_sec:%ld, now.tv_nsec:%ld", 
+                // (*p)->tv_sec, (*p)->tv_nsec, ns_now.count() / NS_PER_SEC, ns_now.count() % NS_PER_SEC);
+            FFRT_LOGE("delay ret");
             futex = 0;
             // FFRT_TRACE_END();
             return;

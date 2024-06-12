@@ -31,12 +31,12 @@
 namespace ffrt {
 bool DelayedWakeup(const time_point_t& to, WaitEntry* we, const std::function<void(WaitEntry*)>& wakeup)
 {
+    const int NS_PER_SEC = 1000000000;
     time_point_t now = std::chrono::steady_clock::now();
-    auto dur_now = now.time_since_epoch();
-    auto us_now = std::chrono::duration_cast<std::chrono::microseconds>(dur_now);
-    auto dur_to = to.time_since_epoch();
-    auto us_to = std::chrono::duration_cast<std::chrono::microseconds>(dur_to);
-    FFRT_LOGE("delay dispatch to:%lld", us_to.count() - us_now.count());
+    std::chrono::nanoseconds dur_now = now.time_since_epoch();
+    std::chrono::nanoseconds dur_to = to.time_since_epoch();
+    FFRT_LOGE("delay dispatch to_sec:%lld, to_nsec:%lld, now_sec:%lld, now_nsec:%lld, to-now-us:%lld", dur_to.count() / NS_PER_SEC, dur_to.count() % NS_PER_SEC, 
+        dur_now.count() / NS_PER_SEC, dur_now.count() % NS_PER_SEC, (dur_to.count() - dur_now.count()) / 1000);
     // FFRT_TRACE_BEGIN(("delay dispatch|" + std::to_string(us_to.count() - us_now.count())).c_str());
     static DelayedWorker w;
     bool ret = w.dispatch(to, we, wakeup);
