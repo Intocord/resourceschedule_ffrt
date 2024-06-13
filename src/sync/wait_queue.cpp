@@ -104,6 +104,7 @@ bool WeTimeoutProc(WaitQueue* wq, WaitUntilEntry* wue)
         &wue->status, &expected, we_status::TIMEOUT, std::memory_order_seq_cst, std::memory_order_seq_cst)) {
         // The critical point wue->status has been written, notify will no longer access wue, it can be deleted
         delete wue;
+        wq->wqlock.unlock();
         return false;
     }
 
