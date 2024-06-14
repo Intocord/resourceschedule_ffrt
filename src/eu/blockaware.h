@@ -223,7 +223,7 @@ static inline bool seqlock_check(const uint32_t *seq_ptr, uint32_t seq_prev)
 
 static inline int BlockawareLoadSnapshot(unsigned long key, struct BlockawareDomainInfoArea *infoArea)
 {
-    struct BlockawareKinfoPageS *kinfoPage = (struct BlockawareKinfoPageS *)key;
+    struct BlockawareKinfoPageS *kinfoPage = (struct BlockawareKinfoPageS *)(uintptr_t)key;
     uint32_t seq;
     do {
         seq = seqlock_start_read(&kinfoPage->seq);
