@@ -16,6 +16,7 @@
 
 #include <cstdlib>
 #include <mutex>
+#include <cstring>
 
 #include <dlfcn.h>
 
