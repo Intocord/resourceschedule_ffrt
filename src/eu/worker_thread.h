@@ -33,8 +33,10 @@
 namespace ffrt {
 class WorkerThread {
 public:
-    static inline pid_t gettid(void) {  
-   	 return syscall(SYS_gettid);  
+    if (host_cpu == "arm64") {
+        static inline pid_t gettid(void) {  
+   	        return syscall(SYS_gettid);  
+        }
     }
 
     CPUEUTask* curTask = nullptr;
