@@ -16,6 +16,8 @@
 #ifndef FFRT_WORKER_THREAD_HPP
 #define FFRT_WORKER_THREAD_HPP
 
+#include <sys/syscall.h>
+#include <unistd.h> 
 #include <atomic>
 #ifdef FFRT_PTHREAD_ENABLE
 #include <pthread.h>
@@ -31,6 +33,12 @@
 namespace ffrt {
 class WorkerThread {
 public:
+    if (host_cpu == "arm64") {
+        static inline pid_t gettid(void) {  
+   	        return syscall(SYS_gettid);  
+        }
+    }
+
     CPUEUTask* curTask = nullptr;
     explicit WorkerThread(const QoS& qos);
 
