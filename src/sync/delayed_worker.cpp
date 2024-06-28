@@ -27,6 +27,9 @@ namespace {
 namespace ffrt {
 void DelayedWorker::ThreadInit()
 {
+    if （delayWorker != nullptr && delayWorker->joinable()) {
+        delayWorker->join();
+    }
     delayWorker = std::make_unique<std::thread>([this]() {
     struct sched_param param;
     param.sched_priority = 1;
@@ -72,7 +75,9 @@ DelayedWorker::~DelayedWorker()
     lock.unlock();
 
     cv.notify_one();
-    delayWorker->join();
+    if （delayWorker != nullptr && delayWorker->joinable()) {
+        delayWorker->join();
+    }
 }
 
 int DelayedWorker::HandleWork()
