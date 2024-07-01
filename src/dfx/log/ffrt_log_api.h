@@ -75,11 +75,11 @@ constexpr auto convertFmtToPublic(const char(&str)[N])
     } while (0)
 #endif
 
-#if (FFRT_LOG_LEVEL >= FFRT_LOG_DEBUG)
+#if (FFRT_LOG_LEVEL >= FFRT_LOG_INFO)
 #define FFRT_LOGD(format, ...) \
     do { \
         constexpr auto fmtPub = convertFmtToPublic("%u:%s:%d " format); \
-        HILOG_IMPL_STD_ARRAY(LOG_CORE, LOG_DEBUG, fmtPub, GetLogId(), __func__, __LINE__, ##__VA_ARGS__); \
+        HILOG_IMPL_STD_ARRAY(LOG_CORE, LOG_INFO, fmtPub, GetLogId(), __func__, __LINE__, ##__VA_ARGS__); \
     } while (0)
 #else
 #define FFRT_LOGD(format, ...)
@@ -111,8 +111,8 @@ constexpr auto convertFmtToPublic(const char(&str)[N])
         HILOG_IMPL_STD_ARRAY(LOG_CORE, LOG_ERROR, fmtPub, GetLogId(), __func__, __LINE__, ##__VA_ARGS__); \
     } while (0)
 #else
-#if (FFRT_LOG_LEVEL >= FFRT_LOG_DEBUG)
-#define FFRT_LOGD(format, ...) FFRT_LOG(FFRT_LOG_DEBUG, format, ##__VA_ARGS__)
+#if (FFRT_LOG_LEVEL >= FFRT_LOG_INFO)
+#define FFRT_LOGD(format, ...) FFRT_LOG(FFRT_LOG_INFO, format, ##__VA_ARGS__)
 #else
 #define FFRT_LOGD(format, ...)
 #endif
