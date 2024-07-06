@@ -23,12 +23,6 @@
 #include "tm/cpu_task.h"
 
 namespace ffrt {
-TaskWithNode::TaskWithNode()
-{
-    auto ctx = ExecuteCtx::Cur();
-    task = ctx->task;
-}
-
 void WaitQueue::ThreadWait(WaitUntilEntry* wn, mutexPrivate* lk, bool legacyMode, CPUEUTask* task)
 {
     wqlock.lock();
