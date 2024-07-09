@@ -20,6 +20,7 @@
 namespace ffrt {
 SerialQueue::~SerialQueue()
 {
+    std::unique_lock lock(mutex_);
     FFRT_LOGI("destruct serial queueId=%u leave", queueId_);
 }
 
