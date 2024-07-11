@@ -29,10 +29,7 @@ public:
     int Push(QueueTask* task) override;
     QueueTask* Pull() override;
 
-    bool GetActiveStatus() const override
-    {
-        return isActiveState_.load();
-    }
+    bool GetActiveStatus() override;
 
     int GetQueueType() const override
     {
