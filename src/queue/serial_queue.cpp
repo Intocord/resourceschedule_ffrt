@@ -72,4 +72,10 @@ std::unique_ptr<BaseQueue> CreateSerialQueue(uint32_t queueId, const ffrt_queue_
     (void)attr;
     return std::make_unique<SerialQueue>(queueId);
 }
+
+bool GetActiveStatus()
+{
+    std::unique_lock lock(mutex_);
+    return isActiveState_.load();
+}
 } // namespace ffrt
