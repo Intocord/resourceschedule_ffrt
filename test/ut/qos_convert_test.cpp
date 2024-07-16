@@ -82,7 +82,7 @@ static int SetRssQos(int level)
     if (level < -1 || level > 9) {
         return ERROR_NUM;
     }
-    int32_t handle_ = open(QOS_CTRL_FILE_PATH.c_str(),(O_RDWR | O_CLOEXEC));
+    int32_t handle_ = open(QOS_CTRL_FILE_PATH.c_str(), (O_RDWR | O_CLOEXEC));
     if (handle_ <= 0) {
         printf("invalid handle_%d\n", static_cast<int>(handle_));
         return ERROR_NUM;
@@ -90,11 +90,10 @@ static int SetRssQos(int level)
 
     struct TaskConfig threadData = {tid, level};
     int ret = ioctl(handle_, QOS_CTRL_SET_QOS_THREAD, &threadData);
-    if (ret !=0) {
+    if (ret != 0) {
         printf("ioctl setQos failed\n");
         return ERROR_NUM;
     }
-
     return ret;   
 }
 
@@ -116,7 +115,7 @@ static int QosTransfer(int qos)
 }
 
 HWTEST_F(QosConvertTest, GetStaticQos1, TestSize.Level1)
-{   
+{
     for (int i = 1; i <= NR_QOS_LEVEL; i++) {
         qos tmpQos = qos_default;
         SetRssQos(i);
@@ -125,7 +124,7 @@ HWTEST_F(QosConvertTest, GetStaticQos1, TestSize.Level1)
             return;
         }
         EXPECT_EQ(ret, 0);
-        EXPECT_EQ(tmpQos,QosTransfer(i));
+        EXPECT_EQ(tmpQos, QosTransfer(i));
     }
 }
 
@@ -134,22 +133,22 @@ HWTEST_F(QosConvertTest, GetStaticQos2, TestSize.Level1)
     qos tmpQos = qos_default;
     SetRssQos(-1);
     int ret = GetStaticQos(tmpQos);
-    EXPECT_EQ(tmpQos,qos_default);
+    EXPECT_EQ(tmpQos, qos_default);
     EXPECT_EQ(ret, -1);
 
     SetRssQos(0);
     ret = GetStaticQos(tmpQos);
-    EXPECT_EQ(tmpQos,qos_default);
+    EXPECT_EQ(tmpQos, qos_default);
     EXPECT_EQ(ret, -1);
 
     SetRssQos(10);
     ret = GetStaticQos(tmpQos);
-    EXPECT_EQ(tmpQos,qos_default);
+    EXPECT_EQ(tmpQos, qos_default);
     EXPECT_EQ(ret, -1);
 
     SetRssQos(-2);
     ret = GetStaticQos(tmpQos);
-    EXPECT_EQ(tmpQos,qos_default);
+    EXPECT_EQ(tmpQos, qos_default);
     EXPECT_EQ(ret, -1);
 }
 
@@ -181,7 +180,7 @@ HWTEST_F(QosConvertTest, FFRTQosGetForOtherInterface, TestSize.Level1)
 {
     SetRssQos(8);
     struct QosCtrlData data;
-    int ret = FFRTQosGetForOther(gettid(),data);
+    int ret = FFRTQosGetForOther(gettid(), data);
     if (!IsLinuxOs()) {
         return;
     }
