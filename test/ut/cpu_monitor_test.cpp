@@ -174,5 +174,5 @@ HWTEST_F(CpuMonitorTest, IsExceedDeepSleepThreshold, TestSize.Level1)
         std::bind(&CPUWorkerManager::WakeupWorkers, it, std::placeholders::_1),
         std::bind(&CPUWorkerManager::GetTaskCount, it, std::placeholders::_1)});
 
-    bool ret = cpu.IsExceedDeepSleepThreshold()
+    bool ret = cpu.IsExceedDeepSleepThreshold();
 }

@@ -84,7 +84,7 @@ HWTEST_F(QosInterfaceTest, FFRTAuthSwitchTest, TestSize.Level1)
  */
 HWTEST_F(QosInterfaceTest, FFRTAuthDeleteTest, TestSize.Level1)
 {
-    unsigned int uid = gitpid();
+    unsigned int uid = getpid();
 
     EXPECT_EQ(0, FFRTAuthDelete(uid));
 }

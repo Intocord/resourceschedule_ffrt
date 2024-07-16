@@ -60,14 +60,14 @@ void SwapToFront(int uid)
  * @tc.desc: Test whether the JoinWG interface are normal.
  * @tc.type: FUNC
  */
-HWTEST_F(WorkgroupInternalTest, JoinWGTest, TestSize.Level1)
+TEST_F(WorkgroupInternalTest, JoinWGTest)
 {
     int tid = GET_TID();
     bool ret = JoinWG(tid);
 #if defined(QOS_FRAME_RTG)
     EXPECT_FALSE(ret);
 #else
-    EXPECT_True(ret);
+    EXPECT_TRUE(ret);
 #endif
 }
 
@@ -76,7 +76,7 @@ HWTEST_F(WorkgroupInternalTest, JoinWGTest, TestSize.Level1)
  * @tc.desc: Test whether the WorkgroupCreate interface are normal.
  * @tc.type: FUNC
  */
-HWTEST_F(WorkgroupInternalTest, WorkgroupCreateTest, TestSize.Level1)
+TEST_F(WorkgroupInternalTest, WorkgroupCreateTest)
 {
     long interval = 10000;
     (void)setuid(1000);
@@ -97,7 +97,7 @@ HWTEST_F(WorkgroupInternalTest, WorkgroupCreateTest, TestSize.Level1)
  * @tc.desc: Test whether the WorkgroupStartInterval interface are normal.
  * @tc.type: FUNC
  */
-HWTEST_F(WorkgroupInternalTest, WorkgroupStartIntervalTest, TestSize.Level1)
+TEST_F(WorkgroupInternalTest, WorkgroupStartIntervalTest)
 {
 #if defined(QOS_FRAME_RTG)
     struct Workgroup* wg = nullptr;
@@ -126,7 +126,7 @@ HWTEST_F(WorkgroupInternalTest, WorkgroupStartIntervalTest, TestSize.Level1)
  * @tc.desc: Test whether the WorkgroupStopInterval interface are normal.
  * @tc.type: FUNC
  */
-HWTEST_F(WorkgroupInternalTest, WorkgroupStopIntervalTest, TestSize.Level1)
+TEST_F(WorkgroupInternalTest, WorkgroupStopIntervalTest)
 {
 #if defined(QOS_FRAME_RTG)
     struct Workgroup* wg = nullptr;
@@ -155,7 +155,7 @@ HWTEST_F(WorkgroupInternalTest, WorkgroupStopIntervalTest, TestSize.Level1)
  * @tc.desc: Test whether the WorkgroupJoin interface are normal.
  * @tc.type: FUNC
  */
-HWTEST_F(WorkgroupInternalTest, WorkgroupJoinTest, TestSize.Level1)
+TEST_F(WorkgroupInternalTest, WorkgroupJoinTest)
 {
     long tid = 10086;
     struct Workgroup wg1 = {true, 0, {0}, 0, WgType(0)};
@@ -172,7 +172,7 @@ HWTEST_F(WorkgroupInternalTest, WorkgroupJoinTest, TestSize.Level1)
  * @tc.desc: Test whether the WorkgroupClear interface are normal.
  * @tc.type: FUNC
  */
-HWTEST_F(WorkgroupInternalTest, WorkgroupClearTest, TestSize.Level1)
+TEST_F(WorkgroupInternalTest, WorkgroupClearTest)
 {
     struct Workgroup* wg = nullptr;
 

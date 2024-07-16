@@ -101,7 +101,7 @@ TEST_F(IntervalTest, simple_load_predictor_test)
 
 TEST_F(IntervalTest, interval_basic_test)
 {
-    DefaultInterval interval = DefaultInterval(100, Qos(static_cast<int>(qos_deadline_request)));
+    DefaultInterval interval = DefaultInterval(100, QoS(static_cast<int>(qos_deadline_request)));
     int ret = interval.Begin();
     EXPECT_EQ(ret, 0);
     interval.End();
@@ -117,7 +117,7 @@ TEST_F(IntervalTest, interval_basic_test)
 
 TEST_F(IntervalTest, interval_join_test)
 {
-    DefaultInterval interval = DefaultInterval(100, Qos(static_cast<int>(qos_deadline_request)));
+    DefaultInterval interval = DefaultInterval(100, QoS(static_cast<int>(qos_deadline_request)));
     int ret = interval.Begin();
     EXPECT_EQ(ret, 0);
 
@@ -130,7 +130,7 @@ TEST_F(IntervalTest, interval_join_test)
 TEST_F(IntervalTest, interval_exception_test)
 {
     // case interval begin while last interval not end
-    DefaultInterval interval = DefaultInterval(100, Qos(static_cast<int>(qos_deadline_request)));
+    DefaultInterval interval = DefaultInterval(100, QoS(static_cast<int>(qos_deadline_request)));
     int ret = interval.Begin();
     EXPECT_EQ(ret, 0);
     ret = interval.Begin();
@@ -144,7 +144,7 @@ TEST_F(IntervalTest, interval_exception_test)
 TEST_F(IntervalTest, interval_exception2_test)
 {
     // case interval function called before begin
-    DefaultInterval interval = DefaultInterval(100, Qos(static_cast<int>(qos_deadline_request)));
+    DefaultInterval interval = DefaultInterval(100, QoS(static_cast<int>(qos_deadline_request)));
 
     interval.Update(50);
     interval.CheckPoint();
@@ -157,7 +157,7 @@ TEST_F(IntervalTest, interval_exception2_test)
 
 TEST_F(IntervalTest, fInterval_basic_test)
 {
-    FrameInterval interval = FrameInterval(100, Qos(static_cast<int>(qos_user_interactive)));
+    FrameInterval interval = FrameInterval(100, QoS(static_cast<int>(qos_user_interactive)));
     int ret = interval.Begin();
     EXPECT_EQ(ret, 0);
     interval.End();
@@ -173,7 +173,7 @@ TEST_F(IntervalTest, fInterval_basic_test)
 
 TEST_F(IntervalTest, fInterval_join_test)
 {
-    FrameInterval interval = FrameInterval(100, Qos(static_cast<int>(qos_user_interactive)));
+    FrameInterval interval = FrameInterval(100, QoS(static_cast<int>(qos_user_interactive)));
     int ret = interval.Begin();
     EXPECT_EQ(ret, 0);
 
@@ -186,7 +186,7 @@ TEST_F(IntervalTest, fInterval_join_test)
 TEST_F(IntervalTest, fInterval_exception_test)
 {
     // case interval begin while last interval not end
-    FrameInterval interval = FrameInterval(100, Qos(static_cast<int>(qos_user_interactive)));
+    FrameInterval interval = FrameInterval(100, QoS(static_cast<int>(qos_user_interactive)));
     int ret = interval.Begin();
     EXPECT_EQ(ret, 0);
     ret = interval.Begin();
@@ -200,7 +200,7 @@ TEST_F(IntervalTest, fInterval_exception_test)
 TEST_F(IntervalTest, fInterval_exception2_test)
 {
     // case interval function called before begin
-    FrameInterval interval = FrameInterval(100, Qos(static_cast<int>(qos_user_interactive)));
+    FrameInterval interval = FrameInterval(100, QoS(static_cast<int>(qos_user_interactive)));
 
     interval.Update(50);
     interval.CheckPoint();
@@ -213,7 +213,7 @@ TEST_F(IntervalTest, fInterval_exception2_test)
 
 TEST_F(IntervalTest, perfctrl_overload_test)
 {
-    PerfCtrl ctrl = PerfCtrl(Qos(static_cast<int>(qos_deadline_request)));
+    PerfCtrl ctrl = PerfCtrl(QoS(static_cast<int>(qos_deadline_request)));
     ctrl.Begin();
     ctrl.Update(100, UINT_MAX, false);
     ctrl.End();
@@ -221,7 +221,7 @@ TEST_F(IntervalTest, perfctrl_overload_test)
 
 TEST_F(IntervalTest, perfctrl_invalid_qos_test)
 {
-    PerfCtrl ctrl = PerfCtrl(Qos(static_cast<int>(qos_inherit)));
+    PerfCtrl ctrl = PerfCtrl(QoS(static_cast<int>(qos_inherit)));
     ctrl.Begin();
     ctrl.Update(100, 500, false);
     ctrl.End();

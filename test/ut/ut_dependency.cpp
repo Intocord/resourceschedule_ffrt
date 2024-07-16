@@ -17,6 +17,7 @@
 #include "ffrt_inner.h"
 #include "util.h"
 #include "c/deadline.h"
+#include "c/executor_task.h"
 #include "tm/scpu_task.h"
 #include "dfx/log/ffrt_log_api.h"
 #ifndef WITH_NO_MOCKER

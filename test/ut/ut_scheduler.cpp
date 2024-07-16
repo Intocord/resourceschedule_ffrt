@@ -80,7 +80,7 @@ TEST_F(SchedulerTest, taskstate_test)
         }
     };
 #endif
-    auto setState = [&](SCPUEUTask* task) {
+    auto setState = [&](CPUEUTask* task) {
         consumeStatus.emplace_back(task->state());
         return true;
     };
@@ -165,7 +165,7 @@ TEST_F(SchedulerTest, taskstate_test)
 
 TEST_F(SchedulerTest, taskstateCount_test)
 {
-    SCPUEUTask* task1 = new SCPUEUTask(nullptr, nullptr, 0, nullptr, QoS(static_cast<int>(qos_user_interactive)));
-    SCPUEUTask *task2 = new SCPUEUTask(nullptr, task1, 0, nullptr, QoS());
+    SCPUEUTask* task1 = new SCPUEUTask(nullptr, nullptr, 0, QoS(static_cast<int>(qos_user_interactive)));
+    SCPUEUTask *task2 = new SCPUEUTask(nullptr, task1, 0, QoS());
     TaskManager::Instance().TaskStateCount(task2);
 }

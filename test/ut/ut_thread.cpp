@@ -111,14 +111,14 @@ TEST_F(ThreadTest, set_worker_stack_size)
     ffrt_error_t ret = ffrt_set_worker_stack_size(6, 10);
     EXPECT_EQ(ret, ffrt_error_inval);
 
-    ret = ffrt_set_worker_stack_size(6, 10*1024*1024);
+    ret = ffrt_set_worker_stack_size(6, 10 * 1024 * 1024);
     wt = new WorkerThread(QoS(6));
     wt->NativeConfig();
     wt->Start(MockStart, &inc);
     wt->Join();
     EXPECT_EQ(inc, 2);
     pthread_attr_getstacksize(&wt->attr_, &stackSize);
-    EXPECT_EQ(stackSize, 10*1024*1024);
+    EXPECT_EQ(stackSize, 10 * 1024 * 1024);
     delete wt;
 }
 

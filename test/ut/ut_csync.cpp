@@ -580,7 +580,7 @@ static void TryLockTest(ffrt::shared_mutex& smtx)
     ffrt::this_task::sleep_for(2ms);
 
     bool ret = smtx.try_lock();
-    EXPECT_EQ(ret,false);
+    EXPECT_EQ(ret, false);
     if (ret) {
         smtx.unlock();
     }
@@ -605,8 +605,7 @@ static void LockSharedTest(ffrt::shared_mutex& smtx)
             x = N;
             smtx.unlock_shared();
         },
-        {}, {});
-    
+        {}, {}); 
     ffrt::this_task::sleep_for(2ms);
 
     smtx.lock_shared();
@@ -620,7 +619,7 @@ static void LockSharedTest(ffrt::shared_mutex& smtx)
     ffrt::wait();
 
     smtx.lock_shared();
-    EXPECT_EQ(x, N)
+    EXPECT_EQ(x, N);
     smtx.unlock_shared();
 }
 

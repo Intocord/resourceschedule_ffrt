@@ -19,6 +19,7 @@
 #include <gtest/gtest.h>
 #include <iostream>
 #include <sys/ioctl.h>
+#include <sys/utsname.h>
 #include <unistd.h>
 #include "cpp/qos_convert.h"
 #if defined(QOS_FRAME_RTG)
@@ -37,12 +38,12 @@ using namespace std;
 using namespace OHOS::ConcurrentTask;
 #endif
 
-#define QOS_CTRL_SET_QOS_THREAD_IOWR('q', 2, struct TaskConfig)
+#define QOS_CTRL_SET_QOS_THREAD _IOWR('q', 2, struct TaskConfig)
 
 struct TaskConfig {
     int32_t pid;
     int32_t value;
-}
+};
 
 const string QOS_CTRL_FILE_PATH = "/dev/qos_sched_ctrl";
 const int NR_QOS_LEVEL = 9;
@@ -77,13 +78,13 @@ protected:
 
 static int SetRssQos(int level)
 {
-    int tid = gittid();
+    int tid = gettid();
     if (level < -1 || level > 9) {
         return ERROR_NUM;
     }
-    int32_t handle_ = open(QOS_CTRL_FILE_PATH.c_str(),(0_RDWR | 0_CLOEXEC));
+    int32_t handle_ = open(QOS_CTRL_FILE_PATH.c_str(),(O_RDWR | O_CLOEXEC));
     if (handle_ <= 0) {
-        printf("invalid handle_%d\n",static_cast<int>(handle_));
+        printf("invalid handle_%d\n", static_cast<int>(handle_));
         return ERROR_NUM;
     }
 

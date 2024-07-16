@@ -77,11 +77,15 @@ TEST_F(WorkerManagerTest, LeaveTGTest)
 #endif
 }
 
-TEST_F(WorkerManagerTest,CPUManagerStrategyApiTest)
+TEST_F(WorkerManagerTest, CPUManagerStrategyApiTest)
 {
-    WorkerManager* manager = SCPUWorkerManager();
+    WorkerManager* manager = new SCPUWorkerManager();
 
-    CPUMonitor* monitor = CPUManagerStrategy::CreateCPUWorker(QoS(2), manager);
+    CPUMonitor* monitor = CPUManagerStrategy::CreateCPUMonitor(QoS(2), manager);
+    EXPECT_NE(monitor, nullptr);
+    delete monitor;
+
+    WorkerThread* worker = CPUManagerStrategy::CreateCPUWorker(QoS(2), manager);
     EXPECT_NE(worker, nullptr);
 
     delete manager;
