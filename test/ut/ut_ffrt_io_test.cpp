@@ -468,3 +468,234 @@ TEST_F(ffrtIoTest, ffrt_timer_query_stop)
     EXPECT_EQ(-1, ffrt_timer_query(qos, handle));
     close(testFd);
 }
+
+TEST_F(ffrtIoTest, ffrt_poller_deregister_qos_valid)
+{
+    uint64_t expected = 0xabacadae;
+    int testFd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
+    ffrt_qos_t qos_level = ffrt_qos_default;
+    int op = EPOLL_CTL_ADD;
+
+    struct TestData testdata {.fd = testFd, .expected = expected};
+
+    int ret = ffrt_epoll_ctl(qos_level, op, testFd, EPOLLIN, reinterpret_cast<void*>(&testData), testCallBack);
+    EXPECT_EQ(0, ret);
+
+    ffrt::submit([&]() {
+        ssize_t n = write(testFd, &expected, sizeof(uint64_t));
+        EXPECT_EQ(sizeof(n), sizeof(uint64_t));
+        }, {}, {});
+    
+    usleep(100);
+
+    ret = ffrt_epoll_ctl(qos_level, EPOLL_CTL_DEL, testFd, EPOLLIN, reinterpret_cast<void*>(&testData), testCallBack);
+    EXPECT_EQ(0, ret);
+    ffrt::wait();
+    close(testFd);
+}
+
+TEST_F(ffrtIoTest, ffrt_poller_deregister_qos_fd_invalid)
+{
+    uint64_t expected = 0xabacadae;
+    int testFd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
+    ffrt_qos_t qos_level = ffrt_qos_default;
+    int op = EPOLL_CTL_ADD;
+
+    struct TestData testdata {.fd = testFd, .expected = expected};
+
+    int ret = ffrt_epoll_ctl(qos_level, op, testFd, EPOLLIN, reinterpret_cast<void*>(&testData), testCallBack);
+    EXPECT_EQ(0, ret);
+
+    ffrt::submit([&]() {
+        ssize_t n = write(testFd, &expected, sizeof(uint64_t));
+        EXPECT_EQ(sizeof(n), sizeof(uint64_t));
+        }, {}, {});
+    
+    usleep(100);
+
+    ret = ffrt_epoll_ctl(qos_level, EPOLL_CTL_DEL, -1, EPOLLIN, reinterpret_cast<void*>(&testData), testCallBack);
+    EXPECT_EQ(-1, ret);
+    ffrt::wait();
+    close(testFd);
+}
+
+TEST_F(ffrtIoTest, ffrt_poller_deregister_qos_qos_invalid)
+{
+    uint64_t expected = 0xabacadae;
+    int testFd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
+    ffrt_qos_t qos_level = ffrt_qos_user_initiated;
+    int op = EPOLL_CTL_ADD;
+
+    struct TestData testdata {.fd = testFd, .expected = expected};
+
+    int ret = ffrt_epoll_ctl(ffrt_qos_default, op, testFd, EPOLLIN, reinterpret_cast<void*>(&testData), testCallBack);
+    EXPECT_EQ(0, ret);
+
+    ffrt::submit([&]() {
+        ssize_t n = write(testFd, &expected, sizeof(uint64_t));
+        EXPECT_EQ(sizeof(n), sizeof(uint64_t));
+        }, {}, {});
+    
+    usleep(100);
+
+    ret = ffrt_epoll_ctl(qos_level, EPOLL_CTL_DEL, testFd, EPOLLIN, reinterpret_cast<void*>(&testData), testCallBack);
+    EXPECT_EQ(-1, ret);
+    ffrt::wait();
+    close(testFd);
+}
+
+TEST_F(ffrtIoTest, ffrt_task_attr_set_local_true)
+{
+    bool isLocalSet = true;
+    ffrt_task_attr_t attr;
+    ffrt_task_attr_init(&attr);
+    ffrt_task_attr_set_local(&attr, isLocalSet);
+    bool localval = ffrt_task_attr_get_local(&attr);
+    EXPECT_EQ(localval, isLocalSet);
+}
+
+TEST_F(ffrtIoTest, ffrt_task_attr_set_local_false)
+{
+    bool isLocalSet = false;
+    ffrt_task_attr_t attr;
+    ffrt_task_attr_init(&attr);
+    ffrt_task_attr_set_local(&attr, isLocalSet);
+    bool localval = ffrt_task_attr_get_local(&attr);
+    EXPECT_EQ(localval, isLocalSet);
+}
+
+TEST_F(ffrtIoTest, ffrt_task_attr_set_local_attr_invalid)
+{
+    bool isLocalSet = true;
+    ffrt_task_attr_set_local(nullptr, isLocalSet);
+}
+
+struct WakeData {
+    int fd;
+    void* data;
+};
+
+TEST_F(ffrtIoTest, ffrt_epoll_wait_valid)
+{
+    uint64_t expected = 0xabacadae;
+    int testFd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
+    struct WakeData m_wakeData;
+    m_wakeData.data = nullptr;
+    m_wakeData.fd = testFd;
+    ffrt_qos_t qos_level = ffrt_qos_user_initiated;
+    int op = EPOLL_CTL_ADD;
+    epoll_event ev = { .events = EPOLLIN, .data = {.ptr = static_cast<void*>(&m_wakeData)} };
+    int maxevents = 1024;
+    uint64_t timeout = 0;
+    int result = 0;
+    struct TestData testdata {.fd = testFd, .expected = expected};
+
+    int ret = ffrt_epoll_ctl(qos_level, op, testFd, EPOLLIN, reinterpret_cast<void*>(&testData), testCallBack);
+    EXPECT_EQ(0, ret);
+
+    ffrt::submit([&]() {
+        ssize_t n = write(testFd, &expected, sizeof(uint64_t));
+        EXPECT_EQ(sizeof(n), sizeof(uint64_t));
+        result = ffrt_epoll_wait(qos_level, &ev, maxevents, timeout);
+        }, {}, {});
+    usleep(1000);
+    EXPECT_EQ(0, result);
+}
+
+TEST_F(ffrtIoTest, ffrt_epoll_wait_events_invalid)
+{
+    uint64_t expected = 0xabacadae;
+    int testFd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
+    struct WakeData m_wakeData;
+    m_wakeData.data = nullptr;
+    m_wakeData.fd = testFd;
+    ffrt_qos_t qos_level = ffrt_qos_user_initiated;
+    int op = EPOLL_CTL_ADD;
+    epoll_event ev = { .events = EPOLLIN, .data = {.ptr = static_cast<void*>(&m_wakeData)} };
+    int maxevents = 1024;
+    uint64_t timeout = 0;
+    int result = 0;
+
+    struct TestData testdata {.fd = testFd, .expected = expected};
+
+    int ret = ffrt_epoll_ctl(qos_level, op, testFd, EPOLLIN, reinterpret_cast<void*>(&testData), testCallBack);
+    EXPECT_EQ(0, ret);
+
+    ffrt::submit([&]() {
+        ssize_t n = write(testFd, &expected, sizeof(uint64_t));
+        EXPECT_EQ(sizeof(n), sizeof(uint64_t));
+        result = ffrt_epoll_wait(qos_level, nullptr, maxevents, timeout);
+        }, {}, {});
+    usleep(1000);
+    EXPECT_EQ(-1, result);
+}
+
+TEST_F(ffrtIoTest, ffrt_epoll_wait_maxevents_invalid)
+{
+    uint64_t expected = 0xabacadae;
+    int testFd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
+
+    struct WakeData m_wakeData;
+    m_wakeData.data = nullptr;
+    m_wakeData.fd = testFd;
+    ffrt_qos_t qos_level = ffrt_qos_user_initiated;
+    int op = EPOLL_CTL_ADD;
+    int result = 0;
+
+    epoll_event ev = { .events = EPOLLIN, .data = {.ptr = static_cast<void*>(&m_wakeData)} };
+    int maxevents = -1;
+    uint64_t timeout = 0;  
+    struct TestData testdata {.fd = testFd, .expected = expected};
+
+    int ret = ffrt_epoll_ctl(qos_level, op, testFd, EPOLLIN, reinterpret_cast<void*>(&testData), testCallBack);
+    EXPECT_EQ(0, ret);
+
+    ffrt::submit([&]() {
+        ssize_t n = write(testFd, &expected, sizeof(uint64_t));
+        EXPECT_EQ(sizeof(n), sizeof(uint64_t));
+        result = ffrt_epoll_wait(qos_level, &ev, maxevents, timeout);
+        }, {}, {});
+    usleep(1000);
+    EXPECT_EQ(-1, result);
+}
+
+TEST_F(ffrtIoTest, ffrt_epoll_wait_timeout_invalid)
+{
+    uint64_t expected = 0xabacadae;
+    int testFd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
+    struct WakeData m_wakeData;
+    m_wakeData.data = nullptr;
+    m_wakeData.fd = testFd;
+    ffrt_qos_t qos_level = ffrt_qos_user_initiated;
+    int op = EPOLL_CTL_ADD;
+    int result = 0;
+
+    epoll_event ev = { .events = EPOLLIN, .data = {.ptr = static_cast<void*>(&m_wakeData)} };
+    int maxevents = 1024;
+    uint64_t timeout = -1;
+    struct TestData testdata {.fd = testFd, .expected = expected};
+
+    int ret = ffrt_epoll_ctl(qos_level, op, testFd, EPOLLIN, reinterpret_cast<void*>(&testData), testCallBack);
+    EXPECT_EQ(0, ret);
+
+    ffrt::submit([&]() {
+        ssize_t n = write(testFd, &expected, sizeof(uint64_t));
+        EXPECT_EQ(sizeof(n), sizeof(uint64_t));
+        result = ffrt_epoll_wait(qos_level, &ev, maxevents, timeout);
+        }, {}, {});
+    usleep(1000);
+    EXPECT_EQ(0, result);
+}
+
+TEST_F(ffrtIoTest, ffrt_epoll_ctl_op1)
+{
+    int op = EPOLL_CTL_ADD;
+    ffrt_qos_t qos = ffrt_qos_default;
+    uint64_t expected = 0xabacadae;
+    int testFd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
+    struct TestData testdata {.fd = testFd, .expected = expected};
+
+    int ret = ffrt_epoll_ctl(qos, op, testFd, EPOLLIN, reinterpret_cast<void*>(&testData), testCallBack);
+    EXPECT_EQ(0, ret);
+}
+

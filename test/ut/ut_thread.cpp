@@ -1,0 +1,145 @@
+#include <gtest/gtest.h>
+#include <thread>
+#include <cstring>
+#include <algorithm>
+#include <sched.h>
+#include <unistd.h>
+#include <sys/syscall.h>
+#include <sys/resource.h>
+#include "c/thread.h"
+#include "sync/perf_counter.h"
+#include "sync/wait_queue.h"
+
+#define private public
+#include "eu/worker_thread.h"
+#undef private
+
+using namespace ffrt;
+
+class ThreadTest : public testing::Test {
+protected:
+    static void SetUpTestCase()
+    {
+    }
+
+    static void TearDownTestCase()
+    {
+    }
+
+    virtual void SetUp()
+    {
+    }
+
+    virtual void TearDown()
+    {
+    }
+
+    static void* MockStart(void* arg)
+    {
+        int* inc = reinterpret_cast<int*>(arg);
+        (*inc) += 1;
+        return nullptr;
+    }
+};
+
+static int counter = 0;
+int simple_thd_func(void *)
+{
+    counter++;
+    return 0;
+}
+
+TEST_F(ThreadTest, IdleTest)
+{
+    WorkerThread* wt = new WorkerThread(QoS(6));
+    bool ret = wt->Idle();
+    EXPECT_FALSE(ret);
+}
+
+TEST_F(ThreadTest, SetIdleTest)
+{
+    WorkerThread* wt = new WorkerThread(QoS(6));
+    bool var = false;
+    wt->SetIdle(var);
+    EXPECT_FALSE(wt->idle);
+}
+
+TEST_F(ThreadTest, ExitedTest)
+{
+    WorkerThread* wt = new WorkerThread(QoS(6));
+    bool ret = wt->Exited();
+    EXPECT_FALSE(ret);
+}
+
+TEST_F(ThreadTest, SetExitedTest)
+{
+    WorkerThread* wt = new WorkerThread(QoS(6));
+    bool var = false;
+    wt->SetExited(var);
+    EXPECT_FALSE(wt->exited);
+}
+
+TEST_F(ThreadTest, GetQosTest)
+{
+    WorkerThread* wt = new WorkerThread(QoS(6));
+    QoS ret = wt->GetQos();
+}
+
+TEST_F(ThreadTest, JoinTest)
+{
+    WorkerThread* wt = new WorkerThread(QoS(6));
+    wt->Join();
+}
+
+TEST_F(ThreadTest, DetachTest)
+{
+    WorkerThread* wt = new WorkerThread(QoS(6));
+    wt->Detach();
+}
+
+TEST_F(ThreadTest, set_worker_stack_size)
+{
+    int inc = 0;
+    size_t stackSize = 0;
+    WorkerThread* wt = new WorkerThread(QoS(6));
+    wt->NativeConfig();
+    wt->Start(MockStart, &inc);
+    wt->Join();
+    EXPECT_EQ(inc, 1);
+    delete wt;
+
+    ffrt_error_t ret = ffrt_set_worker_stack_size(6, 10);
+    EXPECT_EQ(ret, ffrt_error_inval);
+
+    ret = ffrt_set_worker_stack_size(6, 10*1024*1024);
+    wt = new WorkerThread(QoS(6));
+    wt->NativeConfig();
+    wt->Start(MockStart, &inc);
+    wt->Join();
+    EXPECT_EQ(inc, 2);
+    pthread_attr_getstacksize(&wt->attr_, &stackSize);
+    EXPECT_EQ(stackSize, 10*1024*1024);
+    delete wt;
+}
+
+TEST_F(ThreadTest, perf_counter_test)
+{
+    perf_begin("A", 0);
+    perf_end(0, 0);
+    perf_counter_output_all();
+    perf_counter_output_single();
+    perf_counter_clear();
+}
+
+TEST_F(ThreadTest, c_api_thread_simple_test)
+{
+    ffrt_thread_t thread;
+    ffrt_thread_create(&thread, nullptr, nullptr, nullptr);
+    ffrt_thread_detach(nullptr);
+    ffrt_thread_join(nullptr, nullptr);
+}
+
+TEST_F(ThreadTest, wait_queue_test)
+{
+    TaskWithNode node = TaskWithNode();
+}
