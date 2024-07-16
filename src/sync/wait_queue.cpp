@@ -18,7 +18,6 @@
 #include "eu/co_routine.h"
 #include "dfx/log/ffrt_log_api.h"
 #include "ffrt_trace.h"
-#include "internal_inc/types.h"
 #include "sync/mutex_private.h"
 #include "tm/cpu_task.h"
 
@@ -143,12 +142,13 @@ bool WaitQueue::SuspendAndWaitUntil(mutexPrivate* lk, const TimePoint& tp) noexc
         wqlock.lock();
         push_back(we);
         lk->unlock(); // Unlock needs to be in wqlock protection, guaranteed to be executed before lk.lock after CoWake
-        wqlock.unlock();
         // The ownership of the task belongs to WaitQueue list, and the task cannot be accessed any more.
         if (DelayedWakeup(we->tp, we, we->cb)) {
+            wqlock.unlock();
             return true;
         } else {
             if (!WeTimeoutProc(this, we)) {
+                wqlock.unlock();
                 return true;
             }
             task->wakeupTimeOut = true;
@@ -189,6 +189,9 @@ void WaitQueue::NotifyOne() noexcept
     wqlock.lock();
     while (!empty()) {
         WaitUntilEntry* we = pop_front();
+        if (we == nullptr) {
+            break;
+        }
         CPUEUTask* task = we->task;
         if (ThreadNotifyMode(task) || we->weType == 2) {
             std::unique_lock<std::mutex> lk(we->wl);
@@ -215,6 +218,9 @@ void WaitQueue::NotifyAll() noexcept
     wqlock.lock();
     while (!empty()) {
         WaitUntilEntry* we = pop_front();
+        if (we == nullptr) {
+            break;
+        }
         CPUEUTask* task = we->task;
         if (ThreadNotifyMode(task) || we->weType == 2) {
             std::unique_lock<std::mutex> lk(we->wl);
