@@ -45,7 +45,7 @@ protected:
     }
 };
 
-TEST_F(DependencyTest, dependency_success_01)
+HWTEST_F(DependencyTest, dependency_success_01, TestSize.Level1)
 {
     int x = 0;
     ffrt::submit([&]() { x = 2; }, {}, {&x});
@@ -54,7 +54,7 @@ TEST_F(DependencyTest, dependency_success_01)
     EXPECT_EQ(x, 6);
 }
 
-TEST_F(DependencyTest, update_qos_success_02)
+HWTEST_F(DependencyTest, update_qos_success_02, TestSize.Level1)
 {
     int ret = ffrt_task_attr_init(nullptr);
     EXPECT_EQ(ret, -1);
@@ -77,13 +77,13 @@ TEST_F(DependencyTest, update_qos_success_02)
 #endif
 }
 
-TEST_F(DependencyTest, update_trace_tag_success_02)
+HWTEST_F(DependencyTest, update_trace_tag_success_02, TestSize.Level1)
 {
     ffrt::set_trace_tag("TASK A");
     ffrt::clear_trace_tag();
 }
 
-TEST_F(DependencyTest, task_attr_success_02)
+HWTEST_F(DependencyTest, task_attr_success_02, TestSize.Level1)
 {
     ffrt::task_attr tmpTask;
     tmpTask.name("Task A");
@@ -92,7 +92,7 @@ TEST_F(DependencyTest, task_attr_success_02)
     tmpTask.qos();
 }
 
-TEST_F(DependencyTest, sample_pingpong_pipe_interval_checkpoint)
+HWTEST_F(DependencyTest, sample_pingpong_pipe_interval_checkpoint, TestSize.Level1)
 {
     int loops = 5;
     int frame_num = 2;

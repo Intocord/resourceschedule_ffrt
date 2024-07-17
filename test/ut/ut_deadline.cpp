@@ -42,7 +42,7 @@ protected:
 };
 
 
-TEST_F(DeadlineTest, interval_deadline_test)
+HWTEST_F(DeadlineTest, interval_deadline_test, TestSize.Level1)
 {
     auto it = qos_interval_create(100, static_cast<int>(ffrt::qos_user_interactive));
     int ret = qos_interval_begin(it);
@@ -58,7 +58,7 @@ TEST_F(DeadlineTest, interval_deadline_test)
     qos_interval_destroy(it);
 }
 
-TEST_F(DeadlineTest, interval_join_test)
+HWTEST_F(DeadlineTest, interval_join_test, TestSize.Level1)
 {
     auto it = qos_interval_create(100, static_cast<int>(ffrt::qos_user_interactive));
     int ret = qos_interval_begin(it);
@@ -71,7 +71,7 @@ TEST_F(DeadlineTest, interval_join_test)
     qos_interval_destroy(it);
 }
 
-TEST_F(DeadlineTest, interval_exception_test)
+HWTEST_F(DeadlineTest, interval_exception_test, TestSize.Level1)
 {
     auto it = qos_interval_create(100, static_cast<int>(ffrt::qos_user_interactive));
     int ret = qos_interval_begin(it);
@@ -87,7 +87,7 @@ TEST_F(DeadlineTest, interval_exception_test)
     qos_interval_destroy(it);
 }
 
-TEST_F(DeadlineTest, interval_exception2_test)
+HWTEST_F(DeadlineTest, interval_exception2_test, TestSize.Level1)
 {
     auto it = qos_interval_create(100, static_cast<int>(ffrt::qos_user_interactive));
 
@@ -101,7 +101,7 @@ TEST_F(DeadlineTest, interval_exception2_test)
     qos_interval_destroy(it);
 }
 
-TEST_F(DeadlineTest, interval_exception3_test)
+HWTEST_F(DeadlineTest, interval_exception3_test, TestSize.Level1)
 {
     auto it = qos_interval_create(100, static_cast<int>(ffrt::qos_default));
 
@@ -118,7 +118,7 @@ TEST_F(DeadlineTest, interval_exception3_test)
     qos_interval_destroy(it);
 }
 
-TEST_F(DeadlineTest, sched_deadline_test)
+HWTEST_F(DeadlineTest, sched_deadline_test, TestSize.Level1)
 {
     CPUEUTask *ctx = ExecuteCtx::Cur()->task;
     TaskLoadTracking::Begin(ctx);

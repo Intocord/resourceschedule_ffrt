@@ -45,13 +45,13 @@ protected:
     }
 };
 
-TEST_F(RTGTest, rtg_init_test)
+HWTEST_F(RTGTest, rtg_init_test, TestSize.Level1)
 {
     bool enabled = RTGCtrl::Instance().Enabled();
     FFRT_LOGE("RTGCtrl Init %s", enabled ? "Success" : "Failed");
 }
 
-TEST_F(RTGTest, rtg_get_group_test)
+HWTEST_F(RTGTest, rtg_get_group_test, TestSize.Level1)
 {
     int tgid = RTGCtrl::Instance().GetThreadGroup();
     if (tgid < 0) {
@@ -64,7 +64,7 @@ TEST_F(RTGTest, rtg_get_group_test)
     }
 }
 
-TEST_F(RTGTest, rtg_set_window_size_test)
+HWTEST_F(RTGTest, rtg_set_window_size_test, TestSize.Level1)
 {
     constexpr int WINDOW_SIZE = 10000;
 
@@ -84,7 +84,7 @@ TEST_F(RTGTest, rtg_set_window_size_test)
     }
 }
 
-TEST_F(RTGTest, rtg_set_invalid_interval_test)
+HWTEST_F(RTGTest, rtg_set_invalid_interval_test, TestSize.Level1)
 {
     constexpr int INVALID_INTERVAL = 10;
 
@@ -104,7 +104,7 @@ TEST_F(RTGTest, rtg_set_invalid_interval_test)
     }
 }
 
-TEST_F(RTGTest, rtg_set_preferred_cluster_test)
+HWTEST_F(RTGTest, rtg_set_preferred_cluster_test, TestSize.Level1)
 {
     constexpr int CLUSTER_ID = 0;
 
@@ -124,7 +124,7 @@ TEST_F(RTGTest, rtg_set_preferred_cluster_test)
     }
 }
 
-TEST_F(RTGTest, rtg_begin_end_test)
+HWTEST_F(RTGTest, rtg_begin_end_test, TestSize.Level1)
 {
     int tgid = RTGCtrl::Instance().GetThreadGroup();
     if (tgid < 0) {
@@ -147,7 +147,7 @@ TEST_F(RTGTest, rtg_begin_end_test)
     }
 }
 
-TEST_F(RTGTest, rtg_add_tread_test)
+HWTEST_F(RTGTest, rtg_add_tread_test, TestSize.Level1)
 {
     constexpr int THREAD_NUM = 8;
     bool ret;
@@ -215,7 +215,7 @@ TEST_F(RTGTest, rtg_add_tread_test)
     }
 }
 
-TEST_F(RTGTest, rtg_update_util_test)
+HWTEST_F(RTGTest, rtg_update_util_test, TestSize.Level1)
 {
     constexpr int THREAD_NUM = 8;
 

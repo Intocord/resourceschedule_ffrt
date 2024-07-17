@@ -41,7 +41,7 @@ protected:
     }
 };
 
-TEST_F(CVTest, conditonV_notify_one_test)
+HWTEST_F(CVTest, conditonV_notify_one_test, TestSize.Level1)
 {
     ffrt::condition_variable cond;
     int a = 0;
@@ -64,7 +64,7 @@ TEST_F(CVTest, conditonV_notify_one_test)
     ffrt::wait();
 }
 
-TEST_F(CVTest, conditonV_notify_all_test)
+HWTEST_F(CVTest, conditonV_notify_all_test, TestSize.Level1)
 {
     ffrt::condition_variable cond;
     int a = 0;
@@ -94,7 +94,7 @@ TEST_F(CVTest, conditonV_notify_all_test)
     ffrt::wait();
 }
 
-TEST_F(CVTest, conditonV_wait_for_test)
+HWTEST_F(CVTest, conditonV_wait_for_test, TestSize.Level1)
 {
     ffrt::condition_variable cond;
     std::atomic_int a = 0;
@@ -119,7 +119,7 @@ TEST_F(CVTest, conditonV_wait_for_test)
     ffrt::wait();
 }
 
-TEST_F(CVTest, conditonV_wait_for_test2)
+HWTEST_F(CVTest, conditonV_wait_for_test2, TestSize.Level1)
 {
     ffrt::condition_variable cond;
     ffrt::mutex lock_;
@@ -136,7 +136,7 @@ TEST_F(CVTest, conditonV_wait_for_test2)
     ffrt::wait();
 }
 
-TEST_F(CVTest, conditonV_wait_for_test3)
+HWTEST_F(CVTest, conditonV_wait_for_test3, TestSize.Level1)
 {
     ffrt::condition_variable cond;
     ffrt::mutex lock_;
@@ -147,7 +147,7 @@ TEST_F(CVTest, conditonV_wait_for_test3)
     EXPECT_EQ(status, ffrt::cv_status::timeout);
 }
 
-TEST_F(CVTest, conditonV_nullptr_test)
+HWTEST_F(CVTest, conditonV_nullptr_test, TestSize.Level1)
 {
     int ret = 0;
 
@@ -183,7 +183,7 @@ protected:
     }
 };
 
-TEST_F(MutexTest, try_lock_test)
+HWTEST_F(MutexTest, try_lock_test, TestSize.Level1)
 {
     int val = -1;
     ffrt::mutex lock;
@@ -197,7 +197,7 @@ TEST_F(MutexTest, try_lock_test)
     lock.unlock();
 }
 
-TEST_F(MutexTest, lock_stress_test)
+HWTEST_F(MutexTest, lock_stress_test, TestSize.Level1)
 {
     // trigger lazy init
     ffrt::submit([&]() {}, {}, {});
@@ -250,7 +250,7 @@ protected:
     }
 };
 
-TEST_F(SleepTest, yield_test)
+HWTEST_F(SleepTest, yield_test, TestSize.Level1)
 {
     int a = 0;
 
@@ -259,7 +259,7 @@ TEST_F(SleepTest, yield_test)
     EXPECT_EQ(a, 0);
 }
 
-TEST_F(SleepTest, sleep_for_test1)
+HWTEST_F(SleepTest, sleep_for_test1, TestSize.Level1)
 {
     int a = 0;
 
@@ -268,7 +268,7 @@ TEST_F(SleepTest, sleep_for_test1)
     EXPECT_EQ(a, 0);
 }
 
-TEST_F(SleepTest, sleep_for_test2)
+HWTEST_F(SleepTest, sleep_for_test2, TestSize.Level1)
 {
     int a = 0;
 
@@ -289,7 +289,7 @@ void* thd_func(void *arg)
     return arg;
 }
 
-TEST_F(SleepTest, thread_test)
+HWTEST_F(SleepTest, thread_test, TestSize.Level1)
 {
     int a = 0;
     ffrt_thread_t thread;

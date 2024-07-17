@@ -41,7 +41,7 @@ protected:
     }
 };
 
-TEST_F(GraphCheckTest, HasCyclic)
+HWTEST_F(GraphCheckTest, HasCyclic, TestSize.Level1)
 {
     GraphCheckCyclic graph;
 
@@ -54,7 +54,7 @@ TEST_F(GraphCheckTest, HasCyclic)
     EXPECT_EQ(graph.IsCyclic(), true);
 }
 
-TEST_F(GraphCheckTest, HasNoCyclic)
+HWTEST_F(GraphCheckTest, HasNoCyclic, TestSize.Level1)
 {
     GraphCheckCyclic graph;
 

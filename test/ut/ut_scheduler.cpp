@@ -51,7 +51,7 @@ protected:
     }
 };
 
-TEST_F(SchedulerTest, taskstate_test)
+HWTEST_F(SchedulerTest, taskstate_test, TestSize.Level1)
 {
     std::queue<std::unique_ptr<SCPUEUTask>> tasks;
 
@@ -163,7 +163,7 @@ TEST_F(SchedulerTest, taskstate_test)
     }
 }
 
-TEST_F(SchedulerTest, taskstateCount_test)
+HWTEST_F(SchedulerTest, taskstateCount_test, TestSize.Level1)
 {
     SCPUEUTask* task1 = new SCPUEUTask(nullptr, nullptr, 0, QoS(static_cast<int>(qos_user_interactive)));
     SCPUEUTask *task2 = new SCPUEUTask(nullptr, task1, 0, QoS());

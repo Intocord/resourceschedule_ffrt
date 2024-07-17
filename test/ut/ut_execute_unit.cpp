@@ -47,7 +47,7 @@ protected:
 };
 
 // 提交、取消并行普通/延时任务成功
-TEST_F(ExecuteUnitTest, submit_cancel_succ)
+HWTEST_F(ExecuteUnitTest, submit_cancel_succ, TestSize.Level1)
 {
     int x = 0;
     ffrt::submit([&]() { x += 1; });
@@ -61,7 +61,7 @@ TEST_F(ExecuteUnitTest, submit_cancel_succ)
 }
 
 // 提交、取消并行普通/延时任务成功
-TEST_F(ExecuteUnitTest, submit_cancel_failed)
+HWTEST_F(ExecuteUnitTest, submit_cancel_failed, TestSize.Level1)
 {
     int x = 0;
     auto h1 = ffrt::submit_h([&]() { x += 1; });

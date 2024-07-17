@@ -41,7 +41,7 @@ protected:
     }
 };
 
-TEST_F(InheritTest, executorToCPUEUTask)
+HWTEST_F(InheritTest, executorToCPUEUTask, TestSize.Level1)
 {
     ffrt_executor_task_t w;
     w.type = 1;

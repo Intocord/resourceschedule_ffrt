@@ -76,7 +76,7 @@ void destroy_stackless_coroutine(void *co)
 {
 }
 
-TEST_F(CoroutineTest, coroutine_submit_succ)
+HWTEST_F(CoroutineTest, coroutine_submit_succ, TestSize.Level1)
 {
     StacklessCoroutine1 co1 = {0};
     StacklessCoroutine1 co2 = {0};
@@ -90,7 +90,7 @@ TEST_F(CoroutineTest, coroutine_submit_succ)
     EXPECT_EQ(co2.count, 4);
 }
 
-TEST_F(CoroutineTest, coroutine_submit_fail)
+HWTEST_F(CoroutineTest, coroutine_submit_fail, TestSize.Level1)
 {
     EXPECT_SQ(ffrt_get_current_task(), nullptr);
 
@@ -115,7 +115,7 @@ static void testCallBack(void* token, uint32_t event)
     EXPECT_EQ(value, testData->expected);
 }
 
-TEST_F(CoroutineTest, ffrt_epoll_ctl_add_del)
+HWTEST_F(CoroutineTest, ffrt_epoll_ctl_add_del, TestSize.Level1)
 {
     uint64_t expected = 0xabacadae;
     int testFd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);

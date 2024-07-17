@@ -47,7 +47,7 @@ protected:
     }
 };
 
-TEST_F(WorkerManagerTest, JoinRtgTest)
+HWTEST_F(WorkerManagerTest, JoinRtgTest, TestSize.Level1)
 {
     CPUWorkerManager* cm = new SCPUWorkerManager();
     QoS* qos = new QoS();
@@ -58,7 +58,7 @@ TEST_F(WorkerManagerTest, JoinRtgTest)
     delete cm;
 }
 
-TEST_F(WorkerManagerTest, JoinTGTest)
+HWTEST_F(WorkerManagerTest, JoinTGTest, TestSize.Level1)
 {
     CPUWorkerManager* cm = new SCPUWorkerManager();
     QoS* qos = new QoS(ffrt::qos_deadline_request);
@@ -70,7 +70,7 @@ TEST_F(WorkerManagerTest, JoinTGTest)
     EXPECT_EQ(tg1, nullptr);
 }
 
-TEST_F(WorkerManagerTest, LeaveTGTest)
+HWTEST_F(WorkerManagerTest, LeaveTGTest, TestSize.Level1)
 {
     CPUWorkerManager* cm = new SCPUWorkerManager();
     QoS* qos = new QoS(ffrt::qos_deadline_request);
@@ -91,7 +91,7 @@ TEST_F(WorkerManagerTest, LeaveTGTest)
 #endif
 }
 
-TEST_F(WorkerManagerTest, CPUManagerStrategyApiTest)
+HWTEST_F(WorkerManagerTest, CPUManagerStrategyApiTest, TestSize.Level1)
 {
     WorkerManager* manager = new SCPUWorkerManager();
 
@@ -107,7 +107,7 @@ TEST_F(WorkerManagerTest, CPUManagerStrategyApiTest)
     delete worker;
 }
 
-TEST_F(WorkerManagerTest, CPUWorkerStandardLoopTest)
+HWTEST_F(WorkerManagerTest, CPUWorkerStandardLoopTest, TestSize.Level1)
 {
     CPUWorkerManager* manager = new SCPUWorkerManager();
 

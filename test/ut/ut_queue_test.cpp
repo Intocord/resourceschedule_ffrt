@@ -83,7 +83,7 @@ void FibonacciTest(void* data, int fibnum)
  *             2、提交延时串行队列任务并执行
  * 预期结果    ：执行成功
  */
-TEST_F(QueueTest, serial_queue_submit_cancel_succ)
+HWTEST_F(QueueTest, serial_queue_submit_cancel_succ, TestSize.Level1)
 {
     // 创建队列
     ffrt_queue_attr_t queue_attr;
@@ -124,7 +124,7 @@ TEST_F(QueueTest, serial_queue_submit_cancel_succ)
  *             3、调用串行队列创建接口创建队列，type为串行队列，但name为nullptr
  * 预期结果    ：1创建失败，2、3创建成功
  */
-TEST_F(QueueTest, serial_queue_create_fail)
+HWTEST_F(QueueTest, serial_queue_create_fail, TestSize.Level1)
 {
     // input invalid
     ffrt_queue_t queue_handle = ffrt_queue_create(ffrt_queue_max, nullptr, nullptr);
@@ -151,7 +151,7 @@ TEST_F(QueueTest, serial_queue_create_fail)
  *             2、使用ffrt_task_attr_get_delay查询时间
  * 预期结果    ：查询结果与设定相同，初始值为0
  */
-TEST_F(QueueTest, ffrt_task_attr_set_get_delay)
+HWTEST_F(QueueTest, ffrt_task_attr_set_get_delay, TestSize.Level1)
 {
     // succ free
     ffrt_task_attr_t task_attr;
@@ -176,7 +176,7 @@ TEST_F(QueueTest, ffrt_task_attr_set_get_delay)
  *             3、调用串行队列创建接口创建队列并提交任务，随后销毁任务
  * 预期结果    ：2提交失败并返回nullptr，3提交成功
  */
-TEST_F(QueueTest, serial_queue_task_create_destroy_fail)
+HWTEST_F(QueueTest, serial_queue_task_create_destroy_fail, TestSize.Level1)
 {
     // input invalid
     ffrt_task_handle_t task = ffrt_queue_submit_h(nullptr, nullptr, nullptr);
@@ -204,7 +204,7 @@ TEST_F(QueueTest, serial_queue_task_create_destroy_fail)
  *             2、循环提交延时任务20次，取消10次
  * 预期结果    ：总共应执行100+取消前已执行的次数
  */
-TEST_F(QueueTest, serial_multi_submit_succ)
+HWTEST_F(QueueTest, serial_multi_submit_succ, TestSize.Level1)
 {
     ffrt_queue_attr_t queue_attr;
     (void)ffrt_queue_attr_init(&queue_attr); // 初始化属性，必须
@@ -245,7 +245,7 @@ TEST_F(QueueTest, serial_multi_submit_succ)
  *             2、至少取消1个
  * 预期结果    ：取消成功
  */
-TEST_F(QueueTest, serial_early_quit_succ)
+HWTEST_F(QueueTest, serial_early_quit_succ, TestSize.Level1)
 {
     ffrt_queue_attr_t queue_attr;
     (void)ffrt_queue_attr_init(&queue_attr); // 初始化属性，必须
@@ -270,7 +270,7 @@ TEST_F(QueueTest, serial_early_quit_succ)
  *             2、调用两次ffrt_queue_cancel取消同一任务
  * 预期结果    ：首次取消成功，第二次取消失败
  */
-TEST_F(QueueTest, serial_double_cancel_failed)
+HWTEST_F(QueueTest, serial_double_cancel_failed, TestSize.Level1)
 {
     ffrt_queue_attr_t queue_attr;
     (void)ffrt_queue_attr_init(&queue_attr); // 初始化属性，必须
@@ -300,7 +300,7 @@ TEST_F(QueueTest, serial_double_cancel_failed)
  *             2、调用ffrt_queue_attr_destroy接口销毁队列创建的attr
  * 预期结果    ：设置与销毁成功
  */
-TEST_F(QueueTest, ffrt_queue_attr_des)
+HWTEST_F(QueueTest, ffrt_queue_attr_des, TestSize.Level1)
 {
     ffrt_queue_attr_t queue_attr;
     (void)ffrt_queue_attr_init(&queue_attr);
@@ -317,7 +317,7 @@ TEST_F(QueueTest, ffrt_queue_attr_des)
  *             2、设置延时并提交任务
  * 预期结果    ：超时执行回调
  */
-TEST_F(QueueTest, ffrt_queue_delay_timeout)
+HWTEST_F(QueueTest, ffrt_queue_delay_timeout, TestSize.Level1)
 {
     int x = 0;
     std::function<void()>&& basicFunc1 = [&]() {
@@ -353,7 +353,7 @@ TEST_F(QueueTest, ffrt_queue_delay_timeout)
     ffrt_queue_destroy(queue_handle);
 }
 
-TEST_F(QueueTest, ffrt_queue_dfx_api_0001)
+HWTEST_F(QueueTest, ffrt_queue_dfx_api_0001, TestSize.Level1)
 {
     // ffrt_queue_attr_set_timeout接口attr为异常值
     ffrt_queue_attr_t queue_attr;
@@ -369,7 +369,7 @@ TEST_F(QueueTest, ffrt_queue_dfx_api_0001)
     ffrt_queue_destroy(queue_handle);
 }
 
-TEST_F(QueueTest, ffrt_queue_dfx_api_0002)
+HWTEST_F(QueueTest, ffrt_queue_dfx_api_0002, TestSize.Level1)
 {
     // ffrt_queue_attr_get_timeout接口attr为异常值
     ffrt_queue_attr_t queue_attr;
@@ -387,7 +387,7 @@ TEST_F(QueueTest, ffrt_queue_dfx_api_0002)
     ffrt_queue_destroy(queue_handle);
 }
 
-TEST_F(QueueTest, ffrt_queue_dfx_api_0003)
+HWTEST_F(QueueTest, ffrt_queue_dfx_api_0003, TestSize.Level1)
 {
     // ffrt_queue_attr_set_timeoutCb接口attr为异常值
     std::function<void()> cbOne = []() { printf("first set callback\n"); };
@@ -403,7 +403,7 @@ TEST_F(QueueTest, ffrt_queue_dfx_api_0003)
     ffrt_queue_destroy(queue_handle);
 }
 
-TEST_F(QueueTest, ffrt_queue_dfx_api_0004)
+HWTEST_F(QueueTest, ffrt_queue_dfx_api_0004, TestSize.Level1)
 {
     // ffrt_queue_attr_get_timeoutCb接口attr为异常值
     std::function<void()> cbOne = []() { printf("first set callback\n"); };
@@ -430,7 +430,7 @@ TEST_F(QueueTest, ffrt_queue_dfx_api_0004)
  *             2、使用ffrt_task_attr_get_queue_priority查询优先级
  * 预期结果    ：查询结果与设定相同，值为3
  */
-TEST_F(QueueTest, ffrt_task_attr_set_queue_priority)
+HWTEST_F(QueueTest, ffrt_task_attr_set_queue_priority, TestSize.Level1)
 {
     ffrt_task_attr_t task_attr;
     (void)ffrt_task_attr_init(&task_attr);
@@ -451,7 +451,7 @@ TEST_F(QueueTest, ffrt_task_attr_set_queue_priority)
  *             2、使用ffrt_queue_attr_get_max_concurrency查询并行度
  * 预期结果    ：查询结果与设定相同，值为4
  */
-TEST_F(QueueTest, ffrt_queue_attr_set_max_concurrency)
+HWTEST_F(QueueTest, ffrt_queue_attr_set_max_concurrency, TestSize.Level1)
 {
     ffrt_queue_attr_t queue_attr;
     (void)ffrt_queue_attr_init(&queue_attr);
@@ -474,7 +474,7 @@ TEST_F(QueueTest, ffrt_queue_attr_set_max_concurrency)
 }
 
 #ifdef OHOS_STANDARD_SYSTEM
-TEST_F(QueueTest, ffrt_get_main_queue)
+HWTEST_F(QueueTest, ffrt_get_main_queue, TestSize.Level1)
 {
  // ffrt test case begin
     ffrt::queue *serialQueue = new ffrt::queue("ffrt_normal_queue", {});
@@ -502,7 +502,7 @@ TEST_F(QueueTest, ffrt_get_main_queue)
     EXPECT_EQ(result, 1);
 }
 
-TEST_F(QueueTest, ffrt_get_current_queue)
+HWTEST_F(QueueTest, ffrt_get_current_queue, TestSize.Level1)
 {
  // ffrt test case begin
     ffrt::queue *serialQueue = new ffrt::queue("ffrt_normal_queue", {});

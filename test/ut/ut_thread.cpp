@@ -63,14 +63,14 @@ int simple_thd_func(void *)
     return 0;
 }
 
-TEST_F(ThreadTest, IdleTest)
+HWTEST_F(ThreadTest, IdleTest, TestSize.Level1)
 {
     WorkerThread* wt = new WorkerThread(QoS(6));
     bool ret = wt->Idle();
     EXPECT_FALSE(ret);
 }
 
-TEST_F(ThreadTest, SetIdleTest)
+HWTEST_F(ThreadTest, SetIdleTest, TestSize.Level1)
 {
     WorkerThread* wt = new WorkerThread(QoS(6));
     bool var = false;
@@ -78,14 +78,14 @@ TEST_F(ThreadTest, SetIdleTest)
     EXPECT_FALSE(wt->idle);
 }
 
-TEST_F(ThreadTest, ExitedTest)
+HWTEST_F(ThreadTest, ExitedTest, TestSize.Level1)
 {
     WorkerThread* wt = new WorkerThread(QoS(6));
     bool ret = wt->Exited();
     EXPECT_FALSE(ret);
 }
 
-TEST_F(ThreadTest, SetExitedTest)
+HWTEST_F(ThreadTest, SetExitedTest, TestSize.Level1)
 {
     WorkerThread* wt = new WorkerThread(QoS(6));
     bool var = false;
@@ -93,25 +93,25 @@ TEST_F(ThreadTest, SetExitedTest)
     EXPECT_FALSE(wt->exited);
 }
 
-TEST_F(ThreadTest, GetQosTest)
+HWTEST_F(ThreadTest, GetQosTest, TestSize.Level1)
 {
     WorkerThread* wt = new WorkerThread(QoS(6));
     QoS ret = wt->GetQos();
 }
 
-TEST_F(ThreadTest, JoinTest)
+HWTEST_F(ThreadTest, JoinTest, TestSize.Level1)
 {
     WorkerThread* wt = new WorkerThread(QoS(6));
     wt->Join();
 }
 
-TEST_F(ThreadTest, DetachTest)
+HWTEST_F(ThreadTest, DetachTest, TestSize.Level1)
 {
     WorkerThread* wt = new WorkerThread(QoS(6));
     wt->Detach();
 }
 
-TEST_F(ThreadTest, set_worker_stack_size)
+HWTEST_F(ThreadTest, set_worker_stack_size, TestSize.Level1)
 {
     int inc = 0;
     size_t stackSize = 0;
@@ -136,7 +136,7 @@ TEST_F(ThreadTest, set_worker_stack_size)
     delete wt;
 }
 
-TEST_F(ThreadTest, perf_counter_test)
+HWTEST_F(ThreadTest, perf_counter_test, TestSize.Level1)
 {
     perf_begin("A", 0);
     perf_end(0, 0);
@@ -145,7 +145,7 @@ TEST_F(ThreadTest, perf_counter_test)
     perf_counter_clear();
 }
 
-TEST_F(ThreadTest, c_api_thread_simple_test)
+HWTEST_F(ThreadTest, c_api_thread_simple_test, TestSize.Level1)
 {
     ffrt_thread_t thread;
     ffrt_thread_create(&thread, nullptr, nullptr, nullptr);
@@ -153,7 +153,7 @@ TEST_F(ThreadTest, c_api_thread_simple_test)
     ffrt_thread_join(nullptr, nullptr);
 }
 
-TEST_F(ThreadTest, wait_queue_test)
+HWTEST_F(ThreadTest, wait_queue_test, TestSize.Level1)
 {
     TaskWithNode node = TaskWithNode();
 }

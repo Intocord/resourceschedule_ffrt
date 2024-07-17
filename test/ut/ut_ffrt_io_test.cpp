@@ -58,7 +58,7 @@ protected:
     }
 };
 
-TEST_F(ffrtIoTest, IoPoller_1Producer_1Consumer)
+HWTEST_F(ffrtIoTest, IoPoller_1Producer_1Consumer, TestSize.Level1)
 {
     uint64_t expected = 0xabacadae;
     int testFd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
@@ -78,7 +78,7 @@ TEST_F(ffrtIoTest, IoPoller_1Producer_1Consumer)
     ffrt::wait();
 }
 
-TEST_F(ffrtIoTest, IoPoller_1Consumer_1Producer)
+HWTEST_F(ffrtIoTest, IoPoller_1Consumer_1Producer, TestSize.Level1)
 {
     uint64_t expected = 0xabacadae;
     int testFd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
@@ -103,7 +103,7 @@ TEST_F(ffrtIoTest, IoPoller_1Consumer_1Producer)
 
 uint64_t g_Ev = 0;
 
-TEST_F(ffrtIoTest, IoPoller_Producer_N_Consumer_N)
+HWTEST_F(ffrtIoTest, IoPoller_Producer_N_Consumer_N, TestSize.Level1)
 {
     int count = 3;
     uint64_t ev  = 0xabacadae;
@@ -160,7 +160,7 @@ static void testfun(void* data)
 }
 void (*cb)(void*) = testfun;
 
-TEST_F(ffrtIoTest, ffrt_timer_start_succ_map_null)
+HWTEST_F(ffrtIoTest, ffrt_timer_start_succ_map_null, TestSize.Level1)
 {
     uint64_t timeout = 20;
     int x = 0;
@@ -184,7 +184,7 @@ TEST_F(ffrtIoTest, ffrt_timer_start_succ_map_null)
     close(testFd);
 }
 
-TEST_F(ffrtIoTest, ffrt_timer_start_fail_cb_null)
+HWTEST_F(ffrtIoTest, ffrt_timer_start_fail_cb_null, TestSize.Level1)
 {
     uint64_t timeout = 20;
     void* data = nullptr;
@@ -193,7 +193,7 @@ TEST_F(ffrtIoTest, ffrt_timer_start_fail_cb_null)
     EXPECT_EQ(-1, ffrt_timer_start(ffrt_qos_default, timeout, data, timeoutNullCb, false));
 }
 
-TEST_F(ffrtIoTest, ffrt_timer_start_fail_flag_teardown)
+HWTEST_F(ffrtIoTest, ffrt_timer_start_fail_flag_teardown, TestSize.Level1)
 {
     ffrt::QoS qos = ffrt::ExecuteCtx::Cur()->qos;
     ffrt::PollerProxy::Instance()->GetPoller(qos).flag_ = ffrt::EpollStatus::TEARDOWN;
@@ -203,7 +203,7 @@ TEST_F(ffrtIoTest, ffrt_timer_start_fail_flag_teardown)
     EXPECT_EQ(-1, ffrt_timer_start(qos, timeout, data, cb, false));
 }
 
-TEST_F(ffrtIoTest, ffrt_timer_start_succ_short_timeout_flagwait)
+HWTEST_F(ffrtIoTest, ffrt_timer_start_succ_short_timeout_flagwait, TestSize.Level1)
 {
     int x = 0;
     int* xf = &x;
@@ -231,7 +231,7 @@ TEST_F(ffrtIoTest, ffrt_timer_start_succ_short_timeout_flagwait)
     close(testFd);
 }
 
-TEST_F(ffrtIoTest, ffrt_timer_start_succ_short_timeout_flagwake)
+HWTEST_F(ffrtIoTest, ffrt_timer_start_succ_short_timeout_flagwake, TestSize.Level1)
 {
     int x = 0;
     int* xf = &x;
@@ -258,7 +258,7 @@ TEST_F(ffrtIoTest, ffrt_timer_start_succ_short_timeout_flagwake)
     close(testFd);
 }
 
-TEST_F(ffrtIoTest, ffrt_timer_start_succ_long_timeout_flagwake)
+HWTEST_F(ffrtIoTest, ffrt_timer_start_succ_long_timeout_flagwake, TestSize.Level1)
 {
     ffrt::QoS qos = ffrt::ExecuteCtx::Cur()->qos;
     int x = 0;
@@ -286,13 +286,13 @@ TEST_F(ffrtIoTest, ffrt_timer_start_succ_long_timeout_flagwake)
     close(testFd);
 }
 
-TEST_F(ffrtIoTest, ffrt_timer_stop_fail)
+HWTEST_F(ffrtIoTest, ffrt_timer_stop_fail, TestSize.Level1)
 {
     int handle = -1;
     ffrt_timer_stop(ffrt_qos_default, handle);
 }
 
-TEST_F(ffrtIoTest, ffrt_timer_stop_succ_mapfirst_flagwait)
+HWTEST_F(ffrtIoTest, ffrt_timer_stop_succ_mapfirst_flagwait, TestSize.Level1)
 {
     ffrt::QoS qos = ffrt::ExecuteCtx::Cur()->qos;
     int x = 0;
@@ -322,7 +322,7 @@ TEST_F(ffrtIoTest, ffrt_timer_stop_succ_mapfirst_flagwait)
     close(testFd);
 }
 
-TEST_F(ffrtIoTest, ffrt_timer_stop_succ_mapother)
+HWTEST_F(ffrtIoTest, ffrt_timer_stop_succ_mapother, TestSize.Level1)
 {
     ffrt::QoS qos = ffrt::ExecuteCtx::Cur()->qos;
     int x = 0;
@@ -351,7 +351,7 @@ TEST_F(ffrtIoTest, ffrt_timer_stop_succ_mapother)
     close(testFd);
 }
 
-TEST_F(ffrtIoTest, ffrt_timer_stop_succ_mapfirst_flagwake)
+HWTEST_F(ffrtIoTest, ffrt_timer_stop_succ_mapfirst_flagwake, TestSize.Level1)
 {
     ffrt::QoS qos = ffrt::ExecuteCtx::Cur()->qos;
     int x = 0;
@@ -381,7 +381,7 @@ TEST_F(ffrtIoTest, ffrt_timer_stop_succ_mapfirst_flagwake)
     close(testFd);
 }
 
-TEST_F(ffrtIoTest, ffrt_timer_stop_succ_flag_teardown)
+HWTEST_F(ffrtIoTest, ffrt_timer_stop_succ_flag_teardown, TestSize.Level1)
 {
     ffrt::QoS qos = ffrt::ExecuteCtx::Cur()->qos;
     int x = 0;
@@ -410,7 +410,7 @@ TEST_F(ffrtIoTest, ffrt_timer_stop_succ_flag_teardown)
     close(testFd);
 }
 
-TEST_F(ffrtIoTest, ffrt_timer_query_test)
+HWTEST_F(ffrtIoTest, ffrt_timer_query_test, TestSize.Level1)
 {
     int x = 0;
     int* xf = &x;
@@ -439,7 +439,7 @@ TEST_F(ffrtIoTest, ffrt_timer_query_test)
     EXPECT_EQ(1, ffrt_timer_query(qos, handle));
 }
 
-TEST_F(ffrtIoTest, ffrt_timer_query_stop)
+HWTEST_F(ffrtIoTest, ffrt_timer_query_stop, TestSize.Level1)
 {
     int x = 0;
     int* xf = &x;
@@ -469,7 +469,7 @@ TEST_F(ffrtIoTest, ffrt_timer_query_stop)
     close(testFd);
 }
 
-TEST_F(ffrtIoTest, ffrt_poller_deregister_qos_valid)
+HWTEST_F(ffrtIoTest, ffrt_poller_deregister_qos_valid, TestSize.Level1)
 {
     uint64_t expected = 0xabacadae;
     int testFd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
@@ -494,7 +494,7 @@ TEST_F(ffrtIoTest, ffrt_poller_deregister_qos_valid)
     close(testFd);
 }
 
-TEST_F(ffrtIoTest, ffrt_poller_deregister_qos_fd_invalid)
+HWTEST_F(ffrtIoTest, ffrt_poller_deregister_qos_fd_invalid, TestSize.Level1)
 {
     uint64_t expected = 0xabacadae;
     int testFd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
@@ -519,7 +519,7 @@ TEST_F(ffrtIoTest, ffrt_poller_deregister_qos_fd_invalid)
     close(testFd);
 }
 
-TEST_F(ffrtIoTest, ffrt_poller_deregister_qos_qos_invalid)
+HWTEST_F(ffrtIoTest, ffrt_poller_deregister_qos_qos_invalid, TestSize.Level1)
 {
     uint64_t expected = 0xabacadae;
     int testFd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
@@ -544,7 +544,7 @@ TEST_F(ffrtIoTest, ffrt_poller_deregister_qos_qos_invalid)
     close(testFd);
 }
 
-TEST_F(ffrtIoTest, ffrt_task_attr_set_local_true)
+HWTEST_F(ffrtIoTest, ffrt_task_attr_set_local_true, TestSize.Level1)
 {
     bool isLocalSet = true;
     ffrt_task_attr_t attr;
@@ -554,7 +554,7 @@ TEST_F(ffrtIoTest, ffrt_task_attr_set_local_true)
     EXPECT_EQ(localval, isLocalSet);
 }
 
-TEST_F(ffrtIoTest, ffrt_task_attr_set_local_false)
+HWTEST_F(ffrtIoTest, ffrt_task_attr_set_local_false, TestSize.Level1)
 {
     bool isLocalSet = false;
     ffrt_task_attr_t attr;
@@ -564,7 +564,7 @@ TEST_F(ffrtIoTest, ffrt_task_attr_set_local_false)
     EXPECT_EQ(localval, isLocalSet);
 }
 
-TEST_F(ffrtIoTest, ffrt_task_attr_set_local_attr_invalid)
+HWTEST_F(ffrtIoTest, ffrt_task_attr_set_local_attr_invalid, TestSize.Level1)
 {
     bool isLocalSet = true;
     ffrt_task_attr_set_local(nullptr, isLocalSet);
@@ -575,7 +575,7 @@ struct WakeData {
     void* data;
 };
 
-TEST_F(ffrtIoTest, ffrt_epoll_wait_valid)
+HWTEST_F(ffrtIoTest, ffrt_epoll_wait_valid, TestSize.Level1)
 {
     uint64_t expected = 0xabacadae;
     int testFd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
@@ -602,7 +602,7 @@ TEST_F(ffrtIoTest, ffrt_epoll_wait_valid)
     EXPECT_EQ(0, result);
 }
 
-TEST_F(ffrtIoTest, ffrt_epoll_wait_events_invalid)
+HWTEST_F(ffrtIoTest, ffrt_epoll_wait_events_invalid, TestSize.Level1)
 {
     uint64_t expected = 0xabacadae;
     int testFd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
@@ -630,7 +630,7 @@ TEST_F(ffrtIoTest, ffrt_epoll_wait_events_invalid)
     EXPECT_EQ(-1, result);
 }
 
-TEST_F(ffrtIoTest, ffrt_epoll_wait_maxevents_invalid)
+HWTEST_F(ffrtIoTest, ffrt_epoll_wait_maxevents_invalid, TestSize.Level1)
 {
     uint64_t expected = 0xabacadae;
     int testFd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
@@ -659,7 +659,7 @@ TEST_F(ffrtIoTest, ffrt_epoll_wait_maxevents_invalid)
     EXPECT_EQ(-1, result);
 }
 
-TEST_F(ffrtIoTest, ffrt_epoll_wait_timeout_invalid)
+HWTEST_F(ffrtIoTest, ffrt_epoll_wait_timeout_invalid, TestSize.Level1)
 {
     uint64_t expected = 0xabacadae;
     int testFd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
@@ -687,7 +687,7 @@ TEST_F(ffrtIoTest, ffrt_epoll_wait_timeout_invalid)
     EXPECT_EQ(0, result);
 }
 
-TEST_F(ffrtIoTest, ffrt_epoll_ctl_op1)
+HWTEST_F(ffrtIoTest, ffrt_epoll_ctl_op1, TestSize.Level1)
 {
     int op = EPOLL_CTL_ADD;
     ffrt_qos_t qos = ffrt_qos_default;
@@ -699,7 +699,7 @@ TEST_F(ffrtIoTest, ffrt_epoll_ctl_op1)
     EXPECT_EQ(0, ret);
 }
 
-TEST_F(ffrtIoTest, ffrt_epoll_ctl_op3)
+HWTEST_F(ffrtIoTest, ffrt_epoll_ctl_op3, TestSize.Level1)
 {
     int op = EPOLL_CTL_MOD;
     ffrt_qos_t qos = ffrt_qos_default;
@@ -712,7 +712,7 @@ TEST_F(ffrtIoTest, ffrt_epoll_ctl_op3)
     EXPECT_EQ(0, ret);
 }
 
-TEST_F(ffrtIoTest, ffrt_epoll_ctl_op_invalid)
+HWTEST_F(ffrtIoTest, ffrt_epoll_ctl_op_invalid, TestSize.Level1)
 {
     int op = 0;
     ffrt_qos_t qos = ffrt_qos_default;

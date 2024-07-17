@@ -50,7 +50,7 @@ protected:
     }
 };
 
-TEST_F(SyncTest, mutex_nullptr_fail)
+HWTEST_F(SyncTest, mutex_nullptr_fail, TestSize.Level1)
 {
     int ret = ffrt_mutex_init(nullptr, nullptr);
     EXPECT_EQ(ret, ffrt_error_inval);
@@ -63,7 +63,7 @@ TEST_F(SyncTest, mutex_nullptr_fail)
     ffrt_mutex_destroy(nullptr);
 }
 
-TEST_F(SyncTest, class_data_align)
+HWTEST_F(SyncTest, class_data_align, TestSize.Level1)
 {
     struct memTest {
         bool isFlag; // Construct an unaligned address
@@ -97,7 +97,7 @@ TEST_F(SyncTest, class_data_align)
     }
 }
 
-TEST_F(SyncTest, lock_stress)
+HWTEST_F(SyncTest, lock_stress, TestSize.Level1)
 {
     // trigger lazy init
     ffrt::submit([&]() {}, {}, {});
@@ -131,7 +131,7 @@ TEST_F(SyncTest, lock_stress)
     EXPECT_EQ(acc, (M * N + J));
 }
 
-TEST_F(SyncTest, lock_stress_c_api)
+HWTEST_F(SyncTest, lock_stress_c_api, TestSize.Level1)
 {
     // trigger lazy init
     ffrt::submit([&]() {}, {}, {});
@@ -165,7 +165,7 @@ TEST_F(SyncTest, lock_stress_c_api)
     delete lock;
 }
 
-TEST_F(SyncTest, conditionTestNotifyOne)
+HWTEST_F(SyncTest, conditionTestNotifyOne, TestSize.Level1)
 {
     ffrt::condition_variable cond;
     int a = 0;
@@ -188,7 +188,7 @@ TEST_F(SyncTest, conditionTestNotifyOne)
     ffrt::wait();
 }
 
-TEST_F(SyncTest, conditionTestNotifyAll)
+HWTEST_F(SyncTest, conditionTestNotifyAll, TestSize.Level1)
 {
     ffrt::condition_variable cond;
     int a = 0;
@@ -223,7 +223,7 @@ TEST_F(SyncTest, conditionTestNotifyAll)
     ffrt::wait();
 }
 
-TEST_F(SyncTest, conditionTestWaitfor)
+HWTEST_F(SyncTest, conditionTestWaitfor, TestSize.Level1)
 {
     ffrt::condition_variable cond;
     std::atomic_int a = 0;
@@ -253,7 +253,7 @@ TEST_F(SyncTest, conditionTestWaitfor)
     ffrt::wait();
 }
 
-TEST_F(SyncTest, conditionTestDataRace)
+HWTEST_F(SyncTest, conditionTestDataRace, TestSize.Level1)
 {
     std::atomic_bool exit {false};
     ffrt::mutex mtx;
@@ -524,7 +524,7 @@ static void WaitForTest_4(ffrt::mutex& mtx, ffrt::condition_variable& cv)
     EXPECT_EQ(value, 123);
 }
 
-TEST_F(SyncTest, conditionTest)
+HWTEST_F(SyncTest, conditionTest, TestSize.Level1)
 {
     ffrt::mutex mtx;
     ffrt::condition_variable cv;
@@ -679,7 +679,7 @@ static void TryLockSharedTest(ffrt::shared_mutex& smtx)
     }
 }
 
-TEST_F(SyncTest, sharedMutexTest)
+HWTEST_F(SyncTest, sharedMutexTest, TestSize.Level1)
 {
     ffrt::shared_mutex smtx;
     LockTest(smtx);
@@ -688,7 +688,7 @@ TEST_F(SyncTest, sharedMutexTest)
     TryLockSharedTest(smtx);
 }
 
-TEST_F(SyncTest, thread1)
+HWTEST_F(SyncTest, thread1, TestSize.Level1)
 {
     auto ThreadFunc1 = [](int a, const int& b) {
         FFRT_LOGW("a = %d, b = %d", a, b);
@@ -776,7 +776,7 @@ public:
     int n = 0;
 };
 
-TEST_F(SyncTest, thread2)
+HWTEST_F(SyncTest, thread2, TestSize.Level1)
 {
     {
         int n = 0;
@@ -834,7 +834,7 @@ TEST_F(SyncTest, thread2)
     }
 }
 
-TEST_F(SyncTest, thread_with_qos)
+HWTEST_F(SyncTest, thread_with_qos, TestSize.Level1)
 {
     int a = 0;
     auto task = [&] {
@@ -844,7 +844,7 @@ TEST_F(SyncTest, thread_with_qos)
     EXPECT_EQ(1, a);
 }
 
-TEST_F(SyncTest, thread_with_name)
+HWTEST_F(SyncTest, thread_with_name, TestSize.Level1)
 {
     int a = 0;
     auto task = [&] {
@@ -867,7 +867,7 @@ struct F {
     }
 };
 
-TEST_F(SyncTest, thread_with_ref_check)
+HWTEST_F(SyncTest, thread_with_ref_check, TestSize.Level1)
 {
     int a = 0;
     ffrt::thread t(F{}, std::ref(a), std::cref(a), std::ref(a));
@@ -882,13 +882,13 @@ struct A {
 
 void func(const A&) { }
 
-TEST_F(SyncTest, thread_with_ref)
+HWTEST_F(SyncTest, thread_with_ref, TestSize.Level1)
 {
     ffrt::thread t(func, A{});
     t.join();
 }
 
-TEST_F(SyncTest, future_wait)
+HWTEST_F(SyncTest, future_wait, TestSize.Level1)
 {
     ffrt::packaged_task<int()> task([] { return 7; });
     ffrt::future<int> f1 = task.get_future();

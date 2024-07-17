@@ -47,12 +47,12 @@ protected:
     }
 };
 
-TEST_F(CoreTest, core_test_success_01)
+HWTEST_F(CoreTest, core_test_success_01, TestSize.Level1)
 {
     sync_io(0);
 }
 
-TEST_F(CoreTest, task_ctx_success_01)
+HWTEST_F(CoreTest, task_ctx_success_01, TestSize.Level1)
 {
     auto func1 = ([]() {std::cout << std::endl << " push a task " << std::endl;});
     SCPUEUTask *task1 = new SCPUEUTask(nullptr, nullptr, 0, QoS(static_cast<int>(qos_user_interactive)));
@@ -65,7 +65,7 @@ TEST_F(CoreTest, task_ctx_success_01)
     delete task2;
 }
 
-TEST_F(CoreTest, ffrt_submit_wait_success_01)
+HWTEST_F(CoreTest, ffrt_submit_wait_success_01, TestSize.Level1)
 {
     const uint32_t sleepTime = 3 * 200;
     int x = 0;
