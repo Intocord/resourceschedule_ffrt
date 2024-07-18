@@ -33,7 +33,6 @@ ffrt_ut_base_external_deps = [
   "faultloggerd:libdfx_dumpcatcher",
   "hilog:libhilog",
   "hitrace:libhitracechain",
-  "../testfunc",
 ]
 
 config("ffrt_test_config") {
@@ -42,6 +41,7 @@ config("ffrt_test_config") {
     "../../src/dfx/log",
     "../../src/dfx/trace",
     "../../src/sched",
+    "../testfunc",
   ]
 
   cflags = [
