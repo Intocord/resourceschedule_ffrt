@@ -79,7 +79,7 @@ ohos_unittest("frame_interval_test") {
   module_out_path = module_output_path
 
   configs = [ ":ffrt_test_config" ]
-  include_dirs += ["../testfunc"]
+  include_dirs = [ "../testfunc" ]
 
   cflags_cc = [
     "-frtti",
@@ -105,7 +105,7 @@ ohos_unittest("deadline_test") {
   module_out_path = module_output_path
 
   configs = [ ":ffrt_test_config" ]
-  include_dirs += ["../testfunc"]
+  include_dirs = [ "../testfunc" ]
 
   cflags_cc = [
     "-frtti",
@@ -131,7 +131,7 @@ ohos_unittest("task_ctx_test") {
   module_out_path = module_output_path
 
   configs = [ ":ffrt_test_config" ]
-  include_dirs += ["../testfunc"]
+  include_dirs = [ "../testfunc" ]
 
   cflags_cc = [
     "-frtti",
@@ -157,7 +157,7 @@ ohos_unittest("cpu_monitor_test") {
   module_out_path = module_output_path
 
   configs = [ ":ffrt_test_config" ]
-  include_dirs += ["../testfunc"]
+  include_dirs = [ "../testfunc" ]
 
   cflags_cc = [
     "-frtti",
@@ -183,7 +183,7 @@ ohos_unittest("cpuworker_manager_test") {
   module_out_path = module_output_path
 
   configs = [ ":ffrt_test_config" ]
-  include_dirs += ["../testfunc"]
+  include_dirs = [ "../testfunc" ]
 
   cflags_cc = [
     "-frtti",
@@ -209,7 +209,7 @@ ohos_unittest("execute_unit_test") {
   module_out_path = module_output_path
 
   configs = [ ":ffrt_test_config" ]
-  include_dirs += ["../testfunc"]
+  include_dirs = [ "../testfunc" ]
 
   cflags_cc = [
     "-frtti",
@@ -235,7 +235,7 @@ ohos_unittest("worker_thread_test") {
   module_out_path = module_output_path
 
   configs = [ ":ffrt_test_config" ]
-  include_dirs += ["../testfunc"]
+  include_dirs = [ "../testfunc" ]
 
   cflags_cc = [
     "-frtti",
@@ -261,7 +261,7 @@ ohos_unittest("qos_convert_test") {
   module_out_path = module_output_path
 
   configs = [ ":ffrt_test_config" ]
-  include_dirs += ["../testfunc"]
+  include_dirs = [ "../testfunc" ]
 
   cflags_cc = [
     "-frtti",
@@ -287,7 +287,7 @@ ohos_unittest("ut_coroutine_test") {
   module_out_path = module_output_path
 
   configs = [ ":ffrt_test_config" ]
-  include_dirs += ["../testfunc"]
+  include_dirs = [ "../testfunc" ]
 
   cflags_cc = [
     "-frtti",
@@ -313,7 +313,7 @@ ohos_unittest("ut_core_test") {
   module_out_path = module_output_path
 
   configs = [ ":ffrt_test_config" ]
-  include_dirs += ["../testfunc"]
+  include_dirs = [ "../testfunc" ]
 
   cflags_cc = [
     "-frtti",
@@ -339,7 +339,7 @@ ohos_unittest("cpu_worker_test") {
   module_out_path = module_output_path
 
   configs = [ ":ffrt_test_config" ]
-  include_dirs += ["../testfunc"]
+  include_dirs = [ "../testfunc" ]
 
   cflags_cc = [
     "-frtti",
@@ -365,7 +365,7 @@ ohos_unittest("inherit_test") {
   module_out_path = module_output_path
 
   configs = [ ":ffrt_test_config" ]
-  include_dirs += ["../testfunc"]
+  include_dirs = [ "../testfunc" ]
 
   cflags_cc = [
     "-frtti",
@@ -391,7 +391,7 @@ ohos_unittest("qos_interface_test") {
   module_out_path = module_output_path
 
   configs = [ ":ffrt_test_config" ]
-  include_dirs += ["../testfunc"]
+  include_dirs = [ "../testfunc" ]
 
   cflags_cc = [
     "-frtti",
@@ -417,7 +417,7 @@ ohos_unittest("ut_condition") {
   module_out_path = module_output_path
 
   configs = [ ":ffrt_test_config" ]
-  include_dirs += ["../testfunc"]
+  include_dirs = [ "../testfunc" ]
 
   cflags_cc = [
     "-frtti",
@@ -443,7 +443,7 @@ ohos_unittest("ut_core") {
   module_out_path = module_output_path
 
   configs = [ ":ffrt_test_config" ]
-  include_dirs += ["../testfunc"]
+  include_dirs = [ "../testfunc" ]
 
   cflags_cc = [
     "-frtti",
@@ -469,7 +469,7 @@ ohos_unittest("ut_coroutine_test") {
   module_out_path = module_output_path
 
   configs = [ ":ffrt_test_config" ]
-  include_dirs += ["../testfunc"]
+  include_dirs = [ "../testfunc" ]
 
   cflags_cc = [
     "-frtti",
@@ -495,7 +495,7 @@ ohos_unittest("ut_csync") {
   module_out_path = module_output_path
 
   configs = [ ":ffrt_test_config" ]
-  include_dirs += ["../testfunc"]
+  include_dirs = [ "../testfunc" ]
 
   cflags_cc = [
     "-frtti",
@@ -521,7 +521,7 @@ ohos_unittest("ut_deadline") {
   module_out_path = module_output_path
 
   configs = [ ":ffrt_test_config" ]
-  include_dirs += ["../testfunc"]
+  include_dirs = [ "../testfunc" ]
 
   cflags_cc = [
     "-frtti",
@@ -547,7 +547,7 @@ ohos_unittest("ut_dependency") {
   module_out_path = module_output_path
 
   configs = [ ":ffrt_test_config" ]
-  include_dirs += ["../testfunc"]
+  include_dirs = [ "../testfunc" ]
 
   cflags_cc = [
     "-frtti",
@@ -573,7 +573,7 @@ ohos_unittest("ut_execute_unit") {
   module_out_path = module_output_path
 
   configs = [ ":ffrt_test_config" ]
-  include_dirs += ["../testfunc"]
+  include_dirs = [ "../testfunc" ]
 
   cflags_cc = [
     "-frtti",
@@ -599,7 +599,7 @@ ohos_unittest("ut_ffrt_io_test") {
   module_out_path = module_output_path
 
   configs = [ ":ffrt_test_config" ]
-  include_dirs += ["../testfunc"]
+  include_dirs = [ "../testfunc" ]
 
   cflags_cc = [
     "-frtti",
@@ -625,7 +625,7 @@ ohos_unittest("ut_graphCheck") {
   module_out_path = module_output_path
 
   configs = [ ":ffrt_test_config" ]
-  include_dirs += ["../testfunc"]
+  include_dirs = [ "../testfunc" ]
 
   cflags_cc = [
     "-frtti",
@@ -651,7 +651,7 @@ ohos_unittest("ut_interval") {
   module_out_path = module_output_path
 
   configs = [ ":ffrt_test_config" ]
-  include_dirs += ["../testfunc"]
+  include_dirs = [ "../testfunc" ]
 
   cflags_cc = [
     "-frtti",
@@ -677,7 +677,7 @@ ohos_unittest("ut_loop_test") {
   module_out_path = module_output_path
 
   configs = [ ":ffrt_test_config" ]
-  include_dirs += ["../testfunc"]
+  include_dirs = [ "../testfunc" ]
 
   cflags_cc = [
     "-frtti",
@@ -703,7 +703,7 @@ ohos_unittest("ut_mem") {
   module_out_path = module_output_path
 
   configs = [ ":ffrt_test_config" ]
-  include_dirs += ["../testfunc"]
+  include_dirs = [ "../testfunc" ]
 
   cflags_cc = [
     "-frtti",
@@ -733,7 +733,7 @@ ohos_unittest("ut_queue_test") {
   module_out_path = module_output_path
 
   configs = [ ":ffrt_test_config" ]
-  include_dirs += ["../testfunc"]
+  include_dirs = [ "../testfunc" ]
 
   cflags_cc = [
     "-frtti",
@@ -759,7 +759,7 @@ ohos_unittest("ut_rtg") {
   module_out_path = module_output_path
 
   configs = [ ":ffrt_test_config" ]
-  include_dirs += ["../testfunc"]
+  include_dirs = [ "../testfunc" ]
 
   cflags_cc = [
     "-frtti",
@@ -785,7 +785,7 @@ ohos_unittest("ut_scheduler") {
   module_out_path = module_output_path
 
   configs = [ ":ffrt_test_config" ]
-  include_dirs += ["../testfunc"]
+  include_dirs = [ "../testfunc" ]
 
   cflags_cc = [
     "-frtti",
@@ -811,7 +811,7 @@ ohos_unittest("ut_thread") {
   module_out_path = module_output_path
 
   configs = [ ":ffrt_test_config" ]
-  include_dirs += ["../testfunc"]
+  include_dirs = [ "../testfunc" ]
 
   cflags_cc = [
     "-frtti",
@@ -837,7 +837,7 @@ ohos_unittest("ut_worker_manager") {
   module_out_path = module_output_path
 
   configs = [ ":ffrt_test_config" ]
-  include_dirs += ["../testfunc"]
+  include_dirs = [ "../testfunc" ]
 
   cflags_cc = [
     "-frtti",
@@ -863,7 +863,7 @@ ohos_unittest("worker_manager_test") {
   module_out_path = module_output_path
 
   configs = [ ":ffrt_test_config" ]
-  include_dirs += ["../testfunc"]
+  include_dirs = [ "../testfunc" ]
 
   cflags_cc = [
     "-frtti",
