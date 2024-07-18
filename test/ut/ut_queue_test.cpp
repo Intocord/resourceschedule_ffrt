@@ -17,6 +17,7 @@
 #include <chrono>
 #include <gtest/gtest.h>
 #include "ffrt_inner.h"
+#include "c/queue_ext.h"
 
 using namespace std;
 using namespace ffrt;
@@ -103,7 +104,7 @@ HWTEST_F(QueueTest, serial_queue_submit_cancel_succ, TestSize.Level1)
 
     ffrt_task_attr_t task_attr;
     (void)ffrt_task_attr_init(&task_attr); // 初始化task属性，必须
-    ffrt_task_attr_set_delay(&task_attr, 100); // 设置任务0.1ms后才执行，非必须
+    ffrt_task_attr_set_delay(&task_attr, 1000); // 设置任务1ms后才执行，非必须
     ffrt_task_handle_t task2 =
         ffrt_queue_submit_h(queue_handle, create_function_wrapper(basicFunc, ffrt_function_kind_queue), &task_attr);
     int cancel = ffrt_queue_cancel(task2);
@@ -254,7 +255,10 @@ HWTEST_F(QueueTest, serial_early_quit_succ, TestSize.Level1)
     int fibnum = 10;
     int result = 0;
     int expect = fibonacci(fibnum);
-    std::function<void()>&& basicFunc = [&result, fibnum]() { FibonacciTest(static_cast<void*>(&result), fibnum); };
+    std::function<void()>&& basicFunc = [&result, fibnum]() {
+        FibonacciTest(static_cast<void*>(&result), fibnum);
+        usleep(10);
+    };
     for (int i = 0; i < 10000; ++i) {
         ffrt_queue_submit(queue_handle, create_function_wrapper(basicFunc, ffrt_function_kind_queue), nullptr);
     }
@@ -469,7 +473,7 @@ HWTEST_F(QueueTest, ffrt_queue_attr_set_max_concurrency, TestSize.Level1)
     (void)ffrt_queue_attr_init(&queue_attr1);
     concurrency = 0;
     ffrt_queue_attr_set_max_concurrency(&queue_attr1, concurrency);
-    concurrency = ffrt_queue_attr_get_max_concurrency(queue_attr1);
+    concurrency = ffrt_queue_attr_get_max_concurrency(&queue_attr1);
     EXPECT_EQ(concurrency, 1);
     ffrt_queue_attr_destroy(&queue_attr1);
 }

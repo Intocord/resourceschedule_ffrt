@@ -58,7 +58,7 @@ HWTEST_F(CoreTest, task_ctx_success_01, TestSize.Level1)
     auto func1 = ([]() {std::cout << std::endl << " push a task " << std::endl;});
     SCPUEUTask *task1 = new SCPUEUTask(nullptr, nullptr, 0, QoS(static_cast<int>(qos_user_interactive)));
     auto func2 = ([]() {std::cout << std::endl << " push a task " << std::endl;});
-    SCPUEUTask *task2 = new SCPUEUTask(nullptr, task1, 0, nullptr, QoS());
+    SCPUEUTask *task2 = new SCPUEUTask(nullptr, task1, 0, QoS());
     QoS qos = QoS(static_cast<int>(qos_inherit));
     task2->SetQos(qos);
     EXPECT_EQ(task2->qos, static_cast<int>(qos_user_interactive));
