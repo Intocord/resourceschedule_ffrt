@@ -26,6 +26,7 @@
 
 using namespace std;
 using namespace testing;
+using namespace testing::ext;
 using namespace ffrt;
 
 class CoreTest : public testing::Test {

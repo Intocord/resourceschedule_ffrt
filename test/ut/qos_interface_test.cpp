@@ -28,6 +28,7 @@
 #define GET_TID() syscall(SYS_gettid)
 
 using namespace ffrt;
+using namespace testing::ext;
 
 class QosInterfaceTest : public testing::Test {
 protected:

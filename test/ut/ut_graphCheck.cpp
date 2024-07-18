@@ -21,6 +21,7 @@
 using namespace std;
 using namespace testing;
 using namespace ffrt;
+using namespace testing::ext;
 
 class GraphCheckTest : public testing::Test {
 protected:

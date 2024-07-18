@@ -21,6 +21,7 @@
 #include "tm/cpu_task.h"
 
 using namespace ffrt;
+using namespace testing::ext;
 
 class DeadlineTest : public testing::Test {
 protected:

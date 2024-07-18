@@ -21,6 +21,7 @@
 using namespace std;
 using namespace ffrt;
 using namespace testing;
+using namespace testing::ext;
 
 class QueueTest : public testing::Test {
 protected:

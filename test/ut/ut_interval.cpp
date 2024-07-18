@@ -29,6 +29,7 @@
 
 
 using namespace ffrt;
+using namespace testing::ext;
 
 class IntervalTest : public testing::Test {
 protected:

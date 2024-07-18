@@ -21,6 +21,7 @@
 using namespace std;
 using namespace ffrt;
 using namespace testing;
+using namespace testing::ext;
 
 class InheritTest : public testing::Test {
 protected:

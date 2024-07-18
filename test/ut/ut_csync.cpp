@@ -30,6 +30,7 @@ extern "C" int ffrt_mutex_trylock(ffrt_mutex_t *mutex);
 extern "C" int ffrt_mutex_destroy(ffrt_mutex_t *mutex);
 using namespace std;
 using namespace testing;
+using namespace testing::ext;
 
 class SyncTest : public testing::Test {
 protected:

@@ -21,6 +21,7 @@
 using namespace ffrt;
 using namespace std;
 using namespace testing;
+using namespace testing::ext;
 
 class CVTest : public testing::Test {
 protected:

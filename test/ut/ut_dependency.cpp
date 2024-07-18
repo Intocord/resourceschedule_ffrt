@@ -25,6 +25,7 @@ extern "C" int ffrt_set_cgroup_attr(ffrt_qos_t qos, ffrt_os_sched_attr *attr);
 #endif
 using namespace std;
 using namespace testing;
+using namespace testing::ext;
 
 class DependencyTest : public testing::Test {
 protected:

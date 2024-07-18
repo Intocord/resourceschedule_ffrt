@@ -23,6 +23,7 @@
 using namespace std;
 using namespace ffrt;
 using namespace testing;
+using namespace testing::ext;
 
 class MemTest : public testing::Test {
 protected:

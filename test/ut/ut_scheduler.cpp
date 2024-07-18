@@ -30,6 +30,7 @@
 
 using namespace std;
 using namespace testing;
+using namespace testing::ext;
 using namespace ffrt;
 
 class SchedulerTest : public testing::Test {

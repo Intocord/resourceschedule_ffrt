@@ -24,6 +24,7 @@
 #include "sched/workgroup_internal.h"
 
 using namespace ffrt;
+using namespace testing::ext;
 
 class WorkerManagerTest : public testing::Test {
 protected:

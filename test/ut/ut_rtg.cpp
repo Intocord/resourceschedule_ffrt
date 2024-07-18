@@ -25,6 +25,7 @@
 #include "dfx/log/ffrt_log_api.h"
 
 using namespace ffrt;
+using namespace testing::ext;
 
 class RTGTest : public testing::Test {
 protected:

@@ -25,6 +25,7 @@
 
 using namespace std;
 using namespace testing;
+using namespace testing::ext;
 using namespace ffrt;
 
 class ExecuteUnitTest : public testing::Test {

@@ -29,6 +29,7 @@
 #undef private
 
 using namespace ffrt;
+using namespace testing::ext;
 
 class ThreadTest : public testing::Test {
 protected:

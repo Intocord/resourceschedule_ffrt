@@ -34,6 +34,7 @@
 
 using namespace std;
 using namespace testing;
+using namespace testing::ext;
 
 class ffrtIoTest : public testing::Test {
 protected:
