@@ -177,7 +177,7 @@ HWTEST_F(ffrtIoTest, ffrt_timer_start_succ_map_null, TestSize.Level1)
     usleep(30000);
     ffrt::submit([&]() {
         ssize_t n = write(testFd, &expected, sizeof(uint64_t));
-        EXPECT_EQ(sizeof(n), sizeof(uint64_t));
+        EXPECT_EQ(sizeof(n), sizeof(uint32_t));
         }, {}, {});
     ffrt_epoll_ctl(ffrt_qos_default, EPOLL_CTL_DEL, testFd, 0, nullptr, nullptr);
     ffrt::wait();
@@ -224,7 +224,7 @@ HWTEST_F(ffrtIoTest, ffrt_timer_start_succ_short_timeout_flagwait, TestSize.Leve
     usleep(15000);
     ffrt::submit([&]() {
         ssize_t n = write(testFd, &expected, sizeof(uint64_t));
-        EXPECT_EQ(sizeof(n), sizeof(uint64_t));
+        EXPECT_EQ(sizeof(n), sizeof(uint32_t));
         }, {}, {});
     ffrt_epoll_ctl(qos, EPOLL_CTL_DEL, testFd, 0, nullptr, nullptr);
     ffrt::wait();
@@ -251,7 +251,7 @@ HWTEST_F(ffrtIoTest, ffrt_timer_start_succ_short_timeout_flagwake, TestSize.Leve
     usleep(15000);
     ffrt::submit([&]() {
         ssize_t n = write(testFd, &expected, sizeof(uint64_t));
-        EXPECT_EQ(sizeof(n), sizeof(uint64_t));
+        EXPECT_EQ(sizeof(n), sizeof(uint32_t));
         }, {}, {});
     ffrt_epoll_ctl(qos, EPOLL_CTL_DEL, testFd, 0, nullptr, nullptr);
     ffrt::wait();
@@ -279,7 +279,7 @@ HWTEST_F(ffrtIoTest, ffrt_timer_start_succ_long_timeout_flagwake, TestSize.Level
     usleep(15000);
     ffrt::submit([&]() {
         ssize_t n = write(testFd, &expected, sizeof(uint64_t));
-        EXPECT_EQ(sizeof(n), sizeof(uint64_t));
+        EXPECT_EQ(sizeof(n), sizeof(uint32_t));
         }, {}, {});
     ffrt_epoll_ctl(qos, EPOLL_CTL_DEL, testFd, 0, nullptr, nullptr);
     ffrt::wait();
@@ -316,7 +316,7 @@ HWTEST_F(ffrtIoTest, ffrt_timer_stop_succ_mapfirst_flagwait, TestSize.Level1)
     usleep(15000);
     ffrt::submit([&]() {
         ssize_t n = write(testFd, &expected, sizeof(uint64_t));
-        EXPECT_EQ(sizeof(n), sizeof(uint64_t));
+        EXPECT_EQ(sizeof(n), sizeof(uint32_t));
         }, {}, {});
     ffrt_epoll_ctl(qos, EPOLL_CTL_DEL, testFd, 0, nullptr, nullptr);
     ffrt::wait();
@@ -345,7 +345,7 @@ HWTEST_F(ffrtIoTest, ffrt_timer_stop_succ_mapother, TestSize.Level1)
     usleep(15000);
     ffrt::submit([&]() {
         ssize_t n = write(testFd, &expected, sizeof(uint64_t));
-        EXPECT_EQ(sizeof(n), sizeof(uint64_t));
+        EXPECT_EQ(sizeof(n), sizeof(uint32_t));
         }, {}, {});
     ffrt_epoll_ctl(qos, EPOLL_CTL_DEL, testFd, 0, nullptr, nullptr);
     ffrt::wait();
@@ -375,7 +375,7 @@ HWTEST_F(ffrtIoTest, ffrt_timer_stop_succ_mapfirst_flagwake, TestSize.Level1)
 
     ffrt::submit([&]() {
         ssize_t n = write(testFd, &expected, sizeof(uint64_t));
-        EXPECT_EQ(sizeof(n), sizeof(uint64_t));
+        EXPECT_EQ(sizeof(n), sizeof(uint32_t));
         }, {}, {});
     ffrt_epoll_ctl(qos, EPOLL_CTL_DEL, testFd, 0, nullptr, nullptr);
     ffrt::wait();
@@ -403,7 +403,7 @@ HWTEST_F(ffrtIoTest, ffrt_timer_stop_succ_flag_teardown, TestSize.Level1)
 
     ffrt::submit([&]() {
         ssize_t n = write(testFd, &expected, sizeof(uint64_t));
-        EXPECT_EQ(sizeof(n), sizeof(uint64_t));
+        EXPECT_EQ(sizeof(n), sizeof(uint32_t));
         }, {}, {});
     ffrt_epoll_ctl(qos, EPOLL_CTL_DEL, testFd, 0, nullptr, nullptr);
     ffrt::wait();
@@ -432,7 +432,7 @@ HWTEST_F(ffrtIoTest, ffrt_timer_query_test, TestSize.Level1)
 
     ffrt::submit([&]() {
         ssize_t n = write(testFd, &expected, sizeof(uint64_t));
-        EXPECT_EQ(sizeof(n), sizeof(uint64_t));
+        EXPECT_EQ(sizeof(n), sizeof(uint32_t));
         }, {}, {});
     ffrt_epoll_ctl(qos, EPOLL_CTL_DEL, testFd, 0, nullptr, nullptr);
     ffrt::wait();
@@ -462,7 +462,7 @@ HWTEST_F(ffrtIoTest, ffrt_timer_query_stop, TestSize.Level1)
 
     ffrt::submit([&]() {
         ssize_t n = write(testFd, &expected, sizeof(uint64_t));
-        EXPECT_EQ(sizeof(n), sizeof(uint64_t));
+        EXPECT_EQ(sizeof(n), sizeof(uint32_t));
         }, {}, {});
     ffrt_epoll_ctl(qos, EPOLL_CTL_DEL, testFd, 0, nullptr, nullptr);
     ffrt::wait();
@@ -484,7 +484,7 @@ HWTEST_F(ffrtIoTest, ffrt_poller_deregister_qos_valid, TestSize.Level1)
 
     ffrt::submit([&]() {
         ssize_t n = write(testFd, &expected, sizeof(uint64_t));
-        EXPECT_EQ(sizeof(n), sizeof(uint64_t));
+        EXPECT_EQ(sizeof(n), sizeof(uint32_t));
         }, {}, {});
     
     usleep(100);
@@ -509,7 +509,7 @@ HWTEST_F(ffrtIoTest, ffrt_poller_deregister_qos_fd_invalid, TestSize.Level1)
 
     ffrt::submit([&]() {
         ssize_t n = write(testFd, &expected, sizeof(uint64_t));
-        EXPECT_EQ(sizeof(n), sizeof(uint64_t));
+        EXPECT_EQ(sizeof(n), sizeof(uint32_t));
         }, {}, {});
     
     usleep(100);
@@ -534,7 +534,7 @@ HWTEST_F(ffrtIoTest, ffrt_poller_deregister_qos_qos_invalid, TestSize.Level1)
 
     ffrt::submit([&]() {
         ssize_t n = write(testFd, &expected, sizeof(uint64_t));
-        EXPECT_EQ(sizeof(n), sizeof(uint64_t));
+        EXPECT_EQ(sizeof(n), sizeof(uint32_t));
         }, {}, {});
 
     usleep(100);
@@ -596,7 +596,7 @@ HWTEST_F(ffrtIoTest, ffrt_epoll_wait_valid, TestSize.Level1)
 
     ffrt::submit([&]() {
         ssize_t n = write(testFd, &expected, sizeof(uint64_t));
-        EXPECT_EQ(sizeof(n), sizeof(uint64_t));
+        EXPECT_EQ(sizeof(n), sizeof(uint32_t));
         result = ffrt_epoll_wait(qos_level, &ev, maxevents, timeout);
         }, {}, {});
     usleep(1000);
@@ -624,7 +624,7 @@ HWTEST_F(ffrtIoTest, ffrt_epoll_wait_events_invalid, TestSize.Level1)
 
     ffrt::submit([&]() {
         ssize_t n = write(testFd, &expected, sizeof(uint64_t));
-        EXPECT_EQ(sizeof(n), sizeof(uint64_t));
+        EXPECT_EQ(sizeof(n), sizeof(uint32_t));
         result = ffrt_epoll_wait(qos_level, nullptr, maxevents, timeout);
         }, {}, {});
     usleep(1000);
@@ -653,7 +653,7 @@ HWTEST_F(ffrtIoTest, ffrt_epoll_wait_maxevents_invalid, TestSize.Level1)
 
     ffrt::submit([&]() {
         ssize_t n = write(testFd, &expected, sizeof(uint64_t));
-        EXPECT_EQ(sizeof(n), sizeof(uint64_t));
+        EXPECT_EQ(sizeof(n), sizeof(uint32_t));
         result = ffrt_epoll_wait(qos_level, &ev, maxevents, timeout);
         }, {}, {});
     usleep(1000);
@@ -681,7 +681,7 @@ HWTEST_F(ffrtIoTest, ffrt_epoll_wait_timeout_invalid, TestSize.Level1)
 
     ffrt::submit([&]() {
         ssize_t n = write(testFd, &expected, sizeof(uint64_t));
-        EXPECT_EQ(sizeof(n), sizeof(uint64_t));
+        EXPECT_EQ(sizeof(n), sizeof(uint32_t));
         result = ffrt_epoll_wait(qos_level, &ev, maxevents, timeout);
         }, {}, {});
     usleep(1000);

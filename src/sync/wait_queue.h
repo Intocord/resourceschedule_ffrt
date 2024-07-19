@@ -62,7 +62,6 @@ class WaitQueue {
 public:
     spin_mutex wqlock;
     WaitUntilEntry* whead;
-    std::atomic_bool delayedTaskDone { false };
     using TimePoint = std::chrono::steady_clock::time_point;
     void SuspendAndWait(mutexPrivate* lk);
     bool SuspendAndWaitUntil(mutexPrivate* lk, const TimePoint& tp) noexcept;
@@ -83,33 +82,24 @@ public:
     ~WaitQueue()
     {
         wqlock.lock();
-        ReleaseAll();
-        delete whead;
-        whead = nullptr;
+        while (!empty()) {
+            WaitUntilEntry *wue = pop_front();
+            (void)WeNotifyProc(wue);
+        }
         wqlock.unlock();
+        delete whead;
     }
 
 private:
     inline bool empty() const
     {
-        if (whead == nullptr) {
-            return true;
-        }
         return (whead->next == whead);
     }
 
-    void ReleaseAll()
-    {
-        while (!empty()) {
-            FFRT_LOGE("There aee still tasks in cv that have not been awaken");
-            WaitUntilEntry *wue = pop_front();
-            (void)WeNotifyProc(wue);
-        }
-    }
     inline void push_back(WaitUntilEntry* we)
     {
-        if ((we == nullptr) || (whead->prev == nullptr)) {
-            FFRT_LOGE("we or whead->prev is nullptr");
+        if ((we == nullptr) || (whead == nullptr) || (whead->prev == nullptr)) {
+            FFRT_LOGE("we or whead or whead->prev is nullptr");
             return;
         }
         we->next = whead;

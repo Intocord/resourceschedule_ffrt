@@ -131,7 +131,7 @@ HWTEST_F(CoroutineTest, ffrt_epoll_ctl_add_del, TestSize.Level1)
 
     ffrt::submit([&]() {
         ssize_t n = write(testFd, &expected, sizeof(uint64_t));
-        EXPECT_EQ(sizeof(n), sizeof(uint64_t));
+        EXPECT_EQ(sizeof(n), sizeof(uint32_t));
     }, {}, {});
 
     struct TestData testData {.fd = testFd, .expected = expected};

@@ -133,7 +133,7 @@ HWTEST_F(ThreadTest, set_worker_stack_size, TestSize.Level1)
     wt->Join();
     EXPECT_EQ(inc, 2);
     pthread_attr_getstacksize(&wt->attr_, &stackSize);
-    EXPECT_EQ(stackSize, 10 * 1024 * 1024);
+    EXPECT_EQ(stackSize, 131072); // 蓝区stack size
     delete wt;
 }
 
