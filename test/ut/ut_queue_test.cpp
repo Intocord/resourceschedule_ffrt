@@ -480,7 +480,7 @@ HWTEST_F(QueueTest, ffrt_queue_attr_set_max_concurrency, TestSize.Level1)
 
 HWTEST_F(QueueTest, ffrt_queue_has_task, TestSize.Level1)
 {
-    ffrt_queue_t queue_attr;
+    ffrt_queue_attr_t queue_attr;
     (void)ffrt_queue_attr_init(&queue_attr);
     ffrt_queue_t queue_handle = ffrt_queue_create(ffrt_queue_serial, "test_queue", &queue_attr);
 
@@ -491,18 +491,18 @@ HWTEST_F(QueueTest, ffrt_queue_has_task, TestSize.Level1)
 
     ffrt_task_attr_t task_attr;
     ffrt_task_attr_init(&task_attr);
-    ffrt_task_attr_set_name(&task_attr, "basicfunction");
+    ffrt_task_attr_set_name(&task_attr, "basic_function");
     ffrt_task_handle_t handle = ffrt_queue_submit_h(queue_handle,
-        create_function_wrapper(emptyFunc, ffrt_function_kind_queue), &task_attr);
+        create_function_wrapper(basicFunc, ffrt_function_kind_queue), &task_attr);
 
     for (int i = 0; i < 10; i++) {
-        std::string name "empty_function_" + std::to_string(i);
+        std::string name = "empty_function_" + std::to_string(i);
         ffrt_task_attr_set_name(&task_attr, name.c_str());
         ffrt_queue_submit(queue_handle, create_function_wrapper(emptyFunc, ffrt_function_kind_queue), &task_attr);
     }
 
     for (int i = 0; i < 10; i++) {
-        std::string name "empty_function_" + std::to_string(i);
+        std::string name = "empty_function_" + std::to_string(i);
         bool hasEmptyTask = ffrt_queue_has_task(queue_handle, name.c_str());
         EXPECT_EQ(hasEmptyTask, true);
     }
@@ -520,11 +520,12 @@ HWTEST_F(QueueTest, ffrt_queue_has_task, TestSize.Level1)
     ffrt_queue_destroy(queue_handle);
 }
 
-HWTEST_F(QueueTest, ffrt_queue_cancel_all_and_canel_by_name, TestSize.Level1)
+HWTEST_F(QueueTest, ffrt_queue_cancel_all_and_cancel_by_name, TestSize.Level1)
 {
-    ffrt_queue_t queue_attr;
+    ffrt_queue_attr_t queue_attr;
     (void)ffrt_queue_attr_init(&queue_attr);
-    ffrt_queue_t queue_handle = ffrt_queue_create(ffrt_queue_serial, "test_queue", &queue_attr);
+    ffrt_queue_t queue_handle = ffrt_queue_create(
+        static_cast<ffrt_queue_type_t>(ffrt_queue_eventhandler_adapter), "test_queue", &queue_attr);
 
     std::mutex lock;
     lock.lock();
@@ -533,12 +534,12 @@ HWTEST_F(QueueTest, ffrt_queue_cancel_all_and_canel_by_name, TestSize.Level1)
 
     ffrt_task_attr_t task_attr;
     ffrt_task_attr_init(&task_attr);
-    ffrt_task_attr_set_name(&task_attr, "basicfunction");
+    ffrt_task_attr_set_name(&task_attr, "basic_function");
     ffrt_task_handle_t handle = ffrt_queue_submit_h(queue_handle,
-        create_function_wrapper(emptyFunc, ffrt_function_kind_queue), &task_attr);
+        create_function_wrapper(basicFunc, ffrt_function_kind_queue), &task_attr);
 
     for (int i = 0; i < 10; i++) {
-        std::string name "empty_function_" + std::to_string(i);
+        std::string name = "empty_function_" + std::to_string(i);
         ffrt_task_attr_set_name(&task_attr, name.c_str());
         ffrt_queue_submit(queue_handle, create_function_wrapper(emptyFunc, ffrt_function_kind_queue), &task_attr);
     }
@@ -572,9 +573,9 @@ HWTEST_F(QueueTest, ffrt_queue_cancel_all_and_canel_by_name, TestSize.Level1)
     ffrt_queue_destroy(queue_handle);
 }
 
-HWTEST_F(QueueTest, ffrt_queue_deque_task_priority, TestSize.Level1)
+HWTEST_F(QueueTest, ffrt_queue_deque_task_priority_with_greedy, TestSize.Level1)
 {
-    ffrt_queue_t queue_attr;
+    ffrt_queue_attr_t queue_attr;
     (void)ffrt_queue_attr_init(&queue_attr);
     ffrt_queue_t queue_handle = ffrt_queue_create(
         static_cast<ffrt_queue_type_t>(ffrt_queue_eventhandler_adapter), "test_queue", &queue_attr);
@@ -586,7 +587,7 @@ HWTEST_F(QueueTest, ffrt_queue_deque_task_priority, TestSize.Level1)
     std::vector<int> priorityCount(5, 0);
     for (int idx = 0; idx < 5; idx++) {
         priorityFuncs[idx] = [idx, &priorityCount]() {
-            for (idx < 4 && priorityCount[idx + 1] == 0) {
+            if (idx < 4 && priorityCount[idx + 1] == 0) {
                 priorityCount[idx]++;
             }
 
@@ -619,10 +620,10 @@ HWTEST_F(QueueTest, ffrt_queue_deque_task_priority, TestSize.Level1)
     ffrt_queue_wait(handle);
 
     for (int idx = 0; idx < 3; idx++) {
-        EXPECT_EQ(riorityCount[idx], 5);
+        EXPECT_EQ(priorityCount[idx], 5);
     }
-    EXPECT_EQ(riorityCount[3], 10);
-    EXPECT_EQ(riorityCount[4], 1);
+    EXPECT_EQ(priorityCount[3], 10);
+    EXPECT_EQ(priorityCount[4], 1);
 
     ffrt_queue_attr_destroy(&queue_attr);
     ffrt_queue_destroy(queue_handle);
@@ -630,7 +631,7 @@ HWTEST_F(QueueTest, ffrt_queue_deque_task_priority, TestSize.Level1)
 
 HWTEST_F(QueueTest, ffrt_queue_submit_head, TestSize.Level1)
 {
-    ffrt_queue_t queue_attr;
+    ffrt_queue_attr_t queue_attr;
     (void)ffrt_queue_attr_init(&queue_attr);
     ffrt_queue_t queue_handle = ffrt_queue_create(
         static_cast<ffrt_queue_type_t>(ffrt_queue_eventhandler_adapter), "test_queue", &queue_attr);
@@ -651,7 +652,7 @@ HWTEST_F(QueueTest, ffrt_queue_submit_head, TestSize.Level1)
     ffrt_task_attr_t task_attr;
     ffrt_task_attr_init(&task_attr);
     ffrt_task_attr_set_queue_priority(&task_attr, ffrt_queue_priority_immediate);
-    ffrt_task_attr_set_name(&task_attr, "basicfunction");
+    ffrt_task_attr_set_name(&task_attr, "basic_function");
     ffrt_queue_submit_head(queue_handle, create_function_wrapper(basicFunc, ffrt_function_kind_queue), &task_attr);
 
     ffrt_queue_submit_head(queue_handle, create_function_wrapper(assignFuncs[0], ffrt_function_kind_queue), &task_attr);
@@ -670,7 +671,7 @@ HWTEST_F(QueueTest, ffrt_queue_submit_head, TestSize.Level1)
     ffrt_task_attr_set_queue_priority(&task_attr, ffrt_queue_priority_idle);
     ffrt_task_handle_t handle = ffrt_queue_submit_head_h(queue_handle,
         create_function_wrapper(assignFuncs[6], ffrt_function_kind_queue), &task_attr);
-    ffrt_queue_submit_head(queue_handle, create_function_wrapper(assignFuncs[5], ffrt_function_kind_queue), &task_attr);
+    ffrt_queue_submit_head(queue_handle, create_function_wrapper(assignFuncs[7], ffrt_function_kind_queue), &task_attr);
 
     lock.unlock();
     ffrt_queue_wait(handle);
