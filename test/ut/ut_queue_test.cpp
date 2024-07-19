@@ -478,6 +478,48 @@ HWTEST_F(QueueTest, ffrt_queue_attr_set_max_concurrency, TestSize.Level1)
     ffrt_queue_attr_destroy(&queue_attr1);
 }
 
+HWTEST_F(QueueTest, ffrt_queue_has_task, TestSize.Level1)
+{
+    ffrt_queue_t queue_attr;
+    (void)ffrt_queue_attr_init(&queue_attr);
+    ffrt_queue_t queue_handle = ffrt_queue_create(ffrt_queue_serial, "test_queue", &queue_attr);
+
+    std::mutex lock;
+    lock.lock();
+    std::function<void()> basicFunc = [&]() { lock.lock(); };
+    std::function<void()> emptyFunc = []() {};
+
+    ffrt_task_attr_t task_attr;
+    ffrt_task_attr_init(&task_attr);
+    ffrt_task_attr_set_name(&task_attr, "basicfunction");
+    ffrt_task_handle_t handle = ffrt_queue_submit_h(queue_handle,
+        create_function_wrapper(emptyFunc, ffrt_function_kind_queue), &task_attr);
+
+    for (int i = 0; i < 10; i++) {
+        std::string name "empty_function_" + std::to_string(i);
+        ffrt_task_attr_set_name(&task_attr, name.c_str());
+        ffrt_queue_submit(queue_handle, create_function_wrapper(emptyFunc, ffrt_function_kind_queue), &task_attr);
+    }
+
+    for (int i = 0; i < 10; i++) {
+        std::string name "empty_function_" + std::to_string(i);
+        bool hasEmptyTask = ffrt_queue_has_task(queue_handle, name.c_str());
+        EXPECT_EQ(hasEmptyTask, true);
+    }
+
+    bool hasEmptyTask = ffrt_queue_has_task(queue_handle, "empty_function_.*");
+    EXPECT_EQ(hasEmptyTask, true);
+
+    hasEmptyTask = ffrt_queue_has_task(queue_handle, "random_function");
+    EXPECT_EQ(hasEmptyTask, false);
+
+    lock.unlock();
+    ffrt_queue_wait(handle);
+
+    ffrt_queue_attr_destroy(&queue_attr);
+    ffrt_queue_destroy(queue_handle);
+}
+
 #ifdef OHOS_STANDARD_SYSTEM
 HWTEST_F(QueueTest, ffrt_get_main_queue, TestSize.Level1)
 {
