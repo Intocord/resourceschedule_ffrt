@@ -27,14 +27,11 @@
 #include <memory>
 #include "task_base.h"
 #include "sched/interval.h"
+#include "sched/task_state.h"
 #include "eu/co_routine.h"
 #include "core/task_attr_private.h"
 #include "core/task_io.h"
 #include "util/task_deleter.h"
-
-#ifdef FFRT_HITRACE_ENABLE
-#include "hitrace/trace.h"
-#endif
 
 namespace ffrt {
 struct VersionCtx;
@@ -43,8 +40,6 @@ class UserDefinedTask : public TaskBase {
     ffrt_io_callable_t work;
     ExecTaskStatus status;
 };
-
-#define TSD_SIZE 128
 
 class CPUEUTask : public CoTask {
 public:
@@ -59,22 +54,19 @@ public:
     std::vector<CPUEUTask*> in_handles;
     TaskState state;
 
-#ifdef FFRT_HITRACE_ENABLE
-    OHOS::HiviewDFX::HiTraceId traceId_;
-#endif
-
     /* The current number of child nodes does not represent the real number of child nodes,
      * because the dynamic graph child nodes will grow to assist in the generation of id
      */
     std::atomic<uint64_t> childNum {0};
     bool isWatchdogEnable = false;
+    bool notifyWorker_ = true;
 
     void** threadTsd = nullptr;
     void** tsd = nullptr;
     bool taskLocal = false;
 
-    bool legacyMode { false };
-    BlockType blockType { BlockType::BLOCK_COROUTINE };
+    bool legacyMode { false }; // dynamic switch controlled by set_legacy_mode api
+    BlockType blockType { BlockType::BLOCK_COROUTINE }; // block type for lagacy mode changing
 
     QoS qos;
     void SetQos(QoS& newQos);
@@ -86,6 +78,7 @@ public:
     void Execute() override;
 
     virtual void RecycleTask() = 0;
+
     inline bool IsRoot()
     {
         return parent == nullptr;
@@ -158,6 +151,5 @@ inline bool ThreadNotifyMode(CPUEUTask* task)
     }
     return false;
 }
-
 } /* namespace ffrt */
 #endif

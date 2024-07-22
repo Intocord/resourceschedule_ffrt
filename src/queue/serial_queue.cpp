@@ -60,16 +60,15 @@ QueueTask* SerialQueue::Pull()
         isActiveState_.store(false);
         return nullptr;
     }
-
     FFRT_COND_DO_ERR(isExit_, return nullptr, "cannot pull task, [queueId=%u] is exiting", queueId_);
 
     // dequeue due tasks in batch
     return dequeFunc_(queueId_, now, whenMap_, nullptr);
 }
 
-std::unique_ptr<BaseQueue> CreateSerialQueue(const ffrt_queue_attr_t* attr)
+std::unique_ptr<BaseQueue> CreateSerialQueue(uint32_t queueId, const ffrt_queue_attr_t* attr)
 {
     (void)attr;
-    return std::make_unique<SerialQueue>();
+    return std::make_unique<SerialQueue>(queueId);
 }
 } // namespace ffrt
