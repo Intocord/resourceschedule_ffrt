@@ -51,11 +51,13 @@ QueueMonitor::QueueMonitor()
 
 QueueMonitor::~QueueMonitor()
 {
-    exit_.store(true);
-    FFRT_LOGI("destruction of QueueMonitor enter");
-    // 取消定时器成功，或者中断了发送定时器，则释放we完成析构
-    while (!DelayedRemove(we_->tp, we_) && !abortSendTimer_.load()) {
-        std::this_thread::yield();
+    std::unique_lock lock(mutex_);
+    FFRT_LOGW("destruction of QueueMonitor enter");
+    for (uint32_t id = 0; id < queuesRunningInfo_.size(); ++id) {
+        if (queuesRunningInfo_[id].first != INVALID_TASK_ID) {
+            usleep(MIN_TIMEOUT_THRESHOLD_US);
+            break;
+        }
     }
     SimpleAllocator<WaitUntilEntry>::FreeMem(we_);
     FFRT_LOGI("destruction of QueueMonitor leave");
@@ -122,6 +124,8 @@ void QueueMonitor::UpdateQueueInfo(uint32_t queueId, const uint64_t &taskId)
 uint64_t QueueMonitor::QueryQueueStatus(uint32_t queueId)
 {
     std::shared_lock lock(mutex_);
+    FFRT_COND_DO_ERR((queuesRunningInfo_.size() <= queueId), return INVALID_TASK_ID,
+        "QueryQueueStatus queueId=%u access violation, RunningInfo_.size=%u", queueId, queuesRunningInfo_.size());
     return queuesRunningInfo_[queueId].first;
 }
 
@@ -169,10 +173,14 @@ void QueueMonitor::CheckQueuesStatus()
 
     time_point_t oldestStartedTime = std::chrono::steady_clock::now();
     time_point_t startThreshold = oldestStartedTime - std::chrono::microseconds(timeoutUs_ - ALLOW_TIME_ACC_ERROR_US);
-
     uint64_t taskId = 0;
+    uint32_t queueRunningInfoSize = 0;
     time_point_t taskTimestamp = oldestStartedTime;
-    for (uint32_t i = 0; i < queuesRunningInfo_.size(); ++i) {
+    {
+        std::shared_lock lock(mutex_);
+        queueRunningInfoSize = queuesRunningInfo_.size();
+    }
+    for (uint32_t i = 0; i < queueRunningInfoSize; ++i) {
         {
             std::unique_lock lock(mutex_);
             taskId = queuesRunningInfo_[i].first;
@@ -206,8 +214,18 @@ void QueueMonitor::CheckQueuesStatus()
         }
     }
 
-    time_point_t nextCheckTime = oldestStartedTime + std::chrono::microseconds(timeoutUs_);
-    SendDelayedWorker(nextCheckTime);
+    SendDelayedWorker(oldestStartedTime + std::chrono::microseconds(timeoutUs_));
     FFRT_LOGD("global watchdog completed queue status check and scheduled the next");
+}
+
+bool QueueMonitor::HasQueueActive()
+{
+    std::unique_lock lock(mutex_);
+    for (uint32_t i = 0; i < queuesRunningInfo_.size(); ++i) {
+        if (queuesRunningInfo_[i].first != INVALID_TASK_ID) {
+            return true;
+        }
+    }
+    return false;
 }
 } // namespace ffrt
