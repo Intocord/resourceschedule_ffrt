@@ -33,10 +33,10 @@ class DelayedWorker {
     std::multimap<time_point_t, DelayedWork> map;
     std::mutex lock;
     std::atomic_bool toExit = false;
-    std::condition_variable cv;
     std::unique_ptr<std::thread> delayWorker = nullptr;
     int noTaskDelayCount_{0};
     bool exited_ = false;
+    int timefd_{-1};
 
     int HandleWork(void);
     void ThreadInit();
