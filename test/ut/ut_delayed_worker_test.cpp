@@ -41,12 +41,12 @@ protected:
     }
 };
 
-int cbCount = 0;
+int g_cbCount = 0;
 WaitUntilEntry* CreateWaitUntilEntry(uint64_t timeoutMs)
 {
     WaitUntilEntry* we = new (SimpleAllocator<WaitUntilEntry>::allocMem()) WaitUntilEntry();
     we->cb = ([&](WaitEntry* we) {
-        cout << "delayedWorker cb, count:" << ++cbCount << endl;
+        cout << "delayedWorker cb, count:" << ++g_cbCount << endl;
     });
     auto now = time_point_cast<microseconds>(steady_clock::now());
     we->tp = time_point_cast<steady_clock::duration>(now + microseconds(timeoutMs));
@@ -60,16 +60,16 @@ WaitUntilEntry* CreateWaitUntilEntry(uint64_t timeoutMs)
  *              2、判断指定时间回调函数执行成功
  * 预期结果：    DelayedWorker类dispatch方法成功将任务加入到延迟队列中，并在指定的时间后执行回调函数
  */
-TEST_F(DelayedWorkerTest， delayed_worker_dispatch_success)
+TEST_F(DelayedWorkerTest, delayed_worker_dispatch_success)
 {
-    CreateWaitUntilEntry* we1 = CreateWaitUntilEntry(50 * 1000);
+    WaitUntilEntry* we1 = CreateWaitUntilEntry(50 * 1000);
     EXPECT_TRUE(DelayedWorker::GetInstance().dispatch(we1->tp, we1, we1->cb));
-    CreateWaitUntilEntry* we2 = CreateWaitUntilEntry(150 * 1000);
+    WaitUntilEntry* we2 = CreateWaitUntilEntry(150 * 1000);
     EXPECT_TRUE(DelayedWorker::GetInstance().dispatch(we2->tp, we2, we2->cb));
     usleep(100 * 1000);
-    EXPECT_EQ(cbCount, 1);
+    EXPECT_EQ(g_cbCount, 1);
     usleep(100 * 1000);
-    EXPECT_EQ(cbCount, 2);
-    SimpleAllocator(CreateWaitUntilEntry)::FreeMem(static_cast<WaitUntilEntry*>(we1));
-    SimpleAllocator(CreateWaitUntilEntry)::FreeMem(static_cast<WaitUntilEntry*>(we2));
+    EXPECT_EQ(g_cbCount, 2);
+    SimpleAllocator<WaitUntilEntry>::FreeMem(static_cast<WaitUntilEntry*>(we1));
+    SimpleAllocator<WaitUntilEntry>::FreeMem(static_cast<WaitUntilEntry*>(we2));
 }

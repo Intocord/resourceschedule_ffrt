@@ -54,7 +54,7 @@ void DelayedWorker::ThreadInit()
             if (result == 0) {
                 uint64_t ns = map.begin()->first.time_since_epoch().count();
                 itimerspec its = { {0, 0}, {ns / NS_PER_SEC, ns % NS_PER_SEC} };
-                timerfd_settime(timefd_, TFD_TIMER_ABSTIME, &its, nullptr);
+                timerfd_settime(timerfd_, TFD_TIMER_ABSTIME, &its, nullptr);
             } else if (result == 1) {
                 if (++noTaskDelayCount_ > 1) {
                     exited_ = true;

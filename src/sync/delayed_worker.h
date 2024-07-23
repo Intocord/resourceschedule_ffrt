@@ -36,7 +36,7 @@ class DelayedWorker {
     std::unique_ptr<std::thread> delayWorker = nullptr;
     int noTaskDelayCount_{0};
     bool exited_ = false;
-    int timefd_{-1};
+    int timerfd_{-1};
 
     int HandleWork(void);
     void ThreadInit();
