@@ -792,9 +792,9 @@ ohos_unittest("ut_mem") {
   ]
 
   sources = [
-      "ut_mem.cpp",
-      "../testfunc/util.cpp",
-      "../testfunc/func_pool.cpp"
+    "../testfunc/func_pool.cpp",
+    "../testfunc/util.cpp",
+    "ut_mem.cpp",
   ]
   deps = ffrt_ut_base_deps
   external_deps = ffrt_ut_base_external_deps
@@ -850,8 +850,8 @@ group("ffrt_unittest_ffrt") {
       ":qos_interface_test",
       ":task_ctx_test",
       ":ut_condition",
-      ":ut_core_test",
       ":ut_core",
+      ":ut_core_test",
       ":ut_coroutine_test",
       ":ut_csync",
       ":ut_deadline",
@@ -861,11 +861,11 @@ group("ffrt_unittest_ffrt") {
       ":ut_graphCheck",
       ":ut_interval",
       ":ut_loop_test",
+      ":ut_mem",
       ":ut_queue_test",
       ":ut_rtg",
       ":ut_scheduler",
       ":ut_thread",
-      ":ut_mem",
       ":worker_manager_test",
       ":worker_thread_test",
     ]
