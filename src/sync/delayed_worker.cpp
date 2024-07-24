@@ -16,13 +16,15 @@
 #include "delayed_worker.h"
 
 #include <unistd.h>
-#include <sys/syscall.h>
 #include <sys/prctl.h>
+#include <sys/timerfd.h>
 #include <thread>
 #include "dfx/log/ffrt_log_api.h"
+#include "internal_inc/assert.h"
 #include "util/name_manager.h"
 namespace {
-    const int FFRT_DELAY_WORKER_TIMEOUT_SECONDS = 180;
+    const int FFRT_DELAY_WORKER_IDLE_TIMEOUT_SECONDS = 3 * 60;
+    const int NS_PER_SEC = 1000 * 1000 * 1000;
 }
 namespace ffrt {
 void DelayedWorker::ThreadInit()
@@ -44,27 +46,33 @@ void DelayedWorker::ThreadInit()
                 exited_ = true;
                 break;
             }
-            int ret = HandleWork();
+            int result = HandleWork();
             if (toExit) {
                 exited_ = true;
                 break;
             }
-            if (ret == 0) {
-                cv.wait_until(lk, map.begin()->first);
-            } else if (ret == 1) {
+            if (result == 0) {
+                uint64_t ns = map.begin()->first.time_since_epoch().count();
+                itimerspec its = { {0, 0}, {ns / NS_PER_SEC, ns % NS_PER_SEC} };
+                timerfd_settime(timerfd_, TFD_TIMER_ABSTIME, &its, nullptr);
+            } else if (result == 1) {
                 if (++noTaskDelayCount_ > 1) {
                     exited_ = true;
                     break;
                 }
-                cv.wait_until(lk, std::chrono::steady_clock::now() +
-                    std::chrono::seconds(FFRT_DELAY_WORKER_TIMEOUT_SECONDS));
+                itimerspec its = { {0, 0}, {FFRT_DELAY_WORKER_IDLE_TIMEOUT_SECONDS, 0} };
+                timerfd_settime(timerfd_, 0, &its, nullptr);
             }
+            lk.unlock();
+            uint64_t one = 1;
+            (void)::read(timerfd_, &one, sizeof(one));
         }
     });
 }
 
-DelayedWorker::DelayedWorker()
+DelayedWorker::DelayedWorker(): timerfd_ { ::timerfd_create(CLOCK_MONOTONIC, TFD_CLOEXEC) }
 {
+    FFRT_ASSERT(timerfd_ >= 0);
     ThreadInit();
 }
 
@@ -74,10 +82,12 @@ DelayedWorker::~DelayedWorker()
     toExit = true;
     lock.unlock();
 
-    cv.notify_one();
+    itimerspec its = { {0, 0}, {0, 1} };
+    timerfd_settime(timerfd_, 0, &its, nullptr);
     if (delayWorker != nullptr && delayWorker->joinable()) {
         delayWorker->join();
     }
+    ::close(timerfd_);
 }
 
 DelayedWorker& DelayedWorker::GetInstance()
@@ -122,12 +132,6 @@ bool DelayedWorker::dispatch(const time_point_t& to, WaitEntry* we, const std::f
         return false;
     }
 
-    time_point_t now = std::chrono::steady_clock::now();
-    if (to <= now) {
-        lock.unlock();
-        return false;
-    }
-
     if (exited_) {
         ThreadInit();
         exited_ = false;
@@ -137,10 +141,12 @@ bool DelayedWorker::dispatch(const time_point_t& to, WaitEntry* we, const std::f
         w = true;
     }
     map.emplace(to, DelayedWork {we, &wakeup});
-    lock.unlock();
     if (w) {
-        cv.notify_one();
+        uint64_t ns = to.time_since_epoch().count();
+        itimerspec its = { {0, 0}, {ns / NS_PER_SEC, ns % NS_PER_SEC} };
+        timerfd_settime(timerfd_, TFD_TIMER_ABSTIME, &its, nullptr);
     }
+    lock.unlock();
 
     return true;
 }
