@@ -231,7 +231,7 @@ HWTEST_F(ffrtIoTest, ffrt_timer_start_succ_short_timeout_flagwait, TestSize.Leve
     ffrt_epoll_ctl(qos, EPOLL_CTL_DEL, testFd, 0, nullptr, nullptr);
     ffrt::wait();
     EXPECT_EQ(1, x);
-	ffrt_timer_stop(qos, handle);
+    ffrt_timer_stop(qos, handle);
     close(testFd);
 }
 
@@ -260,7 +260,7 @@ HWTEST_F(ffrtIoTest, ffrt_timer_start_succ_short_timeout_flagwake, TestSize.Leve
     ffrt_epoll_ctl(qos, EPOLL_CTL_DEL, testFd, 0, nullptr, nullptr);
     ffrt::wait();
     EXPECT_EQ(1, x);
-	ffrt_timer_stop(qos, handle);
+    ffrt_timer_stop(qos, handle);
     close(testFd);
 }
 
@@ -290,7 +290,7 @@ HWTEST_F(ffrtIoTest, ffrt_timer_start_succ_long_timeout_flagwake, TestSize.Level
     ffrt_epoll_ctl(qos, EPOLL_CTL_DEL, testFd, 0, nullptr, nullptr);
     ffrt::wait();
     EXPECT_EQ(1, x);
-	ffrt_timer_stop(qos, handle);
+    ffrt_timer_stop(qos, handle);
     close(testFd);
 }
 
@@ -328,7 +328,7 @@ HWTEST_F(ffrtIoTest, ffrt_timer_stop_succ_mapfirst_flagwait, TestSize.Level1)
         }, {}, {});
     ffrt_epoll_ctl(qos, EPOLL_CTL_DEL, testFd, 0, nullptr, nullptr);
     ffrt::wait();
-	ffrt_timer_stop(qos, handle1);
+    ffrt_timer_stop(qos, handle1);
     close(testFd);
 }
 
