@@ -52,10 +52,14 @@ protected:
 
     virtual void TearDown()
     {
-    ffrt::QoS qos = ffrt::ExecuteCtx::Cur()->qos;
-    ffrt::PollerProxy::Instance()->GetPoller(qos).timerHandle_ = -1;
-    ffrt::PollerProxy::Instance()->GetPoller(qos).timerMap_.clear();
-    ffrt::PollerProxy::Instance()->GetPoller(qos).executedHandle_.clear();
+        ffrt::QoS qos = ffrt::ExecuteCtx::Cur()->qos;
+        ffrt::Poller& poller = ffrt::PollerProxy::Instance()->GetPoller(qos);
+        poller.timerHandle_ = -1;
+        poller.pollerCount_ = 0;
+        poller.flag_ = ffrt::EpollStatus::WAKE;
+        poller.timerMap_.clear();
+        poller.executedHandle_.clear();
+        poller.timerMutex_.unlock();
     }
 };
 
