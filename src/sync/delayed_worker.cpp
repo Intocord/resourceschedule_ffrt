@@ -91,6 +91,9 @@ int DelayedWorker::HandleWork()
     if (!map.empty()) {
         noTaskDelayCount_ = 0;
         do {
+            if (toExit) {
+                return 0;
+            }
             time_point_t now = std::chrono::steady_clock::now();
             auto cur = map.begin();
             if (cur->first <= now) {
