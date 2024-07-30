@@ -29,7 +29,7 @@
 #undef NS_PER_SEC
 #endif
 namespace ffrt {
-bool DelayedWakeup(const time_point_t& to, WaitEntry* we, const std::function<void(WaitEntry*)>& wakeup)
+bool DelayedWakeup(const TimePointT& to, WaitEntry* we, const std::function<void(WaitEntry*)>& wakeup)
 {
     return DelayedWorker::GetInstance().dispatch(to, we, wakeup);
 }
