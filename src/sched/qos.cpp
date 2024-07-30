@@ -27,15 +27,15 @@ int QoSMap(int qos)
     }
 }
 
-static Func_qos_map func_qos_map = nullptr;
+static Func_qos_map g_funcQosMap = nullptr;
 void SetFuncQosMap(Func_qos_map func)
 {
-    func_qos_map = func;
+    g_funcQosMap = func;
 }
 
 Func_qos_map GetFuncQosMap(void)
 {
-    return func_qos_map;
+    return g_funcQosMap;
 }
 
 int QoSMax(void)
@@ -43,14 +43,14 @@ int QoSMax(void)
     return qos_max + 1;
 }
 
-static Func_qos_max func_qos_max = nullptr;
+static Func_qos_max g_funcQosMax = nullptr;
 void SetFuncQosMax(Func_qos_max func)
 {
-    func_qos_max = func;
+    g_funcQosMax = func;
 }
 
 Func_qos_max GetFuncQosMax(void)
 {
-    return func_qos_max;
+    return g_funcQosMax;
 }
 }

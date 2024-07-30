@@ -112,7 +112,7 @@ void QueueMonitor::UpdateQueueInfo(uint32_t queueId, const uint64_t &taskId)
     std::shared_lock lock(mutex_);
     FFRT_COND_DO_ERR((queuesRunningInfo_.size() <= queueId), return,
         "UpdateQueueInfo queueId=%u access violation, RunningInfo_.size=%u", queueId, queuesRunningInfo_.size());
-    time_point_t now = std::chrono::steady_clock::now();
+    TimePointT now = std::chrono::steady_clock::now();
     queuesRunningInfo_[queueId] = {taskId, now};
     if (exit_.exchange(false)) {
         SendDelayedWorker(now + std::chrono::microseconds(timeoutUs_));
@@ -127,7 +127,7 @@ uint64_t QueueMonitor::QueryQueueStatus(uint32_t queueId)
     return queuesRunningInfo_[queueId].first;
 }
 
-void QueueMonitor::SendDelayedWorker(time_point_t delay)
+void QueueMonitor::SendDelayedWorker(TimePointT delay)
 {
     static WaitUntilEntry we;
     we.tp = delay;
@@ -162,11 +162,11 @@ void QueueMonitor::CheckQueuesStatus()
         }
     }
 
-    time_point_t oldestStartedTime = std::chrono::steady_clock::now();
-    time_point_t startThreshold = oldestStartedTime - std::chrono::microseconds(timeoutUs_ - ALLOW_TIME_ACC_ERROR_US);
+    TimePointT oldestStartedTime = std::chrono::steady_clock::now();
+    TimePointT startThreshold = oldestStartedTime - std::chrono::microseconds(timeoutUs_ - ALLOW_TIME_ACC_ERROR_US);
     uint64_t taskId = 0;
     uint32_t queueRunningInfoSize = 0;
-    time_point_t taskTimestamp = oldestStartedTime;
+    TimePointT taskTimestamp = oldestStartedTime;
     {
         std::shared_lock lock(mutex_);
         queueRunningInfoSize = queuesRunningInfo_.size();

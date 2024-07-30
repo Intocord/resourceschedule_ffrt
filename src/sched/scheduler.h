@@ -88,7 +88,7 @@ protected:
 private:
     std::array<TaskScheduler*, QoS::MaxNum()> fifoQue;
 #ifdef QOS_DEPENDENCY
-    void resetDeadline(CPUEUTask* task, int64_t deadline)
+    void ResetDeadline(CPUEUTask* task, int64_t deadline)
     {
         auto it = std::find_if(readyTasks.begin(), readyTasks.end(), [task](auto& p) { return p.second == task; });
         if (it == readyTasks.end()) {
@@ -104,7 +104,7 @@ private:
         if (task == nullptr) {
             return;
         }
-        resetDeadline(task, deadline);
+        ResetDeadline(task, deadline);
         onWait(task->ins, deadline);
         for (auto data : task->outs) {
             updateVersion(data, deadline);

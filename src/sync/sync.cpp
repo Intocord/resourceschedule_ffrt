@@ -34,7 +34,7 @@ bool DelayedWakeup(const time_point_t& to, WaitEntry* we, const std::function<vo
     return DelayedWorker::GetInstance().dispatch(to, we, wakeup);
 }
 
-bool DelayedRemove(const time_point_t& to, WaitEntry* we)
+bool DelayedRemove(const TimePointT& to, WaitEntry* we)
 {
     return DelayedWorker::GetInstance().remove(to, we);
 }

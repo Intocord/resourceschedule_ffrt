@@ -77,14 +77,14 @@ struct TimerDataWithCb {
 
 struct SyncData {
     SyncData() {}
-    SyncData(void *eventsPtr, int maxEvents, int *nfdsPtr, time_point_t waitTP)
+    SyncData(void *eventsPtr, int maxEvents, int *nfdsPtr, TimePointT waitTP)
         : eventsPtr(eventsPtr), maxEvents(maxEvents), nfdsPtr(nfdsPtr), waitTP(waitTP)
     {}
 
     void* eventsPtr = nullptr;
     int maxEvents = 0;
     int* nfdsPtr = nullptr;
-    time_point_t waitTP;
+    TimePointT waitTP;
 };
 
 using EventVec = typename std::vector<epoll_event>;
@@ -120,7 +120,7 @@ private:
     void ProcessWaitedFds(int nfds, std::unordered_map<CPUEUTask*, EventVec>& syncTaskEvents,
                           std::array<epoll_event, EPOLL_EVENT_SIZE>& waitedEvents) noexcept;
 
-    void ExecuteTimerCb(time_point_t timer) noexcept;
+    void ExecuteTimerCb(TimePointT timer) noexcept;
     void ProcessTimerDataCb(CPUEUTask* task) noexcept;
     void RegisterTimerImpl(const TimerDataWithCb& data) noexcept;
 
@@ -142,7 +142,7 @@ private:
     std::unordered_map<CPUEUTask*, EventVec> m_cachedTaskEvents;
 
     std::unordered_map<int, TimerStatus> executedHandle_;
-    std::multimap<time_point_t, TimerDataWithCb> timerMap_;
+    std::multimap<TimePointT, TimerDataWithCb> timerMap_;
     std::atomic_bool fdEmpty_ {true};
     std::atomic_bool timerEmpty_ {true};
     mutable spin_mutex m_mapMutex;
