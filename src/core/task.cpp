@@ -69,7 +69,8 @@ void clear_trace_tag()
     }
 }
 
-void CreateDelayDeps(
+void 
+
     ffrt_task_handle_t &handle, const ffrt_deps_t *in_deps, const ffrt_deps_t *out_deps, task_attr_private *p)
 {
     // setting dependences is not supportted for delayed task

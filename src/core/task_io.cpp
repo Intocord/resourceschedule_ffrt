@@ -29,7 +29,7 @@ const int INSERT_GLOBAL_QUEUE_FREQ = 5;
 }
 
 namespace ffrt {
-static void work_finish_callable(InitIOTaskExecutor* task)
+static void work_finish_callable(IoTaskExecutor* task)
 {
     task->status = ExecTaskStatus::ET_FINISH;
     task->work.destroy(task->work.data);
@@ -43,7 +43,7 @@ static void work_finish_callable(InitIOTaskExecutor* task)
 
 static void ExecuteIOTask(ffrt_executor_task_t* data, ffrt_qos_t qos)
 {
-    InitIOTaskExecutor* task = static_cast<InitIOTaskExecutor*>(data);
+    IoTaskExecutor* task = static_cast<IoTaskExecutor*>(data);
     task->status = ExecTaskStatus::ET_EXECUTING;
     (void)qos;
     ffrt_coroutine_ptr_t coroutine = task->work.exec;
@@ -63,7 +63,7 @@ static void ExecuteIOTask(ffrt_executor_task_t* data, ffrt_qos_t qos)
 
 static pthread_once_t once = PTHREAD_ONCE_INIT;
 
-static void InitIOTaskExecutor_init()
+static void InitIOTaskExecutor()
 {
     ffrt_executor_task_register_func(ExecuteIOTask, ffrt_io_task);
 }
@@ -77,14 +77,14 @@ void ffrt_submit_coroutine(void* co, ffrt_coroutine_ptr_t exec, ffrt_function_t 
     const ffrt_deps_t* out_deps, const ffrt_task_attr_t* attr)
 {
     FFRT_COND_DO_ERR((exec == nullptr), return, "input invalid, exec == nullptr");
-    pthread_once(&ffrt::once, ffrt::InitIOTaskExecutor_init);
+    pthread_once(&ffrt::once, ffrt::InitIOTaskExecutor);
 
     ffrt::task_attr_private *p = reinterpret_cast<ffrt::task_attr_private *>(const_cast<ffrt_task_attr_t *>(attr));
     ffrt::QoS qos = (p == nullptr ? ffrt::QoS() : ffrt::QoS(p->qos_));
 
     (void)in_deps;
     (void)out_deps;
-    ffrt::InitIOTaskExecutor* task = new ffrt::InitIOTaskExecutor(qos);
+    ffrt::IoTaskExecutor* task = new ffrt::IoTaskExecutor(qos);
     task->work.exec = exec;
     task->work.destroy = destroy;
     task->work.data = co;
@@ -112,7 +112,7 @@ void ffrt_wake_coroutine(void* task)
     TaskWakeCounterInc();
 #endif
 
-    ffrt::InitIOTaskExecutor* wakedTask = static_cast<ffrt::InitIOTaskExecutor*>(task);
+    ffrt::IoTaskExecutor* wakedTask = static_cast<ffrt::IoTaskExecutor*>(task);
     wakedTask->status = ffrt::ExecTaskStatus::ET_READY;
 
     // in self-wakeup scenario, tasks are placed in local fifo to delay scheduling, implementing the yeild function

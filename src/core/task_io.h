@@ -28,8 +28,8 @@ typedef struct {
     void* data;
 } ffrt_io_callable_t;
 
-struct InitIOTaskExecutor: public ffrt_executor_task {
-    InitIOTaskExecutor(const QoS &qos) : qos(qos)
+struct IoTaskExecutor: public ffrt_executor_task {
+    IoTaskExecutor(const QoS &qos) : qos(qos)
     {
         type = ffrt_io_task;
         work = {nullptr, nullptr, nullptr};

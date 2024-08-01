@@ -34,7 +34,7 @@ void CoRoutineReleaseMem()
 
 void CoRoutineInstance(std::size_t size)
 {
-    QSimpleAllocator<CoRoutine>::instance(size);
+    QSimpleAllocator<CoRoutine>::Instance(size);
 }
 
 }
