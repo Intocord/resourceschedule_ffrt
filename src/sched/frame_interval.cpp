@@ -25,7 +25,7 @@ FrameInterval::FrameInterval(uint64_t deadline, const QoS& qos) : Interval(deadl
 {
     wg = nullptr;
     isBegun = false;
-    wg = WorkgroupCreate(deadline);
+    wg = WorkGroupCreate(deadline);
     if (wg == nullptr) {
         FFRT_LOGE("[WorkGroup][Interface] Create WorkGroup Failed");
     } else {
@@ -38,7 +38,7 @@ FrameInterval::~FrameInterval()
     if (wg == nullptr) {
         FFRT_LOGE("[Error] WorkGroup is nullptr");
     } else {
-        WorkgroupClear(wg);
+        WorkGroupClear(wg);
     }
 }
 
@@ -49,9 +49,9 @@ void FrameInterval::OnQoSIntervals(IntervalState state)
         return;
     }
     if (state == IntervalState::DEADLINE_BEGIN) {
-        WorkgroupStartInterval(wg);
+        WorkGroupStartInterval(wg);
     } else if (state == IntervalState::DEADLINE_END) {
-        WorkgroupStopInterval(wg);
+        WorkGroupStopInterval(wg);
     }
 }
 
@@ -84,6 +84,6 @@ void FrameInterval::Join()
         return;
     }
     int tid = GET_TID();
-    WorkgroupJoin(wg, tid);
+    WorkGroupJoin(wg, tid);
 }
 }

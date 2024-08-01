@@ -58,7 +58,7 @@ public:
                 }
                 FFRT_LOGD("wait task=%p deadline=%ld", waitVersion->myProducer, deadline);
                 updateTask(waitVersion->myProducer, deadline);
-                updateVersion(waitVersion->preVersion, deadline);
+                UpdateVersion(waitVersion->preVersion, deadline);
             }
         }
     }
@@ -107,16 +107,16 @@ private:
         ResetDeadline(task, deadline);
         onWait(task->ins, deadline);
         for (auto data : task->outs) {
-            updateVersion(data, deadline);
+            UpdateVersion(data, deadline);
         }
-        updateChildTask(task, deadline);
+        UpdateChildTask(task, deadline);
     }
-    void updateChildTask(CPUEUTask* task, int64_t deadline)
+    void UpdateChildTask(CPUEUTask* task, int64_t deadline)
     {
         (void)task;
         (void)deadline;
     }
-    void updateVersion(VersionCtx* data, int64_t deadline)
+    void UpdateVersion(VersionCtx* data, int64_t deadline)
     {
         if (data == nullptr) {
             return;
@@ -125,7 +125,7 @@ private:
         for (auto task : data->consumers) {
             updateTask(task, deadline);
         }
-        updateVersion(data->preVersion, deadline);
+        UpdateVersion(data->preVersion, deadline);
     }
 #endif
 };

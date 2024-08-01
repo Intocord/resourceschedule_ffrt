@@ -190,7 +190,7 @@ asm(".global context_entry; .type context_entry, %function; context_entry:\n"
     ".size co2_restore_context, . - co2_restore_context\n");
 #endif
 
-int co2_init_context(struct co2_context* ctx, void (*func)(void*), void* arg, void* stack, size_t stack_size)
+int Co2InitContext(struct co2_context* ctx, void (*func)(void*), void* arg, void* stack, size_t stack_size)
 {
     if (stack_size < 0x4 * sizeof(uintptr_t)) {
         return EINVAL;

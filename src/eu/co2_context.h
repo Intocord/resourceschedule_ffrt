@@ -64,7 +64,7 @@ static inline void co2_switch_context(struct co2_context* from, struct co2_conte
     }
 }
 
-int co2_init_context(struct co2_context* ctx, void (*func)(void*), void* arg, void* stack, size_t stack_size);
+int Co2InitContext(struct co2_context* ctx, void (*func)(void*), void* arg, void* stack, size_t stack_size);
 
 #ifdef __cplusplus
 }

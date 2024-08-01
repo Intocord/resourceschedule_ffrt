@@ -22,7 +22,7 @@
 #include "cpp/sleep.h"
 #include "sched/execute_ctx.h"
 namespace ffrt {
-using TimePointT = std::chrono::steady_clock::time_point;
+using TimePoint = std::chrono::steady_clock::time_point;
 
 struct DelayedWork {
     WaitEntry* we;
@@ -30,7 +30,7 @@ struct DelayedWork {
 };
 
 class DelayedWorker {
-    std::multimap<TimePointT, DelayedWork> map;
+    std::multimap<TimePoint, DelayedWork> map;
     std::mutex lock;
     std::atomic_bool toExit = false;
     std::condition_variable cv;
@@ -47,8 +47,8 @@ public:
     DelayedWorker(DelayedWorker const&) = delete;
     void operator=(DelayedWorker const&) = delete;
 
-    bool dispatch(const TimePointT& to, WaitEntry* we, const std::function<void(WaitEntry*)>& wakeup);
-    bool remove(const TimePointT& to, WaitEntry* we);
+    bool dispatch(const TimePoint& to, WaitEntry* we, const std::function<void(WaitEntry*)>& wakeup);
+    bool remove(const TimePoint& to, WaitEntry* we);
 
 private:
     DelayedWorker();
