@@ -42,9 +42,7 @@ void WaitQueue::ThreadWait(WaitUntilEntry* wn, mutexPrivate* lk, bool legacyMode
         lk->unlock();
         wn->cv.wait(nl);
     }
-    wqlock.lock();
-    remove(wn);
-    wqlock.unlock();
+
     lk->lock();
 }
 bool WaitQueue::ThreadWaitUntil(WaitUntilEntry* wn, mutexPrivate* lk,
@@ -65,9 +63,7 @@ bool WaitQueue::ThreadWaitUntil(WaitUntilEntry* wn, mutexPrivate* lk,
             ret = true;
         }
     }
-    wqlock.lock();
-    remove(wn);
-    wqlock.unlock();
+
     lk->lock();
     return ret;
 }
