@@ -57,6 +57,7 @@ WorkerMonitor::WorkerMonitor()
         while (std::getline(file, skipProcess)) {
             if (strstr(processName, skipProcess.c_str()) != nullptr) {
                 skipSampling_ = true;
+                FFRT_LOGW("process skip");
                 break;
             }
         }
