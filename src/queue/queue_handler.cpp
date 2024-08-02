@@ -45,16 +45,16 @@ QueueHandler::QueueHandler(const char* name, const ffrt_queue_attr_t* attr, cons
     }
 
     queue_ = CreateQueue(type, attr);
-    FFRT_COND_DO_ERR((queue_ == nullptr), return, "[queueId=%u] constructed failed", GetQueueId());
+    FFRT_COND_DO_ERR((queue_ == nullptr), return, "[queueId=%u] constructed failed", queue_->GetQueueId());
 
     if (name != nullptr && std::string(name).size() <= STRING_SIZE_MAX) {
-        name_ = "sq_" + std::string(name) + "_" + std::to_string(GetQueueId());
+        name_ = "sq_" + std::string(name) + "_" + std::to_string(queue_->GetQueueId());
     } else {
         name_ += "sq_unnamed_" + std::to_string(GetQueueId());
-        FFRT_LOGW("failed to set [queueId=%u] name due to invalid name or length.", GetQueueId());
+        FFRT_LOGW("failed to set [queueId=%u] name due to invalid name or length.", queue_->GetQueueId());
     }
 
-    QueueMonitor::GetInstance().RegisterQueueId(GetQueueId(), this);
+    QueueMonitor::GetInstance().RegisterQueueId(queue_->GetQueueId(), this);
     FFRT_LOGI("construct %s succ", name_.c_str());
 }
 
@@ -264,7 +264,7 @@ void QueueHandler::SetTimeoutMonitor(QueueTask* task)
     }
 
     task->IncDeleteRef();
-    WaitUntilEntry* we = new (SimpleAllocator<WaitUntilEntry>::allocMem()) WaitUntilEntry();
+    WaitUntilEntry* we = new (SimpleAllocator<WaitUntilEntry>::AllocMem()) WaitUntilEntry();
     // set delayed worker callback
     we->cb = ([this, task](WaitEntry* we) {
         if (!task->GetFinishStatus()) {
