@@ -51,7 +51,6 @@ QueueMonitor::QueueMonitor()
 
 QueueMonitor::~QueueMonitor()
 {
-<<<<<<< HEAD
     std::unique_lock lock(mutex_);
     FFRT_LOGW("destruction of QueueMonitor enter");
     for (uint32_t id = 0; id < queuesRunningInfo_.size(); ++id) {
@@ -59,17 +58,6 @@ QueueMonitor::~QueueMonitor()
             usleep(MIN_TIMEOUT_THRESHOLD_US);
             break;
         }
-=======
-    exit_.store(true);
-    FFRT_LOGI("destruction of QueueMonitor enter");
-    int tryCnt = DESTRUCT_TRY_COUNT;
-    // 取消定时器成功，或者中断了发送定时器，则释放we完成析构
-    while (!DelayedRemove(we_->tp, we_) && !abortSendTimer_.load()) {
-        if (--tryCnt < 0) {
-            break;
-        }
-        usleep(MIN_TIMEOUT_THRESHOLD_US);
->>>>>>> dd11cde (queueMonitor优化)
     }
     FFRT_LOGW("destruction of QueueMonitor leave");
 }

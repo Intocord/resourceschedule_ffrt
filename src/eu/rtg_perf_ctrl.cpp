@@ -45,16 +45,16 @@ static int OpenPerfCtrl(void)
     return fd;
 }
 
-void SetTaskRtg(pid_t tid, unsigned int grp_id)
+void SetTaskRtg(pid_t tid, unsigned int grpId)
 {
-    struct rtg_group_task data = {tid, grp_id, 0};
+    struct rtg_group_task data = {tid, grpId, 0};
     int fd = OpenPerfCtrl();
     if (fd < 0) {
         return;
     }
 
     if (ioctl(fd, PERF_CTRL_SET_TASK_RTG, &data)) {
-        FFRT_LOGW("Error set rtg %d,%u. %s", tid, grp_id, strerror(errno));
+        FFRT_LOGW("Error set rtg %d,%u. %s", tid, grpId, strerror(errno));
         close(fd);
         return;
     }
@@ -91,23 +91,23 @@ void SetRtgQos(int qos) // MHZ
     close(fd);
 }
 
-void SetRtgLoadMode(unsigned int grp_id, bool util_enabled, bool freq_enabled)
+void SetRtgLoadMode(unsigned int grpId, bool utilEnabled, bool freqEnabled)
 {
-    struct rtg_load_mode load_mode;
+    struct RtgLoadMode loadMode;
 
-    memset_s(&load_mode, sizeof(struct rtg_load_mode), 0, sizeof(struct rtg_load_mode));
-    load_mode.grp_id = grp_id;
-    load_mode.util_enabled = !!util_enabled;
-    load_mode.freq_enabled = !!freq_enabled;
+    memset_s(&loadMode, sizeof(struct RtgLoadMode), 0, sizeof(struct RtgLoadMode));
+    loadMode.grpId = grpId;
+    loadMode.utilEnabled = !!utilEnabled;
+    loadMode.freqEnabled = !!freqEnabled;
 
     int fd = OpenPerfCtrl();
     if (fd < 0) {
         return;
     }
 
-    if (ioctl(fd, PERF_CTRL_SET_RTG_LOAD_MODE, &load_mode)) {
-        FFRT_LOGW("Error set rtg load_mode %d:%d/%d. %s", load_mode.grp_id, load_mode.util_enabled,
-            load_mode.freq_enabled, strerror(errno));
+    if (ioctl(fd, PERF_CTRL_SET_RTG_LOAD_MODE, &loadMode)) {
+        FFRT_LOGW("Error set rtg loadMode %d:%d/%d. %s", loadMode.grpId, loadMode.utilEnabled,
+            loadMode.freqEnabled, strerror(errno));
         close(fd);
         return;
     }
