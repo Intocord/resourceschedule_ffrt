@@ -29,17 +29,17 @@
 
 static int OpenPerfCtrl(void)
 {
-    static bool perf_ctrl_available = true;
+    static bool perfCtrlAvailable = true;
     int fd = -1;
 
-    if (!perf_ctrl_available) {
+    if (!perfCtrlAvailable) {
         return -1;
     }
 
     fd = open("/dev/hisi_perf_ctrl", O_RDWR);
     if (fd < 0) {
         FFRT_LOGW("open perf_ctrl failed");
-        perf_ctrl_available = false;
+        perfCtrlAvailable = false;
     }
 
     return fd;
