@@ -162,6 +162,7 @@ static inline void SaveReadyQueueStatus()
                 FFRT_BBOX_LOG("qos %d: ready queue task <%d/%d> id %lu name %s",
                     i, j, nt, t->gid, t->label.c_str());
             }
+            FFRTScheduler::Instance()->GetScheduler(QoS(i)).WakeupTask(t);
         }
     }
 }
