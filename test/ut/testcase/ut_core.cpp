@@ -106,7 +106,7 @@ HWTEST_F(CoreTest, ffrt_submit_wait_success_01, TestSize.Level1)
 * 操作步骤    ：调用ffrt_get_cur_cached_task_id接口
 * 预期结果    ：ffrt_get_cur_cached_task_id返回值与自定义值相同
 */
-TEST_F(CoreTest, ffrt_get_cur_cached_task_id_test, TestSize.Level1)
+HWTEST_F(CoreTest, ffrt_get_cur_cached_task_id_test, TestSize.Level1)
 {
     auto ctx = ffrt::ExecuteCtx::Cur();
     ctx->lastGid_ = 15;
