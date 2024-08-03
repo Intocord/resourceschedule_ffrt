@@ -55,9 +55,9 @@ void CPUWorker::Run(CPUEUTask* task)
 #ifdef FFRT_ASYNC_STACKTRACE
             FFRTSetStackId(sTask->stackId);
 #endif
-            sTask->IncDeleteRef();
+            (void)sTask->IncDeleteRef();
             sTask->Execute();
-            sTask->DecDeleteRef();
+            (void)sTask->DecDeleteRef();
             break;
         }
         default: {

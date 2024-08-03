@@ -29,7 +29,7 @@ inline void ResetTimeoutCb(ffrt::queue_attr_private* p)
         return;
     }
     QueueTask* cbTask = GetQueueTaskByFuncStorageOffset(p->timeoutCb_);
-    cbTask->DecDeleteRef();
+    (void)cbTask->DecDeleteRef();
     p->timeoutCb_ = nullptr;
 }
 
@@ -43,7 +43,7 @@ inline QueueTask* ffrt_queue_submit_base(ffrt_queue_t queue, ffrt_function_heade
     QueueTask* task = GetQueueTaskByFuncStorageOffset(f);
     new (task)ffrt::QueueTask(handler, p, insertHead);
     if (withHandle) {
-        task->IncDeleteRef();
+        (void)task->IncDeleteRef();
     }
 
     handler->Submit(task);

@@ -32,7 +32,7 @@ int EventHandlerInteractiveQueue::Push(QueueTask* task)
     std::function<void()> func = [=]() {
         f->exec(f);
         f->destroy(f);
-        task->DecDeleteRef();
+        (void)task->DecDeleteRef();
     };
 
     int msPerSecond = 1000;

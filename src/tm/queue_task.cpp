@@ -57,7 +57,7 @@ void QueueTask::Destroy()
     auto f = reinterpret_cast<ffrt_function_header_t*>(func_storage);
     f->destroy(f);
     // free serial task object
-    DecDeleteRef();
+    (void)DecDeleteRef();
 }
 
 void QueueTask::Notify()
