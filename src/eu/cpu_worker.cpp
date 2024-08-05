@@ -116,6 +116,7 @@ void CPUWorker::RunTask(ffrt_executor_task_t* curtask, CPUWorker* worker)
         case ffrt_normal_task:
         case ffrt_queue_task: {
             ctx->task = task;
+            uint64_t gid = task->gid;
             Run(task);
             ctx->task = nullptr;
             break;
