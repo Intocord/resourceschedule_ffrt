@@ -36,6 +36,7 @@ constexpr uint64_t TIMEOUT_MEMSHRINK_CYCLE_US = 60 * 1000 * 1000;
 constexpr int RECORD_IPC_INFO_TIME_THRESHOLD = 600;
 constexpr char IPC_STACK_NAME[] = "libipc_core";
 constexpr char TRANSACTION_PATH[] = "/proc/transaction_proc";
+constexpr char CONF_FILEPATH[] = "/etc/ffrt/worker_monitor.conf";
 const std::vector<int> TIMEOUT_RECORD_CYCLE_LIST = {
     1000 * 1000, 10 * 1000 * 1000, 30 * 1000 * 1000, 60 * 1000 * 1000, 10 * 60 * 1000 * 1000, 30 * 60 * 1000 * 1000
 };
@@ -56,7 +57,7 @@ WorkerMonitor::WorkerMonitor()
         while (std::getline(file, skipProcess)) {
             if (strstr(processName, skipProcess.c_str()) != nullptr) {
                 skipSampling_ = true;
-                break;
+                return;
             }
         }
     } else {
@@ -98,10 +99,6 @@ void WorkerMonitor::SubmitTask()
 
 void WorkerMonitor::SubmitSamplingTask()
 {
-    if (skipSampling_) {
-        return;
-    }
-
     watchdogWaitEntry_.tp = std::chrono::steady_clock::now() + std::chrono::microseconds(MONITOR_SAMPLING_CYCLE_US);
     watchdogWaitEntry_.cb = ([this](WaitEntry* we) { CheckWorkerStatus(); });
     if (!DelayedWakeup(watchdogWaitEntry_.tp, &watchdogWaitEntry_, watchdogWaitEntry_.cb)) {
