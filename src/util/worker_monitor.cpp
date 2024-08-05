@@ -45,14 +45,13 @@ const std::vector<int> TIMEOUT_RECORD_CYCLE_LIST = {
 namespace ffrt {
 WorkerMonitor::WorkerMonitor()
 {
-    // 从配置文件读取黑名单
-    std::string filename = "/etc/ffrt/worker_monitor.conf";
-    std::ifstream file(filename);
-    std::string skipProcess;
-
+    // 获取当前进程名称
     char processName[PROCESS_NAME_BUFFER_LENGTH];
     GetProcessName(processName, PROCESS_NAME_BUFFER_LENGTH);
 
+    // 从配置文件读取黑名单
+    std::string skipProcess;
+    std::ifstream file(CONF_FILEPATH);
     if (file.is_open()) {
         while (std::getline(file, skipProcess)) {
             if (strstr(processName, skipProcess.c_str()) != nullptr) {
