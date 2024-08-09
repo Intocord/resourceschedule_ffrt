@@ -40,8 +40,9 @@ struct TimeoutFunctionInfo {
     std::string label_;
 
     TimeoutFunctionInfo(size_t qosLevel, int coWorkerCount, int workerId, int sampledTimes
-        uintptr_t workerTaskType, uint64_t taskId, std::string workerTaskLabel) : qosLevel_(qosLevel),
-        coWorkerCount_(coWorkerCount), tid_(workerId), sampledTimes_(sampledTimes), type_(workerTaskType) {
+        uintptr_t workerTaskType, uint64_t taskId, std::string workerTaskLabel)
+        : qosLevel_(qosLevel), coWorkerCount_(coWorkerCount), tid_(workerId), sampledTimes_(sampledTimes),
+        type_(workerTaskType) {
             if (type_ == ffrt_normal_task || type_ == ffrt_queue_task) {
                 gid_ = taskId;
                 label_ = workerTaskLabel;
@@ -51,7 +52,7 @@ struct TimeoutFunctionInfo {
                 label_ = "Unsupport_Task_type"; //该task type 没有 label
             }
         }
-}；
+};
 class WorkerMonitor {
 public:
     static WorkerMonitor &GetInstance();

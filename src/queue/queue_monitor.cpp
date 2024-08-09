@@ -146,6 +146,7 @@ void QueueMonitor::SendDelayedWorker(TimePoint delay)
     FFRT_COND_DO_ERR(exit_.load(), abortSendTimer_.store(true);
         return;,
         "exit_.load() is true");
+        
     we_->tp = delay;
     we_->cb = ([this](WaitEntry* we_) { CheckQueuesStatus(); });
 
