@@ -46,8 +46,7 @@ struct TimeoutFunctionInfo {
             if (type_ == ffrt_normal_task || type_ == ffrt_queue_task) {
                 gid_ = taskId;
                 label_ = workerTaskLabel;
-            }
-            else {
+            } else {
                 gid_ = UINT64_MAX; //该task type 没有 gid
                 label_ = "Unsupport_Task_type"; //该task type 没有 label
             }
