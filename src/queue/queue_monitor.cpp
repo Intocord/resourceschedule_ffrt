@@ -85,6 +85,7 @@ void QueueMonitor::RegisterQueueId(uint32_t queueId, QueueHandler* queueStruct)
     if (queueId == queuesRunningInfo_.size()) {
         queuesRunningInfo_.emplace_back(std::make_pair(INVALID_TASK_ID, std::chrono::steady_clock::now()));
         queuesStructInfo_.emplace_back(queueStruct);
+        lastReportedTask_.emplace_back(INVALID_TASK_ID);
         FFRT_LOGD("queue registration in monitor gid=%u in turn succ", queueId);
         return;
     }
@@ -94,6 +95,7 @@ void QueueMonitor::RegisterQueueId(uint32_t queueId, QueueHandler* queueStruct)
         for (uint32_t i = queuesRunningInfo_.size(); i <= queueId; ++i) {
             queuesRunningInfo_.emplace_back(std::make_pair(INVALID_TASK_ID, std::chrono::steady_clock::now()));
             queuesStructInfo_.emplace_back(nullptr);
+            lastReportedTask_.emplace_back(INVALID_TASK_ID);
         }
         queuesStructInfo_[queueId] = queueStruct;
     }

@@ -24,7 +24,7 @@
 #include "sched/scheduler.h"
 
 namespace {
-constexpr int PROCESS_NAME_BUFFER_LENGTH = 1024;    
+constexpr int PROCESS_NAME_BUFFER_LENGTH = 1024;
 constexpr uint32_t STRING_SIZE_MAX = 128;
 constexpr uint32_t TASK_DONE_WAIT_UNIT = 10;
 }
