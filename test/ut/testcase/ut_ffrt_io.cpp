@@ -48,14 +48,17 @@ protected:
 
     virtual void SetUp()
     {
+        ffrt::QoS qos = ffrt::ExecuteCtx::Cur()->qos;
+        ffrt::PollerProxy::Instance()->GetPoller(qos).flag_ = ffrt::EpollStatus::WAKE;
     }
 
     virtual void TearDown()
     {
-    ffrt::QoS qos = ffrt::ExecuteCtx::Cur()->qos;
-    ffrt::PollerProxy::Instance()->GetPoller(qos).timerHandle_ = -1;
-    ffrt::PollerProxy::Instance()->GetPoller(qos).timerMap_.clear();
-    ffrt::PollerProxy::Instance()->GetPoller(qos).executedHandle_.clear();
+        ffrt::QoS qos = ffrt::ExecuteCtx::Cur()->qos;
+        ffrt::PollerProxy::Instance()->GetPoller(qos).timerHandle_ = -1;
+        ffrt::PollerProxy::Instance()->GetPoller(qos).timerMap_.clear();
+        ffrt::PollerProxy::Instance()->GetPoller(qos).executedHandle_.clear();
+        ffrt::PollerProxy::Instance()->GetPoller(qos).flag_ = ffrt::EpollStatus::TEARDOWN;
     }
 };
 
@@ -199,8 +202,9 @@ HWTEST_F(ffrtIoTest, ffrt_timer_start_fail_flag_teardown, TestSize.Level1)
     ffrt::PollerProxy::Instance()->GetPoller(qos).flag_ = ffrt::EpollStatus::TEARDOWN;
     uint64_t timeout = 20;
     void* data = nullptr;
-
-    EXPECT_EQ(-1, ffrt_timer_start(qos, timeout, data, cb, false));
+    int handle = ffrt_timer_start(qos, timeout, data, cb, false);
+    EXPECT_EQ(-1, handle);
+    ffrt_timer_stop(qos, handle);
 }
 
 HWTEST_F(ffrtIoTest, ffrt_timer_start_succ_short_timeout_flagwait, TestSize.Level1)
@@ -214,7 +218,8 @@ HWTEST_F(ffrtIoTest, ffrt_timer_start_succ_short_timeout_flagwait, TestSize.Leve
     uint64_t expected = 0xabacadae;
     int testFd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
     ffrt::PollerProxy::Instance()->GetPoller(qos).flag_ = ffrt::EpollStatus::WAIT;
-    EXPECT_EQ(0, ffrt_timer_start(qos, timeout1, data, cb, false));
+    int handle = ffrt_timer_start(qos, timeout1, data, cb, false);
+    EXPECT_EQ(0, handle);
 
     EXPECT_EQ(1, ffrt_timer_start(qos, timeout2, data, cb, false));
     struct TestData testData {.fd = testFd, .expected = expected};
@@ -228,6 +233,7 @@ HWTEST_F(ffrtIoTest, ffrt_timer_start_succ_short_timeout_flagwait, TestSize.Leve
     ffrt_epoll_ctl(qos, EPOLL_CTL_DEL, testFd, 0, nullptr, nullptr);
     ffrt::wait();
     EXPECT_EQ(1, x);
+    ffrt_timer_stop(qos, handle);
     close(testFd);
 }
 
@@ -241,7 +247,8 @@ HWTEST_F(ffrtIoTest, ffrt_timer_start_succ_short_timeout_flagwake, TestSize.Leve
     uint64_t timeout2 = 10;
     uint64_t expected = 0xabacadae;
     int testFd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
-    EXPECT_EQ(0, ffrt_timer_start(qos, timeout1, data, cb, false));
+    int handle = ffrt_timer_start(qos, timeout1, data, cb, false);
+    EXPECT_EQ(0, handle);
     ffrt::PollerProxy::Instance()->GetPoller(qos).flag_ = ffrt::EpollStatus::WAKE;
     EXPECT_EQ(1, ffrt_timer_start(qos, timeout2, data, cb, false));
     struct TestData testData {.fd = testFd, .expected = expected};
@@ -255,6 +262,7 @@ HWTEST_F(ffrtIoTest, ffrt_timer_start_succ_short_timeout_flagwake, TestSize.Leve
     ffrt_epoll_ctl(qos, EPOLL_CTL_DEL, testFd, 0, nullptr, nullptr);
     ffrt::wait();
     EXPECT_EQ(1, x);
+    ffrt_timer_stop(qos, handle);
     close(testFd);
 }
 
@@ -271,7 +279,8 @@ HWTEST_F(ffrtIoTest, ffrt_timer_start_succ_long_timeout_flagwake, TestSize.Level
 
     EXPECT_EQ(0, ffrt_timer_start(qos, timeout1, data, cb, false));
     ffrt::PollerProxy::Instance()->GetPoller(qos).flag_ = ffrt::EpollStatus::WAKE;
-    EXPECT_EQ(1, ffrt_timer_start(qos, timeout2, data, cb, false));
+    int handle = ffrt_timer_start(qos, timeout2, data, cb, false);
+    EXPECT_EQ(1, handle);
     struct TestData testData {.fd = testFd, .expected = expected};
     ffrt_epoll_ctl(qos, EPOLL_CTL_ADD, testFd, EPOLLIN, reinterpret_cast<void*>(&testData), testCallBack);
 
@@ -283,6 +292,7 @@ HWTEST_F(ffrtIoTest, ffrt_timer_start_succ_long_timeout_flagwake, TestSize.Level
     ffrt_epoll_ctl(qos, EPOLL_CTL_DEL, testFd, 0, nullptr, nullptr);
     ffrt::wait();
     EXPECT_EQ(1, x);
+    ffrt_timer_stop(qos, handle);
     close(testFd);
 }
 
@@ -303,7 +313,8 @@ HWTEST_F(ffrtIoTest, ffrt_timer_stop_succ_mapfirst_flagwait, TestSize.Level1)
     uint64_t expected = 0xabacadae;
     int testFd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
 
-    EXPECT_EQ(0, ffrt_timer_start(qos, timeout1, data, cb, false));
+    int handle1 = ffrt_timer_start(qos, timeout1, data, cb, false);
+    EXPECT_EQ(0, handle1);
 
     int handle = ffrt_timer_start(qos, timeout2, data, cb, false);
     EXPECT_EQ(1, handle);
@@ -319,6 +330,7 @@ HWTEST_F(ffrtIoTest, ffrt_timer_stop_succ_mapfirst_flagwait, TestSize.Level1)
         }, {}, {});
     ffrt_epoll_ctl(qos, EPOLL_CTL_DEL, testFd, 0, nullptr, nullptr);
     ffrt::wait();
+    ffrt_timer_stop(qos, handle1);
     close(testFd);
 }
 
