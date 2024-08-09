@@ -39,7 +39,7 @@ struct TimeoutFunctionInfo {
     uint64_t gid_;
     std::string label_;
 
-    TimeoutFunctionInfo(size_t qosLevel, int coWorkerCount, int workerId, int sampledTimes
+    TimeoutFunctionInfo(size_t qosLevel, int coWorkerCount, int workerId, int sampledTimes,
         uintptr_t workerTaskType, uint64_t taskId, std::string workerTaskLabel)
         : qosLevel_(qosLevel), coWorkerCount_(coWorkerCount), tid_(workerId), sampledTimes_(sampledTimes),
         type_(workerTaskType) {

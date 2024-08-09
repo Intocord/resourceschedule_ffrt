@@ -237,7 +237,8 @@ void TaskSchTimeoutReport(std::stringstream& ss, std::string processNameStr)
 
 void WorkerMonitor::RecordSymbolAndBacktrace(const TimeoutFunctionInfo& timeoutFunction)
 {
-    int sampleSeconds = (timeoutFunction.sampledTimes_ == 0) ? 1 : timeoutFunction.sampledTimes_ / SAMPLING_TIMES_PER_SEC;
+    int sampleSeconds = (timeoutFunction.sampledTimes_ == 0) ? 1 : timeoutFunction.sampledTimes_ /
+        SAMPLING_TIMES_PER_SEC;
     std::stringstream ss;
     char processName[PROCESS_NAME_BUFFER_LENGTH];
     GetProcessName(processName, PROCESS_NAME_BUFFER_LENGTH);

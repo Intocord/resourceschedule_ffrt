@@ -24,7 +24,7 @@
 #endif
 
 namespace {
-constexpr int PROCESS_NAME_BUFFER_LENGTH = 1024; 
+constexpr int PROCESS_NAME_BUFFER_LENGTH = 1024;
 constexpr uint32_t INVALID_TASK_ID = 0;
 constexpr uint32_t TIME_CONVERT_UNIT = 1000;
 constexpr uint64_t QUEUE_INFO_INITIAL_CAPACITY = 64;
@@ -146,7 +146,7 @@ void QueueMonitor::SendDelayedWorker(TimePoint delay)
     FFRT_COND_DO_ERR(exit_.load(), abortSendTimer_.store(true);
         return;,
         "exit_.load() is true");
-        
+
     we_->tp = delay;
     we_->cb = ([this](WaitEntry* we_) { CheckQueuesStatus(); });
 
@@ -223,7 +223,7 @@ void QueueMonitor::CheckQueuesStatus()
             }
             FFRT_LOGE("%s", ss.str().c_str());
 
-            if(lastReportedTask_[i] != taskId) {
+            if (lastReportedTask_[i] != taskId) {
                 lastReportedTask_[i] = taskId;
                 SerialQueueTimeoutReport(ss, processNameStr);
             }
