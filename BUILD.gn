@@ -57,6 +57,7 @@ config("ffrt_config") {
     "FFRT_OH_TRACE_ENABLE",
     "FFRT_TRACE_LEVEL=1",
     "QOS_FRAME_RTG",
+    "FFRT_SEND_EVENT",
   ]
 
   #ffrt_release_defines = [

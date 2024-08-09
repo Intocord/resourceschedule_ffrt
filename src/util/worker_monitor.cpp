@@ -18,10 +18,13 @@
 #include <iostream>
 #include <fstream>
 #include <regex>
+#include <sstream>
 #ifdef FFRT_OH_TRACE_ENABLE
 #include "backtrace_local.h"
 #endif
-
+#ifdef FFRT_SEND_EVENT
+#include "hisysevent.h"
+#endif
 #include "eu/execute_unit.h"
 #include "eu/worker_manager.h"
 #include "eu/co_routine_factory.h"
@@ -29,16 +32,18 @@
 #include "sched/scheduler.h"
 
 namespace {
+constexpr int HISYSEVENT_TIMEOUT_SEC = 60;
 constexpr int PROCESS_NAME_BUFFER_LENGTH = 1024;
 constexpr int MONITOR_SAMPLING_CYCLE_US = 500 * 1000;
 constexpr int SAMPLING_TIMES_PER_SEC = 1000 * 1000 / MONITOR_SAMPLING_CYCLE_US;
+constexpr int RECORD_TIME_PER_LEVEL = 10;
 constexpr uint64_t TIMEOUT_MEMSHRINK_CYCLE_US = 60 * 1000 * 1000;
 constexpr int RECORD_IPC_INFO_TIME_THRESHOLD = 600;
 constexpr char IPC_STACK_NAME[] = "libipc_core";
 constexpr char TRANSACTION_PATH[] = "/proc/transaction_proc";
 constexpr char CONF_FILEPATH[] = "/etc/ffrt/worker_monitor.conf";
 const std::vector<int> TIMEOUT_RECORD_CYCLE_LIST = {
-    1000 * 1000, 10 * 1000 * 1000, 30 * 1000 * 1000, 60 * 1000 * 1000, 10 * 60 * 1000 * 1000, 30 * 60 * 1000 * 1000
+    1000 * 1000, 60 * 1000 * 1000, 10 * 60 * 1000 * 1000, 30 * 60 * 1000 * 1000
 };
 }
 
@@ -166,7 +171,7 @@ void WorkerMonitor::CheckWorkerStatus()
             return;
         }
     }
-    std::vector<std::pair<int, int>> timeoutFunctions;
+    std::vector<TimeoutFunctionInfo> timeoutFunctions;
     for (int i = 0; i < QoS::MaxNum(); i++) {
         std::shared_lock<std::shared_mutex> lck(workerGroup[i].tgMutex);
         for (auto& thread : workerGroup[i].threads) {
@@ -176,20 +181,19 @@ void WorkerMonitor::CheckWorkerStatus()
                 workerStatus_.erase(worker);
                 continue;
             }
-
-            RecordTimeoutFunctionInfo(worker, workerTask, timeoutFunctions);
+            RecordTimeoutFunctionInfo(workerGroup[i].threads.size(), worker, workerTask, timeoutFunctions);
         }
     }
 
     for (const auto& timeoutFunction : timeoutFunctions) {
-        RecordSymbolAndBacktrace(timeoutFunction.first, timeoutFunction.second);
+        RecordSymbolAndBacktrace(timeoutFunction);
     }
 
     SubmitSamplingTask();
 }
 
-void WorkerMonitor::RecordTimeoutFunctionInfo(WorkerThread* worker, CPUEUTask* workerTask,
-    std::vector<std::pair<int, int>>& timeoutFunctions)
+void WorkerMonitor::RecordTimeoutFunctionInfo(size_t coWorkerCount, WorkerThread* worker, CPUEUTask* workerTask,
+    std::vector<TimeoutFunctionInfo>& timeoutFunctions)
 {
     auto workerIter = workerStatus_.find(worker);
     if (workerIter == workerStatus_.end()) {
@@ -201,8 +205,10 @@ void WorkerMonitor::RecordTimeoutFunctionInfo(WorkerThread* worker, CPUEUTask* w
     if (taskInfo.task_ == workerTask) {
         int taskExecutionTime = ++taskInfo.sampledTimes_ * MONITOR_SAMPLING_CYCLE_US;
         if (taskExecutionTime % TIMEOUT_RECORD_CYCLE_LIST[taskInfo.recordLevel_] == 0) {
-            timeoutFunctions.emplace_back(std::make_pair(worker->Id(), taskInfo.sampledTimes_));
-            if (taskInfo.recordLevel_ < static_cast<int>(TIMEOUT_RECORD_CYCLE_LIST.size()) - 1) {
+            timeoutFunctions.emplace_back(static_cast<int>(worker->GetQos()), coWorkerCount, worker->Id(),
+                taskInfo.sampledTimes_, worker->curTaskType, worker->curTaskGid, worker->curTaskLabel);
+            if (taskInfo.recordLevel_ < static_cast<int>(TIMEOUT_RECORD_CYCLE_LIST.size()) - 1 &&
+                taskInfo.sampledTimes_ % RECORD_TIME_PER_LEVEL == 0) {
                 taskInfo.recordLevel_++;
             }
         }
@@ -216,20 +222,45 @@ void WorkerMonitor::RecordTimeoutFunctionInfo(WorkerThread* worker, CPUEUTask* w
     workerIter->second = TaskTimeoutInfo(workerTask);
 }
 
-void WorkerMonitor::RecordSymbolAndBacktrace(int tid, int sampleTimes)
+void TaskSchTimeoutReport(std::stringstream& ss, std::string processNameStr)
 {
-    int sampleSeconds = (sampleTimes == 0) ? 1 : sampleTimes / SAMPLING_TIMES_PER_SEC;
-    FFRT_LOGW("Tid[%d] function occupies worker for more than [%d]s.", tid, sampleSeconds);
+#ifdef FFRT_SEND_EVENT
+    std::string msg = ss.str();
+    std::string eventName = "TASK_TIMEOUT";
+    time_t cur_time = time(nullptr);
+    std::string sendMsg = std::string((ctime(&cur_time) == nullptr) ? "" : ctime(&cur_time)) + "\n" + msg + "\n";
+    HiSysEventWrite(OHOS::HiviewDFX::HiSysEvent::Domain::FFRT, eventName,
+        OHOS::HiviewDFX::HiSysEvent::EventType::FAULT, "SENARIO", "Task_Sch_Timeout",
+        "PROCESS_NAME", processNameStr, "MSG", sendMsg);
+#endif
+}
+
+void WorkerMonitor::RecordSymbolAndBacktrace(const TimeoutFunctionInfo& timeoutFunction)
+{
+    int sampleSeconds = (timeoutFunction.sampledTimes_ == 0) ? 1 : timeoutFunction.sampledTimes_ / SAMPLING_TIMES_PER_SEC;
+    std::stringstream ss;
+    char processName[PROCESS_NAME_BUFFER_LENGTH];
+    GetProcessName(processName, PROCESS_NAME_BUFFER_LENGTH);
+    std::string processNameStr = std::string(processName);
+    ss << "Task_Sch_Timeout: process name:[" << processNameStr << "], Tid:[" << timeoutFunction.tid_ <<
+        "], Worker QoS Level:[" << timeoutFunction.qosLevel_ << "], Concurrent Worker Count:[" <<
+        timeoutFunction.coWorkerCount_ << "], Task Type:[" << timeoutFunction.type_ << "], Task Name:["
+        << timeoutFunction.label_ << "], Task Id:[" << timeoutFunction.gid_ << "], occupies worker for more than ["
+        << sampleSeconds << "]s";
+    FFRT_LOGW("%s", ss.str().c_str());
 
 #ifdef FFRT_OH_TRACE_ENABLE
     std::string dumpInfo;
-    if (OHOS::HiviewDFX::GetBacktraceStringByTid(dumpInfo, tid, 0, false)) {
+    if (OHOS::HiviewDFX::GetBacktraceStringByTid(dumpInfo, timeoutFunction.tid_, 0, false)) {
         FFRT_LOGW("Backtrace:\n%s", dumpInfo.c_str());
         if (sampleSeconds >= RECORD_IPC_INFO_TIME_THRESHOLD) {
             RecordIpcInfo(dumpInfo);
         }
     }
 #endif
+    if (sampleSeconds == HISYSEVENT_TIMEOUT_SEC) {
+        TaskSchTimeoutReport(ss, processNameStr);
+    }
 }
 
 void WorkerMonitor::RecordIpcInfo(const std::string& dumpInfo)

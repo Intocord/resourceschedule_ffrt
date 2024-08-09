@@ -13,6 +13,7 @@
  * limitations under the License.
  */
 
+
 #include "cpu_worker.h"
 #include "eu/worker_thread.h"
 #include "ffrt_trace.h"
@@ -111,11 +112,13 @@ void CPUWorker::RunTask(ffrt_executor_task_t* curtask, CPUWorker* worker)
     auto ctx = ExecuteCtx::Cur();
     CPUEUTask* task = reinterpret_cast<CPUEUTask*>(curtask);
     worker->curTask = task;
+    worker->curTaskType = task->type;
     switch (curtask->type) {
         case ffrt_normal_task:
         case ffrt_queue_task: {
+            worker->curTaskLabel = task->label;
+            worker->curTaskGid = task->gid;
             ctx->task = task;
-            ctx->lastGid_ = task->gid;
             Run(task);
             ctx->task = nullptr;
             break;
