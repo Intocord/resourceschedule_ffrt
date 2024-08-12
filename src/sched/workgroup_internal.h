@@ -64,7 +64,6 @@ inline struct WorkGroup* WorkgroupCreate(uint64_t interval __attribute__((unused
 inline int WorkgroupClear(struct WorkGroup* wg)
 {
     delete wg;
-    wg = nullptr;
     return 0;
 }
 
