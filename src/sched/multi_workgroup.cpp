@@ -14,11 +14,12 @@
  */
 
 
-#include "workgroup_internal.h"
+
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <mutex>
+#include "workgroup_internal.h"
 #include "dfx/log/ffrt_log_api.h"
 #include "task_client_adapter.h"
 
@@ -101,6 +102,7 @@ int CreateRSWorkGroup(uint64_t interval)
         }
     }
     FFRT_LOGI("[RSWorkGroup] query render_service %{public}d", rs.rtgId);
+    return rs.rtgId;
 }
 
 bool LeaveRSWorkGroup(int tid)
@@ -114,7 +116,7 @@ bool LeaveRSWorkGroup(int tid)
     if (existIndex != -1) {
         rsWorkGroup->tids[existIndex] = -1;
     }
-    FFRT_LOGI("[RSWorkGroup] LeaveRSWorkGroup ,tid:%{public}d,existIndex:%{public}d", tid, existIndex);
+    FFRT_LOGI("[RSWorkGroup] LeaveRSWorkGroup ,tid: %{public}d, existIndex: %{public}d", tid, existIndex);
     return true;
 }
 
@@ -162,7 +164,6 @@ bool JoinWG(int tid)
         }
         return false;
     }
-
     int uid = getuid();
     if (uid == RS_UID) {
         return JoinRSWorkGroup(tid);
@@ -192,8 +193,11 @@ struct WorkGroup* WorkgroupCreate(uint64_t interval)
     int num = 0;
     
     if (uid == RS_UID) {
-        CreateRSWorkGroup(interval);
-        return rsWorkGroup;
+        rtgId = CreateRSWorkGroup(interval);
+        if (rtgId > 0) {
+            return rsWorkGroup;
+        }
+       
     }
 
     if (rtgId < 0) {
