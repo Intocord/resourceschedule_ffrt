@@ -10,7 +10,7 @@
 * distributed under the License is distributed on an "AS IS" BASIS,
 * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 * See the License for the specific language governing permissions and
-* limitations under the License. 
+* limitations under the License.
 */
 
 
@@ -52,7 +52,7 @@ extern "C" {
     void CTC_QueryInterval(int queryItem, IntervalReply& queryRs);
 }
 
-static const std::string TRACE_LIB_PATH_1 = "../libconcurrentsvc.z.so"; 
+static const std::string TRACE_LIB_PATH_1 = "../libconcurrentsvc.z.so";
 static const std::string TRACE_LIB_PATH_2 = "../libconcurrent_task_client.z.so";
 
 class TaskClientAdapter {
@@ -113,7 +113,7 @@ private:
             if (func##Func == nullptr) {                                                        \
                 FFRT_LOGE("load func %s from %s failed", #func, TRACE_LIB_PATH_2.c_str());      \
             }                                                                                   \
-        }                                                                                       
+        }
 
             LOAD_FUNC(AddThreadToRtg);
             LOAD_FUNC(BeginFrameFreq);
@@ -181,17 +181,16 @@ static int AddThreadToRtgAdapter(int tid, int grpId, int prioType = 0)
 #if defined(__aarch64__) || defined(__arm__)
 #define CTC_QUERY_INTERVAL(queryItem, queryRs)                             \
     do {                                                                   \
-        auto func = TaskClientAdapter::Instance()->CTC_QueryIntervalFunc;   \
+        auto func = TaskClientAdapter::Instance()->CTC_QueryIntervalFunc;  \
         if (func != nullptr) {                                             \
             func(queryItem, queryRs);                                      \
         }                                                                  \
-    } while (0)                                                 
+    } while (0)
 #elif defined(__x86_64__)
-#define CTC_QUERY_INTERVAL(queryItem, queryRs)  queryRs.rtgId=1
+#define CTC_QUERY_INTERVAL(queryItem, queryRs)    queryRs.rtgId=1
 #else
 #error "Unsupported architecture"
 #endif
-
+ 
 #endif /* QOS_FRAME_RTG */
 #endif /* __FFRT_TASKCLIENT_ADAPTER_H__ */
-
