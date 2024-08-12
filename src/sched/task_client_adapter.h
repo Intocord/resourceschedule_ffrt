@@ -178,6 +178,7 @@ static int AddThreadToRtgAdapter(int tid, int grpId, int prioType = 0)
     }
     return -1;
 }
+
 #if defined(__aarch64__) || defined(__arm__)
 #define CTC_QUERY_INTERVAL(queryItem, queryRs)                             \
     do {                                                                   \
@@ -192,5 +193,5 @@ static int AddThreadToRtgAdapter(int tid, int grpId, int prioType = 0)
 #error "Unsupported architecture"
 #endif
  
-#endif /* QOS_FRAME_RTG */
+#endif /* QOS_WORKER_FRAME_RTG */
 #endif /* __FFRT_TASKCLIENT_ADAPTER_H__ */
