@@ -195,7 +195,6 @@ struct WorkGroup* WorkgroupCreate(uint64_t interval)
         if (rtgId > 0) {
             return rsWorkGroup;
         }
-       
     }
 
     if (rtgId < 0) {
