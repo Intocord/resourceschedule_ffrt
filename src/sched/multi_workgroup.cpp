@@ -190,7 +190,6 @@ struct WorkGroup* WorkgroupCreate(uint64_t interval)
 {
     int rtgId = -1;
     int uid = getuid();
-    int num = 0;
     
     if (uid == RS_UID) {
         rtgId = CreateRSWorkGroup(interval);
