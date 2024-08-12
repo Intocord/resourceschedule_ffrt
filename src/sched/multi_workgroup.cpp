@@ -13,8 +13,6 @@
  * limitations under the License.
  */
 
-
-
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -22,6 +20,7 @@
 #include "workgroup_internal.h"
 #include "dfx/log/ffrt_log_api.h"
 #include "task_client_adapter.h"
+
 
 #if (defined(QOS_WORKER_FRAME_RTG) || defined(QOS_FRAME_RTG))
 constexpr int HWC_UID = 3039;
