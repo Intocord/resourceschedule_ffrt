@@ -24,7 +24,7 @@
 #include <fcntl.h>
 #include <string>
 
-constexpr int RS_UID = 1003;
+constexpr uid_t RS_UID = 1003;
 constexpr int MAX_WG_THREADS = 32;
 #define MAX_FRAME_BUFFER 6
 #define gettid() syscall(SYS_gettid)

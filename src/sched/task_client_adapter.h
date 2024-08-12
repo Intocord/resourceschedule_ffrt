@@ -192,5 +192,6 @@ static int AddThreadToRtgAdapter(int tid, int grpId, int prioType = 0)
 #error "Unsupported architecture"
 #endif
 
-#endif /* __FFRT_TASKCLIENT_ADAPTER_H__ */
 #endif /* QOS_FRAME_RTG */
+#endif /* __FFRT_TASKCLIENT_ADAPTER_H__ */
+

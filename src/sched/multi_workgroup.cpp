@@ -204,7 +204,7 @@ struct WorkGroup* WorkgroupCreate(uint64_t interval)
         FFRT_LOGE("[WorkGroup] create rtg group %d failed", rtgId);
         return nullptr;
     }
-    FFRT_LOGI("[WorkGroup] create rtg group %{public}d success", rtgId);
+    FFRT_LOGI("[WorkGroup] create rtg group %d success", rtgId);
 
     WorkGroup* wg = nullptr;
     wg = new struct WorkGroup();
@@ -222,7 +222,7 @@ struct WorkGroup* WorkgroupCreate(uint64_t interval)
 
 int WorkgroupClear(struct WorkGroup* wg)
 {
-    int uid = getuid();
+    uid_t uid = getuid();
     if (uid == RS_UID) {
         return DestoryRSWorkGroup();
     }
