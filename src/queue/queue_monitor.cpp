@@ -18,8 +18,13 @@
 #include "util/slab.h"
 #include "sync/sync.h"
 #include "c/ffrt_dump.h"
+#include "internal_inc/osal.h"
+#ifdef FFRT_SEND_EVENT
+#include "hisysevent.h"
+#endif
 
 namespace {
+constexpr int PROCESS_NAME_BUFFER_LENGTH = 1024;
 constexpr uint32_t INVALID_TASK_ID = 0;
 constexpr uint32_t TIME_CONVERT_UNIT = 1000;
 constexpr uint64_t QUEUE_INFO_INITIAL_CAPACITY = 64;
@@ -39,6 +44,7 @@ QueueMonitor::QueueMonitor()
     FFRT_LOGI("queue monitor ctor enter");
     queuesRunningInfo_.reserve(QUEUE_INFO_INITIAL_CAPACITY);
     queuesStructInfo_.reserve(QUEUE_INFO_INITIAL_CAPACITY);
+    lastReportedTask_.reserve(QUEUE_INFO_INITIAL_CAPACITY);
     we_ = new (SimpleAllocator<WaitUntilEntry>::AllocMem()) WaitUntilEntry();
     uint64_t timeout = ffrt_task_timeout_get_threshold() * TIME_CONVERT_UNIT;
     if (timeout < MIN_TIMEOUT_THRESHOLD_US) {
@@ -79,6 +85,7 @@ void QueueMonitor::RegisterQueueId(uint32_t queueId, QueueHandler* queueStruct)
     if (queueId == queuesRunningInfo_.size()) {
         queuesRunningInfo_.emplace_back(std::make_pair(INVALID_TASK_ID, std::chrono::steady_clock::now()));
         queuesStructInfo_.emplace_back(queueStruct);
+        lastReportedTask_.emplace_back(INVALID_TASK_ID);
         FFRT_LOGD("queue registration in monitor gid=%u in turn succ", queueId);
         return;
     }
@@ -88,6 +95,7 @@ void QueueMonitor::RegisterQueueId(uint32_t queueId, QueueHandler* queueStruct)
         for (uint32_t i = queuesRunningInfo_.size(); i <= queueId; ++i) {
             queuesRunningInfo_.emplace_back(std::make_pair(INVALID_TASK_ID, std::chrono::steady_clock::now()));
             queuesStructInfo_.emplace_back(nullptr);
+            lastReportedTask_.emplace_back(INVALID_TASK_ID);
         }
         queuesStructInfo_[queueId] = queueStruct;
     }
@@ -111,6 +119,7 @@ void QueueMonitor::ResetQueueStruct(uint32_t queueId)
     FFRT_COND_DO_ERR((queuesStructInfo_.size() <= queueId), return,
         "ResetQueueStruct queueId=%u access violation, StructInfo_.size=%u", queueId, queuesStructInfo_.size());
     queuesStructInfo_[queueId] = nullptr;
+    lastReportedTask_[queueId] = INVALID_TASK_ID;
 }
 
 void QueueMonitor::UpdateQueueInfo(uint32_t queueId, const uint64_t &taskId)
@@ -132,6 +141,7 @@ uint64_t QueueMonitor::QueryQueueStatus(uint32_t queueId)
         "QueryQueueStatus queueId=%u access violation, RunningInfo_.size=%u", queueId, queuesRunningInfo_.size());
     return queuesRunningInfo_[queueId].first;
 }
+
 
 void QueueMonitor::SendDelayedWorker(TimePoint delay)
 {
@@ -159,6 +169,18 @@ void QueueMonitor::ResetTaskTimestampAfterWarning(uint32_t queueId, const uint64
     }
 }
 
+void SerialQueueTimeoutReport(std::stringstream& ss, std::string& processNameStr)
+{
+#ifdef FFRT_SEND_EVENT
+    std::string msg = ss.str();
+    std::string eventName = "TASK_TIMEOUT";
+    time_t cur_time = time(nullptr);
+    std::string sendMsg = std::string((ctime(&cur_time) == nullptr) ? "" : ctime(&cur_time)) + "\n" + msg + "\n";
+    HiSysEventWrite(OHOS::HiviewDFX::HiSysEvent::Domain::FFRT, eventName,
+        OHOS::HiviewDFX::HiSysEvent::EventType::FAULT, "SENARIO", "Serial_Queue_Timeout",
+        "PROCESS_NAME", processNameStr, "MSG", sendMsg);
+#endif
+}
 void QueueMonitor::CheckQueuesStatus()
 {
     {
@@ -193,13 +215,20 @@ void QueueMonitor::CheckQueuesStatus()
 
         if (taskTimestamp < startThreshold) {
             std::stringstream ss;
-            ss << "SERIAL_TASK_TIMEOUT: serial queue qid=" << i << ", serial task gid=" << taskId << " execution " <<
-                timeoutUs_ << " us.";
+            char processName[PROCESS_NAME_BUFFER_LENGTH];
+            GetProcessName(processName, PROCESS_NAME_BUFFER_LENGTH);
+            std::string processNameStr = std::string(processName);
+            ss << "Serial_Queue_Timeout, process name:[" << processNameStr << "], serial queue qid:[" << i
+                << "], serial task gid:[" << taskId << "], execution:[" << timeoutUs_ << "] us.";
             if (queuesStructInfo_[i] != nullptr) {
                 ss << queuesStructInfo_[i]->GetDfxInfo();
             }
             FFRT_LOGE("%s", ss.str().c_str());
 
+            if (lastReportedTask_[i] != taskId) {
+                lastReportedTask_[i] = taskId;
+                SerialQueueTimeoutReport(ss, processNameStr);
+            }
             ffrt_task_timeout_cb func = ffrt_task_timeout_get_cb();
             if (func) {
                 func(taskId, ss.str().c_str(), ss.str().size());
