@@ -24,7 +24,7 @@
 #include <fcntl.h>
 #include <string>
 
-constexpr int RS_UID = 1003;
+constexpr uid_t RS_UID = 1003;
 constexpr int MAX_WG_THREADS = 32;
 #define MAX_FRAME_BUFFER 6
 #define gettid() syscall(SYS_gettid)
@@ -64,7 +64,6 @@ inline struct WorkGroup* WorkgroupCreate(uint64_t interval __attribute__((unused
 inline int WorkgroupClear(struct WorkGroup* wg)
 {
     delete wg;
-    wg = nullptr;
     return 0;
 }
 

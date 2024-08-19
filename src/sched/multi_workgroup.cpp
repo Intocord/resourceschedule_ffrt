@@ -13,14 +13,14 @@
  * limitations under the License.
  */
 
-
-#include "workgroup_internal.h"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <mutex>
+#include "workgroup_internal.h"
 #include "dfx/log/ffrt_log_api.h"
 #include "task_client_adapter.h"
+
 
 #if (defined(QOS_WORKER_FRAME_RTG) || defined(QOS_FRAME_RTG))
 constexpr int HWC_UID = 3039;
@@ -29,7 +29,7 @@ constexpr int RS_RTG_ID = 10;
 
 namespace ffrt {
 static int wgId = -1;
-static WorkGroup *rsWorkGroup = nullptr;
+static WorkGroup* rsWorkGroup = nullptr;
 static int wgCount = 0;
 static std::mutex wgLock;
 
@@ -65,25 +65,20 @@ bool InsertThreadInWorkGroup(WorkGroup *workGroup, int tid)
 {
     if (workGroup == nullptr) {
         FFRT_LOGE("[RSWorkGroup] join thread %{public}d into workGroup failed, workGroup is null", tid);
-        return -1;
+        return false;
     }
-    int targetIndex = -1;
     for (int i = 0; i < MAX_WG_THREADS; i++) {
         if (workGroup->tids[i] == -1) {
             workGroup->tids[i] = tid;
-            targetIndex = i;
             return true;
         }
     }
-    if (targetIndex == -1) {
-        FFRT_LOGE("[RSWorkGroup] join thread %{public}d into RSWorkGroup failed, max_thread_num: %{public}d",
-            tid, MAX_WG_THREADS);
-        return false;
-    }
-    return true;
+    FFRT_LOGE("[RSWorkGroup] join thread %{public}d into RSWorkGroup failed, max_thread_num: %{public}d",
+        tid, MAX_WG_THREADS);
+    return false;
 }
 
-void CreateRSWorkGroup(uint64_t interval)
+int CreateRSWorkGroup(uint64_t interval)
 {
     IntervalReply rs;
     rs.rtgId = -1;
@@ -96,14 +91,17 @@ void CreateRSWorkGroup(uint64_t interval)
                 rsWorkGroup = new struct WorkGroup();
                 if (rsWorkGroup == nullptr) {
                     FFRT_LOGE("[RSWorkGroup] rsWorkGroup malloc failed!");
-                    return;
+                    return -1;
                 }
                 WorkgroupInit(rsWorkGroup, interval, rs.rtgId);
                 wgCount++;
             }
+        } else {
+            rs.rtgId = rsWorkGroup->rtgId;
         }
     }
     FFRT_LOGI("[RSWorkGroup] query render_service %{public}d", rs.rtgId);
+    return rs.rtgId;
 }
 
 bool LeaveRSWorkGroup(int tid)
@@ -117,7 +115,7 @@ bool LeaveRSWorkGroup(int tid)
     if (existIndex != -1) {
         rsWorkGroup->tids[existIndex] = -1;
     }
-    FFRT_LOGI("[RSWorkGroup] LeaveRSWorkGroup ,tid:%{public}d,existIndex:%{public}d", tid, existIndex);
+    FFRT_LOGI("[RSWorkGroup] LeaveRSWorkGroup ,tid: %{public}d, existIndex: %{public}d", tid, existIndex);
     return true;
 }
 
@@ -165,7 +163,6 @@ bool JoinWG(int tid)
         }
         return false;
     }
-
     int uid = getuid();
     if (uid == RS_UID) {
         return JoinRSWorkGroup(tid);
@@ -192,18 +189,18 @@ struct WorkGroup* WorkgroupCreate(uint64_t interval)
 {
     int rtgId = -1;
     int uid = getuid();
-    int num = 0;
-    
     if (uid == RS_UID) {
-        CreateRSWorkGroup(interval);
-        return rsWorkGroup;
+        rtgId = CreateRSWorkGroup(interval);
+        if (rtgId > 0) {
+            return rsWorkGroup;
+        }
     }
 
     if (rtgId < 0) {
         FFRT_LOGE("[WorkGroup] create rtg group %d failed", rtgId);
         return nullptr;
     }
-    FFRT_LOGI("[WorkGroup] create rtg group %{public}d success", rtgId);
+    FFRT_LOGI("[WorkGroup] create rtg group %d success", rtgId);
 
     WorkGroup* wg = nullptr;
     wg = new struct WorkGroup();
@@ -221,7 +218,7 @@ struct WorkGroup* WorkgroupCreate(uint64_t interval)
 
 int WorkgroupClear(struct WorkGroup* wg)
 {
-    int uid = getuid();
+    uid_t uid = getuid();
     if (uid == RS_UID) {
         return DestoryRSWorkGroup();
     }
@@ -230,15 +227,12 @@ int WorkgroupClear(struct WorkGroup* wg)
         FFRT_LOGE("[WorkGroup] input workgroup is null");
         return 0;
     }
-    int ret = -1;
-    if (uid != RS_UID) {
-        ret = DestroyRtgGrpAdapter(wg->rtgId);
-        if (ret != 0) {
-            FFRT_LOGE("[WorkGroup] destroy rtg group failed");
-        } else {
-            std::lock_guard<std::mutex> lck(wgLock);
-            wgCount--;
-        }
+    int ret = DestroyRtgGrpAdapter(wg->rtgId);
+    if (ret != 0) {
+        FFRT_LOGE("[WorkGroup] destroy rtg group failed");
+    } else {
+        std::lock_guard<std::mutex> lck(wgLock);
+        wgCount--;
     }
     delete wg;
     wg = nullptr;

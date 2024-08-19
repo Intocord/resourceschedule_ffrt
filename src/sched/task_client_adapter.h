@@ -10,7 +10,7 @@
 * distributed under the License is distributed on an "AS IS" BASIS,
 * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 * See the License for the specific language governing permissions and
-* limitations under the License. 
+* limitations under the License.
 */
 
 
@@ -19,11 +19,10 @@
 
 #include <atomic>
 #include <chrono>
+#include <dlfcn.h>
 #include "internal_inc/osal.h"
 #include "dfx/log/ffrt_log_api.h"
-#ifdef FFRT_OH_TRACE_ENABLE
-#include <dlfcn.h>
-#endif
+
 
 #if (defined(QOS_WORKER_FRAME_RTG) || defined(QOS_FRAME_RTG))
 
@@ -53,8 +52,8 @@ extern "C" {
     void CTC_QueryInterval(int queryItem, IntervalReply& queryRs);
 }
 
-static const std::string TRACE_LIB_PATH_1 = "/system/lib64/libconcurrentsvc.z.so"; 
-static const std::string TRACE_LIB_PATH_2 = "/system/lib64/libconcurrent_task_client.z.so";
+static const std::string TRACE_LIB_PATH_1 = "libconcurrentsvc.z.so";
+static const std::string TRACE_LIB_PATH_2 = "libconcurrent_task_client.z.so";
 
 class TaskClientAdapter {
 public:
@@ -113,9 +112,8 @@ private:
             func##Func = reinterpret_cast<func##Type>(dlsym(handle_2, #func));                  \
             if (func##Func == nullptr) {                                                        \
                 FFRT_LOGE("load func %s from %s failed", #func, TRACE_LIB_PATH_2.c_str());      \
-                return;                                                                         \
             }                                                                                   \
-        }                                                                                       
+        }
 
             LOAD_FUNC(AddThreadToRtg);
             LOAD_FUNC(BeginFrameFreq);
@@ -183,11 +181,11 @@ static int AddThreadToRtgAdapter(int tid, int grpId, int prioType = 0)
 
 #define CTC_QUERY_INTERVAL(queryItem, queryRs)                             \
     do {                                                                   \
-        auto func = TaskClientAdapter::Instance()->CTC_QueryIntervalFunc;   \
+        auto func = TaskClientAdapter::Instance()->CTC_QueryIntervalFunc;  \
         if (func != nullptr) {                                             \
             func(queryItem, queryRs);                                      \
         }                                                                  \
-    } while (0)                                                 
-
+    } while (0)
+ 
+#endif /* QOS_WORKER_FRAME_RTG */
 #endif /* __FFRT_TASKCLIENT_ADAPTER_H__ */
-#endif /* QOS_FRAME_RTG */
