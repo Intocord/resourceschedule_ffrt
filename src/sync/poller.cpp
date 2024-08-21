@@ -108,7 +108,7 @@ int Poller::FetchCachedEventAndDoUnmask(EventVec& cachedEventsVec, struct epoll_
 {
     std::unordered_map<int, int> seenFd;
     int fdCnt = 0;
-    for (int i = 0; i < cachedEventsVec.size(); i++) {
+    for (size_t i = 0; i < cachedEventsVec.size(); i++) {
         auto eventInfo = cachedEventsVec[i];
         int currFd = eventInfo.data.fd;
         // check if seen
@@ -170,7 +170,7 @@ int Poller::WaitFdEvent(struct epoll_event* eventsVec, int maxevents, int timeou
 
     int nfds = 0;
     if (ThreadWaitMode(task)) {
-        std::unique_lock<std::mutex> lck(task->lock);
+        std::unique_lock<std::mutex> lck(task->mutex_);
         m_mapMutex.lock();
         int cachedNfds = FetchCachedEventAndDoUnmask(task, eventsVec);
         if (cachedNfds > 0) {
@@ -264,7 +264,7 @@ namespace {
 void WakeTask(CPUEUTask* task)
 {
     if (ThreadNotifyMode(task)) {
-        std::unique_lock<std::mutex> lck(task->lock);
+        std::unique_lock<std::mutex> lck(task->mutex_);
         if (BlockThread(task)) {
             task->blockType = BlockType::BLOCK_COROUTINE;
         }
@@ -298,7 +298,7 @@ void CopyEventsInfoToConsumer(SyncData& taskInfo, EventVec& cachedEventsVec)
 
 void Poller::CacheEventsAndDoMask(CPUEUTask* task, EventVec& eventVec) noexcept
 {
-    for (int i = 0; i < eventVec.size(); i++) {
+    for (size_t i = 0; i < eventVec.size(); i++) {
         int currFd = eventVec[i].data.fd;
         struct epoll_event maskEv;
         maskEv.events = 0;
@@ -474,8 +474,11 @@ void Poller::ExecuteTimerCb(TimePoint timer) noexcept
         }
         if (data.repeat) {
             std::lock_guard lock(timerMutex_);
-            executedHandle_.erase(data.handle);
-            RegisterTimerImpl(data);
+            auto iter = executedHandle_.find(data.handle);
+            if (iter != executedHandle_.end()) {
+                executedHandle_.erase(data.handle);
+                RegisterTimerImpl(data);
+            }
         }
     }
 }

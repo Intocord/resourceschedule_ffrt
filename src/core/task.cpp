@@ -26,6 +26,7 @@
 #include "eu/osattr_manager.h"
 #include "eu/worker_thread.h"
 #include "dfx/log/ffrt_log_api.h"
+#include "dfx/trace_record/ffrt_trace_record.h"
 #include "dfx/watchdog/watchdog_util.h"
 #include "eu/func_manager.h"
 #include "util/ffrt_facade.h"
@@ -74,7 +75,7 @@ void CreateDelayDeps(
 {
     // setting dependences is not supportted for delayed task
     if (unlikely(((in_deps != nullptr) && (in_deps->len != 0)) || ((out_deps != nullptr) && (out_deps->len != 0)))) {
-        FFRT_LOGE("delayed task not support dependence, in_deps/out_deps ignored.");
+        FFRT_LOGE("delayed task do not support dependence, in_deps/out_deps ignored.");
     }
 
     // delay task
@@ -120,7 +121,7 @@ API_ATTRIBUTE((visibility("default")))
 void ffrt_task_attr_set_name(ffrt_task_attr_t *attr, const char *name)
 {
     if (unlikely(!attr || !name)) {
-        FFRT_LOGE("attr or name not valid");
+        FFRT_LOGE("invalid attr or name");
         return;
     }
     (reinterpret_cast<ffrt::task_attr_private *>(attr))->name_ = name;
@@ -331,23 +332,23 @@ ffrt_task_handle_t ffrt_submit_h_base(ffrt_function_header_t *f, const ffrt_deps
 }
 
 API_ATTRIBUTE((visibility("default")))
-void ffrt_task_handle_inc_ref(ffrt_task_handle_t handle)
+uint32_t ffrt_task_handle_inc_ref(ffrt_task_handle_t handle)
 {
     if (handle == nullptr) {
         FFRT_LOGE("input task handle is invalid");
-        return;
+        return -1;
     }
-    static_cast<ffrt::CPUEUTask*>(handle)->IncDeleteRef();
+    return static_cast<ffrt::CPUEUTask*>(handle)->IncDeleteRef();
 }
 
 API_ATTRIBUTE((visibility("default")))
-void ffrt_task_handle_dec_ref(ffrt_task_handle_t handle)
+uint32_t ffrt_task_handle_dec_ref(ffrt_task_handle_t handle)
 {
     if (handle == nullptr) {
         FFRT_LOGE("input task handle is invalid");
-        return;
+        return -1;
     }
-    static_cast<ffrt::CPUEUTask*>(handle)->DecDeleteRef();
+    return static_cast<ffrt::CPUEUTask*>(handle)->DecDeleteRef();
 }
 
 API_ATTRIBUTE((visibility("default")))
@@ -536,7 +537,7 @@ int ffrt_skip(ffrt_task_handle_t handle)
         __ATOMIC_RELAXED)) {
         return 0;
     }
-    FFRT_LOGW("skip task [%lu] faild, because the task is doing now or has finished.", task->gid);
+    FFRT_LOGW("skip task [%lu] failed, because the task is executing now or has finished.", task->gid);
     return 1;
 }
 
@@ -552,7 +553,7 @@ void ffrt_executor_task_submit(ffrt_executor_task_t* task, const ffrt_task_attr_
         ffrt::FFRTFacade::GetDMInstance().onSubmitUV(task, p);
         return;
     }
-    FFRT_LOGE("uv function not supports delay");
+    FFRT_LOGE("uv function does not support delay");
 }
 
 API_ATTRIBUTE((visibility("default")))
@@ -574,7 +575,11 @@ int ffrt_executor_task_cancel(ffrt_executor_task_t* task, const ffrt_qos_t qos)
     ffrt::LinkedList* node = reinterpret_cast<ffrt::LinkedList *>(&task->wq);
     ffrt::FFRTFacade::GetDMInstance();
     ffrt::FFRTScheduler* sch = ffrt::FFRTScheduler::Instance();
-    return static_cast<int>(sch->RemoveNode(node, _qos));
+    bool ret = sch->RemoveNode(node, _qos);
+    if (ret) {
+        ffrt::FFRTTraceRecord::TaskCancel<ffrt_uv_task>(qos);
+    }
+    return static_cast<int>(ret);
 }
 
 API_ATTRIBUTE((visibility("default")))
@@ -635,6 +640,17 @@ pthread_t ffrt_task_get_tid(void* task_handle)
 
     auto task = reinterpret_cast<ffrt::CPUEUTask*>(task_handle);
     return task->runningTid.load();
+}
+
+API_ATTRIBUTE((visibility("default")))
+uint64_t ffrt_get_cur_cached_task_id()
+{
+    uint64_t gid = ffrt_this_task_get_id();
+    if (gid == 0) {
+        return ffrt::ExecuteCtx::Cur()->lastGid_;
+    }
+
+    return gid;
 }
 #ifdef __cplusplus
 }

@@ -45,6 +45,7 @@ void WaitQueue::ThreadWait(WaitUntilEntry* wn, mutexPrivate* lk, bool legacyMode
     }
     lk->lock();
 }
+
 bool WaitQueue::ThreadWaitUntil(WaitUntilEntry* wn, mutexPrivate* lk,
     const TimePoint& tp, bool legacyMode, CPUEUTask* task)
 {
@@ -62,6 +63,11 @@ bool WaitQueue::ThreadWaitUntil(WaitUntilEntry* wn, mutexPrivate* lk,
         if (wn->cv.wait_until(nl, tp) == std::cv_status::timeout) {
             ret = true;
         }
+    }
+    if (ret) { // only timeout scenarios need to remove wn
+        wqlock.lock();
+        remove(wn);
+        wqlock.unlock();
     }
     lk->lock();
     return ret;
@@ -128,7 +134,7 @@ bool WaitQueue::SuspendAndWaitUntil(mutexPrivate* lk, const TimePoint& tp) noexc
         if (!WeTimeoutProc(this, wue)) {
             return;
         }
-        FFRT_LOGD("task(%d) timeout out", task->gid);
+        FFRT_LOGD("task(%d) time is up", task->gid);
         CoRoutineFactory::CoWakeFunc(task, true);
     });
     FFRT_BLOCK_TRACER(task->gid, cnt);
