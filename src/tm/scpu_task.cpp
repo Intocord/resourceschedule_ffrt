@@ -75,7 +75,7 @@ void SCPUEUTask::DecChildRef()
     if (!parent->IsRoot() && parent->status == TaskStatus::RELEASED && parent->childRefCnt == 0) {
         FFRT_LOGD("free CPUEUTask:%s gid=%lu", parent->label.c_str(), parent->gid);
         lck.unlock();
-        parent->DecDeleteRef();
+        (void)parent->DecDeleteRef();
         return;
     }
     if (parent->denpenceStatus != Denpence::CALL_DEPENCE) {
@@ -126,7 +126,7 @@ void SCPUEUTask::RecycleTask()
     if (childRefCnt == 0) {
         FFRT_LOGD("free SCPUEUTask:%s gid=%lu", label.c_str(), gid);
         lck.unlock();
-        DecDeleteRef();
+        (void)DecDeleteRef();
         return;
     } else {
         status = TaskStatus::RELEASED;

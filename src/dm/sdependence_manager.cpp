@@ -120,7 +120,7 @@ void SDependenceManager::onSubmit(bool has_handle, ffrt_task_handle_t &handle, f
     }
 #endif
     if (has_handle) {
-        task->IncDeleteRef();
+        (void)task->IncDeleteRef();
         handle = static_cast<ffrt_task_handle_t>(task);
         outsNoDup.push_back(handle); // handle作为任务的输出signature
     }
@@ -304,7 +304,7 @@ void SDependenceManager::onTaskDone(CPUEUTask* task)
             in->onConsumed(sTask);
         }
         for (auto in : std::as_const(sTask->in_handles)) {
-            in->DecDeleteRef();
+            (void)in->DecDeleteRef();
         }
         // VersionCtx recycling
         Entity::Instance()->RecycleVersion();

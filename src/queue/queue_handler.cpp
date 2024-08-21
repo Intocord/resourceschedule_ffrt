@@ -43,7 +43,7 @@ QueueHandler::QueueHandler(const char* name, const ffrt_queue_attr_t* attr, cons
     // callback reference counting is to ensure life cycle
     if (timeout_ > 0 && timeoutCb_ != nullptr) {
         QueueTask* cbTask = GetQueueTaskByFuncStorageOffset(timeoutCb_);
-        cbTask->IncDeleteRef();
+        (void)cbTask->IncDeleteRef();
     }
 
     queue_ = CreateQueue(type, attr);
@@ -80,7 +80,7 @@ QueueHandler::~QueueHandler()
 
         if (timeoutCb_ != nullptr) {
             QueueTask* cbTask = GetQueueTaskByFuncStorageOffset(timeoutCb_);
-            cbTask->DecDeleteRef();
+            (void)cbTask->DecDeleteRef();
         }
     }
     FFRT_LOGI("destruct %s leave", name_.c_str());
@@ -225,7 +225,7 @@ void QueueHandler::Dispatch(QueueTask* inTask)
                 Deliver();
             }
         }
-        task->DecDeleteRef();
+        (void)task->DecDeleteRef();
     }
 }
 
@@ -267,7 +267,7 @@ void QueueHandler::SetTimeoutMonitor(QueueTask* task)
         return;
     }
 
-    task->IncDeleteRef();
+    (void)task->IncDeleteRef();
     WaitUntilEntry* we = new (SimpleAllocator<WaitUntilEntry>::AllocMem()) WaitUntilEntry();
     // set delayed worker callback
     we->cb = ([this, task](WaitEntry* we) {
@@ -275,7 +275,7 @@ void QueueHandler::SetTimeoutMonitor(QueueTask* task)
             RunTimeOutCallback(task);
         }
         delayedCbCnt_.fetch_sub(1);
-        task->DecDeleteRef();
+        (void)task->DecDeleteRef();
         SimpleAllocator<WaitUntilEntry>::FreeMem(static_cast<WaitUntilEntry*>(we));
     });
 
@@ -285,7 +285,7 @@ void QueueHandler::SetTimeoutMonitor(QueueTask* task)
     we->tp = std::chrono::time_point_cast<std::chrono::steady_clock::duration>(now + timeout);
 
     if (!DelayedWakeup(we->tp, we, we->cb)) {
-        task->DecDeleteRef();
+        (void)task->DecDeleteRef();
         SimpleAllocator<WaitUntilEntry>::FreeMem(we);
         FFRT_LOGW("failed to set watchdog for task gid=%llu in %s with timeout [%llu us] ", task->gid,
             name_.c_str(), timeout_);

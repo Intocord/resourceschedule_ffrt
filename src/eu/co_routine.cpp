@@ -239,9 +239,9 @@ static inline void CoStartEntry(void* arg)
         case ffrt_queue_task: {
             QueueTask* sTask = reinterpret_cast<QueueTask*>(task);
             // Before the batch execution is complete, head node cannot be released.
-            sTask->IncDeleteRef();
+            (void)sTask->IncDeleteRef();
             sTask->Execute();
-            sTask->DecDeleteRef();
+            (void)sTask->DecDeleteRef();
             break;
         }
         default: {

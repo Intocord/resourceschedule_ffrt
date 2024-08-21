@@ -354,7 +354,7 @@ uint32_t ffrt_task_handle_dec_ref(ffrt_task_handle_t handle)
 API_ATTRIBUTE((visibility("default")))
 void ffrt_task_handle_destroy(ffrt_task_handle_t handle)
 {
-    ffrt_task_handle_dec_ref(handle);
+    (void)ffrt_task_handle_dec_ref(handle);
 }
 
 // wait
