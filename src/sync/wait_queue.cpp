@@ -13,6 +13,7 @@
  * limitations under the License.
  */
 
+
 #include "wait_queue.h"
 #include "sched/execute_ctx.h"
 #include "eu/co_routine.h"
@@ -42,11 +43,9 @@ void WaitQueue::ThreadWait(WaitUntilEntry* wn, mutexPrivate* lk, bool legacyMode
         lk->unlock();
         wn->cv.wait(nl);
     }
-    wqlock.lock();
-    remove(wn);
-    wqlock.unlock();
     lk->lock();
 }
+
 bool WaitQueue::ThreadWaitUntil(WaitUntilEntry* wn, mutexPrivate* lk,
     const TimePoint& tp, bool legacyMode, CPUEUTask* task)
 {
@@ -65,9 +64,11 @@ bool WaitQueue::ThreadWaitUntil(WaitUntilEntry* wn, mutexPrivate* lk,
             ret = true;
         }
     }
-    wqlock.lock();
-    remove(wn);
-    wqlock.unlock();
+    if (ret) { // only timeout scenarios need to remove wn
+        wqlock.lock();
+        remove(wn);
+        wqlock.unlock();
+    }
     lk->lock();
     return ret;
 }
@@ -133,7 +134,7 @@ bool WaitQueue::SuspendAndWaitUntil(mutexPrivate* lk, const TimePoint& tp) noexc
         if (!WeTimeoutProc(this, wue)) {
             return;
         }
-        FFRT_LOGD("task(%d) timeout out", task->gid);
+        FFRT_LOGD("task(%d) time is up", task->gid);
         CoRoutineFactory::CoWakeFunc(task, true);
     });
     FFRT_BLOCK_TRACER(task->gid, cnt);
