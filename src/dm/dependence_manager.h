@@ -66,8 +66,9 @@ inline void InsDedup(std::vector<CPUEUTask*> &in_handles, std::vector<const void
     for (uint32_t i = 0; i < ins->len; i++) {
         if (std::find(outsNoDup.begin(), outsNoDup.end(), ins->items[i].ptr) == outsNoDup.end()) {
             if ((ins->items[i].type) == ffrt_dependence_task) {
-                ((ffrt::CPUEUTask*)(ins->items[i].ptr))->IncDeleteRef();
-                in_handles.emplace_back((ffrt::CPUEUTask*)(ins->items[i].ptr));
+                ffrt::CPUEUTask* task = static_cast<ffrt::CPUEUTask*>(ins->items[i].ptr);
+                task->IncDeleteRef();
+                in_handles.emplace_back(task);
             }
             insNoDup.push_back(ins->items[i].ptr);
         }
