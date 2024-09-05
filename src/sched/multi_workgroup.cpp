@@ -138,6 +138,7 @@ bool JoinRSWorkGroup(int tid)
             return false;
         }
     }
+    
     return true;
 }
 
@@ -147,7 +148,6 @@ bool DestoryRSWorkGroup()
     if (rsWorkGroup != nullptr) {
         delete rsWorkGroup;
         rsWorkGroup = nullptr;
-        wgId = -1;
         return true;
     }
     return false;
@@ -172,7 +172,7 @@ bool JoinWG(int tid)
     return true;
 }
 
-void WorkgroupStartInterval(struct Workgroup* wg)
+void WorkgroupStartInterval(struct WorkGroup* wg)
 {
     if (wg == nullptr) {
         FFRT_LOGE("[WorkGroup] input workgroup is null");
@@ -191,7 +191,7 @@ void WorkgroupStartInterval(struct Workgroup* wg)
     }
 }
 
-void WorkgroupStopInterval(struct Workgroup* wg)
+void WorkgroupStopInterval(struct WorkGroup* wg)
 {
     if (wg == nullptr) {
         FFRT_LOGE("[WorkGroup] input workgroup is null");
@@ -211,7 +211,7 @@ void WorkgroupStopInterval(struct Workgroup* wg)
     }
 }
 
-static void WorkgroupInit(struct Workgroup* wg, uint64_t interval, int rtgId)
+static void WorkgroupInit(struct WorkGroup* wg, uint64_t interval, int rtgId)
 {
     wg->started = false;
     wg->interval = interval;
@@ -223,7 +223,7 @@ static void WorkgroupInit(struct Workgroup* wg, uint64_t interval, int rtgId)
     }
 }
 
-struct Workgroup* WorkgroupCreate(uint64_t interval)
+struct WorkGroup* WorkgroupCreate(uint64_t interval)
 {
     IntervalReply rs;
     rs.rtgId = -1;
@@ -247,7 +247,7 @@ struct Workgroup* WorkgroupCreate(uint64_t interval)
     }
     FFRT_LOGI("[WorkGroup] create rtg group %d success", rtgId);
 
-    Workgroup* wg = nullptr;
+    WorkGroup* wg = nullptr;
     wg = new struct Workgroup();
     if (wg == nullptr) {
         FFRT_LOGE("[WorkGroup] workgroup malloc failed!");
@@ -261,7 +261,7 @@ struct Workgroup* WorkgroupCreate(uint64_t interval)
     return wg;
 }
 
-void WorkgroupJoin(struct Workgroup* wg, int tid)
+void WorkgroupJoin(struct WorkGroup* wg, int tid)
 {
     if (wg == nullptr) {
         FFRT_LOGE("[WorkGroup] input workgroup is null");
@@ -274,7 +274,7 @@ void WorkgroupJoin(struct Workgroup* wg, int tid)
     }
 }
 
-int WorkgroupClear(struct Workgroup* wg)
+int WorkgroupClear(struct WorkGroup* wg)
 {
     if (wg == nullptr) {
         FFRT_LOGE("[WorkGroup] input workgroup is null");
@@ -297,8 +297,5 @@ int WorkgroupClear(struct Workgroup* wg)
     wg = nullptr;
     return ret;
 }
-}
 #endif /* QOS_FRAME_RTG */
 }
-
-#endif
