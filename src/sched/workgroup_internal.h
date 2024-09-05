@@ -60,7 +60,9 @@ WorkGroup* CreateRSWorkGroup(uint64_t interval);
 bool JoinRSWorkGroup(int tid);
 bool LeaveRSWorkGroup(int tid);
 bool DestroyRSWorkGroup();
-#endif
+
+#else
+
 inline void WorkgroupStartInterval(struct WorkGroup* wg)
 {
     if (wg->started) {
