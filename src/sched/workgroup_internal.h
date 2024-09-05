@@ -46,7 +46,7 @@ struct WorkGroup {
     WgType type;
 };
 
-#if defined (QOS_FRAME_RTG)
+#if defined(QOS_FRAME_RTG)
 struct WorkGroup* WorkgroupCreate(uint64_t interval);
 void WorkgroupStartInterval(struct WorkGroup* wg);
 void WorkgroupStopInterval(struct WorkGroup* wg);
