@@ -75,8 +75,7 @@ bool InsertThreadInWorkGroup(WorkGroup *workGroup, int tid)
             return true;
         }
     }
-    FFRT_LOGE("[RSWorkGroup] join thread %{public}d into RSWorkGroup failed, max_thread_num: %{public}d",
-            tid, MAX_WG_THREADS);
+    FFRT_LOGE("[RSWorkGroup] join thread %{public}d into RSWorkGroup failed", tid);
     return false;
 }
 

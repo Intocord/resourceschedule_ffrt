@@ -190,7 +190,10 @@ static int AddThreadToRtgAdapter(int tid, int grpId, int prioType = 0)
         }                                                                  \
     } while (0)                                                 
 #elif defined(__x86_64__)
-#define CTC_QUERY_INTERVAL(queryItem, queryRs)  queryRs.rtgId = 1
+#define CTC_QUERY_INTERVAL(queryItem, queryRs)                             \
+    do {                                                                   \
+        queryRs.rtgId = 1;                                                 \
+    } while (0)
 #else
 #error "unsupported architecture"
 #endif

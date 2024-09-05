@@ -81,8 +81,8 @@ inline struct WorkGroup* WorkgroupCreate(uint64_t interval __attribute__((unused
 {
 #ifdef QOS_WORKER_FRAME_RTG
     int uid = getuid();
-    if(uid == RS_UID) {
-      return CreateRSWorkGroup(interval);
+    if (uid == RS_UID) {
+        return CreateRSWorkGroup(interval);
     }
 #endif
     struct WorkGroup* wg = new (std::nothrow) struct Workgroup();
@@ -102,7 +102,7 @@ inline int WorkgroupClear(struct WorkGroup* wg)
 {
 #ifdef QOS_WORKER_FRAME_RTG
     int uid = getuid();
-    if(uid == RS_UID) {
+    if (uid == RS_UID) {
         return DestroyRSWorkGroup();
     }
 #endif
@@ -115,7 +115,7 @@ inline bool JoinWG(int tid)
 {
 #ifdef QOS_WORKER_FRAME_RTG
     int uid = getuid();
-    if(uid == RS_UID) {
+    if (uid == RS_UID) {
         return JoinRSWorkGroup(tid);
     }
 #endif
@@ -126,8 +126,8 @@ inline bool JoinWG(int tid)
 inline bool LeaveWG(int tid)
 {
     int uid = getuid();
-    if(uid == RS_UID) {
-       return LeaveRSWorkGroup(tid);
+    if (uid == RS_UID) {
+        return LeaveRSWorkGroup(tid);
     }
     return true;
 }
