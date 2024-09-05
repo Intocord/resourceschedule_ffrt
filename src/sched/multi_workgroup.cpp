@@ -34,7 +34,7 @@ static int wgCount = 0;
 
 static std::mutex wgLock;
 
-#ifdef QOS_FRAME_RTG
+#ifdef QOS_WORKER_FRAME_RTG
 static WorkGroup *rsWorkGroup = nullptr;
 
 void WorkgroupInit(struct WorkGroup* wg, uint64_t interval, int rtgId)
