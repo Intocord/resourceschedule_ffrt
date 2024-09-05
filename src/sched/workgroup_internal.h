@@ -123,6 +123,9 @@ inline bool JoinWG(int tid)
     (void)tid;
     return true;
 }
+
+#endif
+
 #ifdef QOS_WORKER_FRAME_RTG
 inline bool LeaveWG(int tid)
 {
@@ -132,7 +135,6 @@ inline bool LeaveWG(int tid)
     }
     return true;
 }
-#endif
 #endif
 }
 #endif
