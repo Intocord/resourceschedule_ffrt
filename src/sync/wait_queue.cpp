@@ -36,12 +36,12 @@ void WaitQueue::ThreadWait(WaitUntilEntry* wn, mutexPrivate* lk, bool legacyMode
         wn->task = task;
     }
     push_back(wn);
+    std::unique_lock<std::mutex> nl(wn->wl);
     wqlock.unlock();
-    {
-        std::unique_lock<std::mutex> nl(wn->wl);
-        lk->unlock();
-        wn->cv.wait(nl);
-    }
+    lk->unlock();
+    wn->cv.wait(nl);
+    nl.unlock();
+
     lk->lock();
 }
 
@@ -55,14 +55,14 @@ bool WaitQueue::ThreadWaitUntil(WaitUntilEntry* wn, mutexPrivate* lk,
         wn->task = task;
     }
     push_back(wn);
+    std::unique_lock<std::mutex> nl(wn->wl);
     wqlock.unlock();
-    {
-        std::unique_lock<std::mutex> nl(wn->wl);
-        lk->unlock();
-        if (wn->cv.wait_until(nl, tp) == std::cv_status::timeout) {
-            ret = true;
-        }
+    lk->unlock();
+    if (wn->cv.wait_until(nl, tp) == std::cv_status::timeout) {
+        ret = true;
     }
+    nl.unlock();
+
     if (ret) { // only timeout scenarios need to remove wn
         wqlock.lock();
         remove(wn);
