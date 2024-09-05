@@ -46,14 +46,14 @@ struct WorkGroup {
     WgType type;
 };
 
-#if defined(QOS_FRAME_RTG)
+#ifdef QOS_FRAME_RTG
 struct WorkGroup* WorkgroupCreate(uint64_t interval);
 void WorkgroupStartInterval(struct WorkGroup* wg);
 void WorkgroupStopInterval(struct WorkGroup* wg);
 void WorkgroupJoin(struct WorkGroup* wg, int tid);
 int WorkgroupClear(struct WorkGroup* wg);
 bool JoinWG(int tid);
-#else /* !QOS_FRAME_RTG */
+#endif /* !QOS_FRAME_RTG */
 
 #ifdef QOS_WORKER_FRAME_RTG
 WorkGroup* CreateRSWorkGroup(unit64 interval);
