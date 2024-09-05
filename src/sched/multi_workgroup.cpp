@@ -151,7 +151,7 @@ bool DestoryRSWorkGroup()
     }
     return false;
 }
-#enfif
+#endif
 
 #ifdef QOS_FRAME_RTG
 bool JoinWG(int tid)
