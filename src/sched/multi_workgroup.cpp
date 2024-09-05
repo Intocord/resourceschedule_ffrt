@@ -141,7 +141,7 @@ bool JoinRSWorkGroup(int tid)
     return true;
 }
 
-bool DestoryRSWorkGroup()
+bool DestroyRSWorkGroup()
 {
     std::lock_guard<std::mutex> lck(wgLock);
     if (rsWorkGroup != nullptr) {
