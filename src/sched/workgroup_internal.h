@@ -53,6 +53,9 @@ void WorkgroupStopInterval(struct WorkGroup* wg);
 void WorkgroupJoin(struct WorkGroup* wg, int tid);
 int WorkgroupClear(struct WorkGroup* wg);
 bool JoinWG(int tid);
+#ifdef QOS_WORKER_FRAME_RTG
+bool LeaveWG(int tid);
+#endif
 #else /* !QOS_FRAME_RTG */
 
 #ifdef QOS_WORKER_FRAME_RTG
@@ -124,8 +127,6 @@ inline bool JoinWG(int tid)
     return true;
 }
 
-#endif
-
 #ifdef QOS_WORKER_FRAME_RTG
 inline bool LeaveWG(int tid)
 {
@@ -136,5 +137,8 @@ inline bool LeaveWG(int tid)
     return true;
 }
 #endif
+#endif
+
+
 }
 #endif
