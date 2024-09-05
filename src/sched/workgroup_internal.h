@@ -56,7 +56,7 @@ bool JoinWG(int tid);
 #else /* !QOS_FRAME_RTG */
 
 #ifdef QOS_WORKER_FRAME_RTG
-WorkGroup* CreateWorkgroup(unit64 interval);
+WorkGroup* CreateRSWorkGroup(unit64 interval);
 bool JoinRSWorkGroup(int tid);
 bool LeaveRSWorkGroup(int tid);
 bool DestroyRSWorkGroup();
@@ -128,6 +128,7 @@ inline bool LeaveWG(int tid){
     if(uid == RS_UID) {
        return LeaveRSWorkGroup(tid);
     }
+    return true;
 }
 #endif
 
