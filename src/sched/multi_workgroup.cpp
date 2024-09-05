@@ -154,13 +154,6 @@ bool DestoryRSWorkGroup()
 #endif
 
 #ifdef QOS_FRAME_RTG
-#ifdef QOS_WORKER_FRAME_RTG
-bool LeaveWG(int tid)
-{
-    return true;
-}
-#endif
-
 bool JoinWG(int tid)
 {
     if (wgId < 0) {
