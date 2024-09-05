@@ -279,7 +279,9 @@ void CPUWorkerManager::WorkerJoinTg(const QoS& qos, pid_t pid)
 void CPUWorkerManager::WorkerLeaveTg(const QoS& qos, pid_t pid)
 {
     if (qos == qos_user_interactive) {
+#ifdef QOS_WORKER_FRAME_RTG
         (void)LeaveWG(pid);
+#endif
         return;
     }
     auto& tgwrap = groupCtl[qos()];

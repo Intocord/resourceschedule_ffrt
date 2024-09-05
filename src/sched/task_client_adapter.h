@@ -181,6 +181,7 @@ static int AddThreadToRtgAdapter(int tid, int grpId, int prioType = 0)
     return -1;
 }
 
+#if defined(__arrch64__) || defined(__arm__)
 #define CTC_QUERY_INTERVAL(queryItem, queryRs)                             \
     do {                                                                   \
         auto func = TaskClientAdapter::Instance()->CTC_QueryIntervalFunc;   \
@@ -188,6 +189,14 @@ static int AddThreadToRtgAdapter(int tid, int grpId, int prioType = 0)
             func(queryItem, queryRs);                                      \
         }                                                                  \
     } while (0)                                                 
+#elif defined(__x86_64__)
+#define CTC_QUERY_INTERVAL(queryItem, queryRs)                             \
+    do {                                                                   \
+        queryRs.rtgId = 1;                                                 \
+    } while (0)
+#else
+#error "unsupported architecture"
+#endif
 
 #endif /* __FFRT_TASKCLIENT_ADAPTER_H__ */
 #endif /* QOS_FRAME_RTG */

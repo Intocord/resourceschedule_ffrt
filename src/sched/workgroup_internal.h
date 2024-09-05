@@ -23,9 +23,12 @@
 #include <chrono>
 #include <fcntl.h>
 #include <string>
+#include "task_client_adapter.h"
 
 constexpr int RS_UID = 1003;
+
 constexpr int MAX_WG_THREADS = 32;
+
 #define MAX_FRAME_BUFFER 6
 #define gettid() syscall(SYS_gettid)
 namespace ffrt {
@@ -43,52 +46,21 @@ struct WorkGroup {
     WgType type;
 };
 
-#if (defined(QOS_WORKER_FRAME_RTG) || defined(QOS_FRAME_RTG))
-
+#ifdef QOS_FRAME_RTG
 struct WorkGroup* WorkgroupCreate(uint64_t interval);
-int WorkgroupClear(struct WorkGroup* wg);
-bool JoinWG(int tid);
-bool LeaveWG(int tid);
-
-#else
-
-inline struct WorkGroup* WorkgroupCreate(uint64_t interval __attribute__((unused)))
-{
-    struct WorkGroup* wg = new (std::nothrow) struct WorkGroup();
-    if (wg == nullptr) {
-        return nullptr;
-    }
-    return wg;
-}
-
-inline int WorkgroupClear(struct WorkGroup* wg)
-{
-    delete wg;
-    wg = nullptr;
-    return 0;
-}
-
-inline bool JoinWG(int tid)
-{
-    (void)tid;
-    return true;
-}
-
-inline bool LeaveWG(int tid)
-{
-    (void)tid;
-    return true;
-}
-
-#endif
-
-#if defined(QOS_FRAME_RTG)
-
 void WorkgroupStartInterval(struct WorkGroup* wg);
 void WorkgroupStopInterval(struct WorkGroup* wg);
 void WorkgroupJoin(struct WorkGroup* wg, int tid);
-
+int WorkgroupClear(struct WorkGroup* wg);
+bool JoinWG(int tid);
 #else /* !QOS_FRAME_RTG */
+
+#ifdef QOS_WORKER_FRAME_RTG
+WorkGroup* CreateRSWorkGroup(uint64_t interval);
+bool JoinRSWorkGroup(int tid);
+bool LeaveRSWorkGroup(int tid);
+bool DestroyRSWorkGroup();
+#endif
 
 inline void WorkgroupStartInterval(struct WorkGroup* wg)
 {
@@ -106,12 +78,64 @@ inline void WorkgroupStopInterval(struct WorkGroup* wg)
     wg->started = false;
 }
 
+inline struct WorkGroup* WorkgroupCreate(uint64_t interval __attribute__((unused)))
+{
+#ifdef QOS_WORKER_FRAME_RTG
+    int uid = getuid();
+    if (uid == RS_UID) {
+        return CreateRSWorkGroup(interval);
+    }
+#endif
+    struct WorkGroup* wg = new (std::nothrow) struct WorkGroup();
+    if (wg == nullptr) {
+        return nullptr;
+    }
+    return wg;
+}
+
 inline void WorkgroupJoin(struct WorkGroup* wg, int tid)
 {
     (void)wg;
     (void)tid;
 }
 
-#endif /* QOS_FRAME_RTG */
+inline int WorkgroupClear(struct WorkGroup* wg)
+{
+#ifdef QOS_WORKER_FRAME_RTG
+    int uid = getuid();
+    if (uid == RS_UID) {
+        return DestroyRSWorkGroup();
+    }
+#endif
+    delete wg;
+    wg = nullptr;
+    return 0;
+}
+
+inline bool JoinWG(int tid)
+{
+#ifdef QOS_WORKER_FRAME_RTG
+    int uid = getuid();
+    if (uid == RS_UID) {
+        return JoinRSWorkGroup(tid);
+    }
+#endif
+    (void)tid;
+    return true;
+}
+
+#ifdef QOS_WORKER_FRAME_RTG
+inline bool LeaveWG(int tid)
+{
+    int uid = getuid();
+    if (uid == RS_UID) {
+        return LeaveRSWorkGroup(tid);
+    }
+    return true;
+}
+#endif
+#endif
+
+
 }
 #endif
