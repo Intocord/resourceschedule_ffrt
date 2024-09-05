@@ -47,11 +47,11 @@ struct WorkGroup {
 };
 
 #if defined(QOS_FRAME_RTG)
-struct Workgroup* WorkgroupCreate(uint64_t interval);
-void WorkgroupStartInterval(struct Workgroup* wg);
-void WorkgroupStopInterval(struct Workgroup* wg);
-void WorkgroupJoin(struct Workgroup* wg, int tid);
-int WorkgroupClear(struct Workgroup* wg);
+struct WorkGroup* WorkgroupCreate(uint64_t interval);
+void WorkgroupStartInterval(struct WorkGroup* wg);
+void WorkgroupStopInterval(struct WorkGroup* wg);
+void WorkgroupJoin(struct WorkGroup* wg, int tid);
+int WorkgroupClear(struct WorkGroup* wg);
 bool JoinWG(int tid);
 #else /* !QOS_FRAME_RTG */
 
@@ -61,7 +61,7 @@ bool JoinRSWorkGroup(int tid);
 bool LeaveRSWorkGroup(int tid);
 bool DestroyRSWorkGroup();
 #endif
-inline void WorkgroupStartInterval(struct Workgroup* wg)
+inline void WorkgroupStartInterval(struct WorkGroup* wg)
 {
     if (wg->started) {
         return;
@@ -69,7 +69,7 @@ inline void WorkgroupStartInterval(struct Workgroup* wg)
     wg->started = true;
 }
 
-inline void WorkgroupStopInterval(struct Workgroup* wg)
+inline void WorkgroupStopInterval(struct WorkGroup* wg)
 {
     if (!wg->started) {
         return;
@@ -77,33 +77,33 @@ inline void WorkgroupStopInterval(struct Workgroup* wg)
     wg->started = false;
 }
 
-inline struct Workgroup* WorkgroupCreate(uint64_t interval __attribute__((unused)))
+inline struct WorkGroup* WorkgroupCreate(uint64_t interval __attribute__((unused)))
 {
 #ifdef QOS_WORKER_FRAME_RTG
     int uid = getuid();
     if(uid == RS_UID) {
-      return CreateRSWorkgroup(interval);
+      return CreateRSWorkGroup(interval);
     }
 #endif
-    struct Workgroup* wg = new (std::nothrow) struct Workgroup();
+    struct WorkGroup* wg = new (std::nothrow) struct Workgroup();
     if (wg == nullptr) {
         return nullptr;
     }
     return wg;
 }
 
-inline void WorkgroupJoin(struct Workgroup* wg, int tid)
+inline void WorkgroupJoin(struct WorkGroup* wg, int tid)
 {
     (void)wg;
     (void)tid;
 }
 
-inline int WorkgroupClear(struct Workgroup* wg)
+inline int WorkgroupClear(struct WorkGroup* wg)
 {
 #ifdef QOS_WORKER_FRAME_RTG
     int uid = getuid();
     if(uid == RS_UID) {
-        return DestroyRSWorkgroup();
+        return DestroyRSWorkGroup();
     }
 #endif
     delete wg;
