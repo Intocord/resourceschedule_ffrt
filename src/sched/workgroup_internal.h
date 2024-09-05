@@ -132,7 +132,5 @@ inline bool LeaveWG(int tid)
     return true;
 }
 #endif
-
-#endif /* QOS_FRAME_RTG */
 }
 #endif
