@@ -123,7 +123,8 @@ inline bool JoinWG(int tid)
     return true;
 }
 #ifdef QOS_WORKER_FRAME_RTG
-inline bool LeaveWG(int tid){
+inline bool LeaveWG(int tid)
+{
     int uid = getuid();
     if(uid == RS_UID) {
        return LeaveRSWorkGroup(tid);
