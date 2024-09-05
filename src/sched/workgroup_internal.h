@@ -56,7 +56,7 @@ bool JoinWG(int tid);
 #endif /* !QOS_FRAME_RTG */
 
 #ifdef QOS_WORKER_FRAME_RTG
-WorkGroup* CreateRSWorkGroup(unit64 interval);
+WorkGroup* CreateRSWorkGroup(uint64_t interval);
 bool JoinRSWorkGroup(int tid);
 bool LeaveRSWorkGroup(int tid);
 bool DestroyRSWorkGroup();
@@ -85,7 +85,7 @@ inline struct WorkGroup* WorkgroupCreate(uint64_t interval __attribute__((unused
         return CreateRSWorkGroup(interval);
     }
 #endif
-    struct WorkGroup* wg = new (std::nothrow) struct Workgroup();
+    struct WorkGroup* wg = new (std::nothrow) struct WorkGroup();
     if (wg == nullptr) {
         return nullptr;
     }
