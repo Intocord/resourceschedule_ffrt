@@ -56,7 +56,7 @@ bool LeaveWG(int tid);
     WorkGroup* CreateRSWorkGroup(uint64_t interval);
     bool JoinRSWorkGroup(int tid);
     bool LeaveRSWorkGroup(int tid);
-    bool DestroyRSWorkGroup();
+    bool DestoryRSWorkGroup();
 #endif
 
 inline struct WorkGroup* WorkgroupCreate(uint64_t interval __attribute__((unused)))
@@ -79,7 +79,7 @@ inline int WorkgroupClear(struct WorkGroup* wg)
 #ifdef QOS_WORKER_FRAME_RTG
     int uid = getuid();
     if (uid == RS_UID) {
-        return DestroyRSWorkGroup();
+        return DestoryRSWorkGroup();
     }
 #endif
     delete wg;
