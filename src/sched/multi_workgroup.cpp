@@ -22,7 +22,7 @@
 #include "dfx/log/ffrt_log_api.h"
 #include "task_client_adapter.h"
 
-#if (defined(QOS_WORKER_FRAME_RTG) || defined(QOS_FRAME_RTG))
+#if (defined(QOS_WORKER_FRAME_RTG))
 constexpr int HWC_UID = 3039;
 constexpr int ROOT_UID = 0;
 constexpr int RS_RTG_ID = 10;
@@ -83,7 +83,7 @@ bool InsertThreadInWorkGroup(WorkGroup *workGroup, int tid)
     return true;
 }
 
-void CreateRSWorkGroup(uint64_t interval)
+WorkGroup* CreateRSWorkGroup(uint64_t interval)
 {
     IntervalReply rs;
     rs.rtgId = -1;
@@ -96,14 +96,14 @@ void CreateRSWorkGroup(uint64_t interval)
                 rsWorkGroup = new struct WorkGroup();
                 if (rsWorkGroup == nullptr) {
                     FFRT_LOGE("[RSWorkGroup] rsWorkGroup malloc failed!");
-                    return;
+                    return nullptr;
                 }
                 WorkgroupInit(rsWorkGroup, interval, rs.rtgId);
                 wgCount++;
             }
         }
     }
-    FFRT_LOGI("[RSWorkGroup] query render_service %{public}d", rs.rtgId);
+    return rsWorkGroup;
 }
 
 bool LeaveRSWorkGroup(int tid)
@@ -156,7 +156,9 @@ bool DestoryRSWorkGroup()
     }
     return false;
 }
+#endif
 
+#if defined(QOS_FRAME_RTG)
 bool JoinWG(int tid)
 {
     if (wgId < 0) {
@@ -244,10 +246,6 @@ int WorkgroupClear(struct WorkGroup* wg)
     wg = nullptr;
     return ret;
 }
-
-#endif
-
-#if defined(QOS_FRAME_RTG)
 
 void WorkgroupStartInterval(struct WorkGroup* wg)
 {
