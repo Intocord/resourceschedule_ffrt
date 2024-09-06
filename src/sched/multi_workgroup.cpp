@@ -23,7 +23,7 @@
 #include "dfx/log/ffrt_log_api.h"
 #include "task_client_adapter.h"
 
-#if (defined(QOS_WORKER_FRAME_RTG))
+#if (defined(QOS_WORKER_FRAME_RTG) || defined(QOS_FRAME_RTG))
 constexpr int HWC_UID = 3039;
 constexpr int ROOT_UID = 0;
 constexpr int RS_RTG_ID = 10;
