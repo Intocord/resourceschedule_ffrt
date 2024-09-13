@@ -283,14 +283,12 @@ ffrt_queue_t ffrt_get_main_queue()
     FFRT_COND_DO_ERR((EventHandlerAdapter::Instance()->GetMainEventHandler == nullptr),
         return nullptr, "failed to load GetMainEventHandler Func.");
     static QueueHandler ins("main_queue", nullptr, ffrt_queue_eventhandler_interactive);
-    QueueHandler *handler = &ins;
     if (!ins.GetEventHandler()) {
         void* mainHandler = EventHandlerAdapter::Instance()->GetMainEventHandler();
         FFRT_COND_DO_ERR((mainHandler == nullptr), return nullptr, "failed to get main queue.");
-        FFRT_COND_DO_ERR((handler == nullptr), return nullptr, "failed to construct MainThreadQueueHandler");
-        handler->SetEventHandler(mainHandler);
+        ins.SetEventHandler(mainHandler);
     }
-    return static_cast<ffrt_queue_t>(handler);
+    return static_cast<ffrt_queue_t>(&ins);
 }
 
 API_ATTRIBUTE((visibility("default")))
@@ -299,14 +297,12 @@ ffrt_queue_t ffrt_get_current_queue()
     FFRT_COND_DO_ERR((EventHandlerAdapter::Instance()->GetCurrentEventHandler == nullptr),
         return nullptr, "failed to load GetCurrentEventHandler Func.");
     thread_local QueueHandler ins("current_queue", nullptr, ffrt_queue_eventhandler_interactive);
-    QueueHandler *handler = &ins;
     if (!ins.GetEventHandler()) {
         void* workerHandler = EventHandlerAdapter::Instance()->GetCurrentEventHandler();
         FFRT_COND_DO_ERR((workerHandler == nullptr), return nullptr, "failed to get ArkTs worker queue.");
-        FFRT_COND_DO_ERR((handler == nullptr), return nullptr, "failed to construct WorkerThreadQueueHandler");
-        handler->SetEventHandler(workerHandler);
+        ins.SetEventHandler(workerHandler);
     }
-    return static_cast<ffrt_queue_t>(handler);
+    return static_cast<ffrt_queue_t>(&ins);
 }
 
 API_ATTRIBUTE((visibility("default")))
