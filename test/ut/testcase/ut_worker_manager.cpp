@@ -163,7 +163,7 @@ TEST_F(WorkerManagerTest, PickUpTaskBatch)
     CPUManagerStrategy* strategy = new CPUManagerStrategy();
     SCPUEUTask* task1 = new SCPUEUTask(nullptr, nullptr, 0, QoS(qos(0)));
     SCPUEUTask* task2 = new SCPUEUTask(nullptr, nullptr, 0, QoS(qos(0)));
-    CPUMonitor* monitor = manager->GetCPUMonitor(); 
+    CPUMonitor* monitor = manager->GetCPUMonitor();
 
     auto worker1 = strategy->CreateCPUWorker(QoS(qos(0)), manager);
     auto worker2 = strategy->CreateCPUWorker(QoS(qos(0)), manager);
