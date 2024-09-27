@@ -24,7 +24,6 @@
 #endif
 #include <sys/mman.h>
 #include "dfx/log/ffrt_log_api.h"
-#include "spmc_queue.h"
 #include "sync/sync.h"
 
 namespace ffrt {
@@ -126,7 +125,7 @@ private:
         count = MmapSz / TSize;
         primaryCache.reserve(count);
         for (std::size_t i = 0; i + TSize <= MmapSz; i += TSize) {
-            primaryCache.push_back(reinterpret_cast<void *>(p + i));
+            primaryCache.push_back(reinterpret_cast<T*>(p + i));
         }
         basePtr = reinterpret_cast<T*>(p);
         lock.unlock();
