@@ -102,7 +102,7 @@ private:
         char* p = reinterpret_cast<char*>(basePtr);
         for (std::size_t i = 0; i + TSize <= MmapSz; i += TSize) {
             if (basePtr != nullptr &&
-                std::find(primaryCache.begin(),primaryCache.end(),
+                std::find(primaryCache.begin(), primaryCache.end(),
                     reinterpret_cast<void *>(p + i)) == primaryCache.end()) {
                 ret.push_back(reinterpret_cast<void *>(p + i));
             }
@@ -151,19 +151,19 @@ private:
         primaryCache.pop_back();
         count--;
         lock.unlock();
-        return t;       
+        return t;
     }
 
     void free(T* t)
     {
         lock.lock();
-        if (basePtr != nullPtr &&
+        if (basePtr != nullptr &&
             basePtr <= t &&
             static_cast<size_t>(reinterpret_cast<uintptr_t>(t)) <
             static_cast<size_t>(reinterpret_cast<uintptr_t>(basePtr)) + MmapSz) {
             primaryCache.push_back(t);
             count++;
-        }else{
+        } else {
 #ifdef FFRT_BBOX_ENABLE
             secondaryCache.erase(t);
 #endif
