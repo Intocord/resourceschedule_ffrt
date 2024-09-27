@@ -78,7 +78,7 @@ public:
         return Instance()->getUnSafeUnfreed();
     }
 private:
-    SpmcQueue primaryCache;
+    std::vector<T*> primaryCache;
 #ifdef FFRT_BBOX_ENABLE
     std::unordered_set<T*> secondaryCache;
 #endif
@@ -102,7 +102,8 @@ private:
         char* p = reinterpret_cast<char*>(basePtr);
         for (std::size_t i = 0; i + TSize <= MmapSz; i += TSize) {
             if (basePtr != nullptr &&
-                primaryCache.FindElement(reinterpret_cast<void *>(p + i)) == false) {
+                std::find(primaryCache.begin(),primaryCache.end(),
+                    reinterpret_cast<void *>(p + i)) == primaryCache.end()) {
                 ret.push_back(reinterpret_cast<void *>(p + i));
             }
         }
@@ -123,9 +124,9 @@ private:
 
         char* p = reinterpret_cast<char*>(operator new(MmapSz));
         count = MmapSz / TSize;
-        primaryCache.Init(count);
+        primaryCache.reserve(count);
         for (std::size_t i = 0; i + TSize <= MmapSz; i += TSize) {
-            primaryCache.PushTail(p + i);
+            primaryCache.push_back(reinterpret_cast<void *>(p + i));
         }
         basePtr = reinterpret_cast<T*>(p);
         lock.unlock();
@@ -133,38 +134,42 @@ private:
 
     T* Alloc()
     {
-        // 未初始化
-        if (primaryCache.GetCapacity() == 0) {
+        lock.lock();
+        T* t = nullptr;
+        if (count == 0) {
+            if (basePtr != nullptr) {
+                T* t = reinterpret_cast<T*>(::operator new(TSize));
+#ifdef FFRT_BBOX_ENABLE
+                secondaryCache.insert(t);
+#endif
+                lock.unlock();
+                return t;
+            }
             init();
         }
-        // 一级cache已耗尽
-        if (primaryCache.GetLength()) {
-            T* t = reinterpret_cast<T*>(::operator new(TSize));
-#ifdef FFRT_BBOX_ENABLE
-            lock.lock();
-            secondaryCache.insert(t);
-            lock.unlock();
-#endif
-            return t;
-        }
-        return static_cast<T*>(primaryCache.PopHead());
+        t = primaryCache.back();
+        primaryCache.pop_back();
+        count--;
+        lock.unlock();
+        return t;       
     }
 
     void free(T* t)
     {
-        if (basePtr && basePtr <= t &&
+        lock.lock();
+        if (basePtr != nullPtr &&
+            basePtr <= t &&
             static_cast<size_t>(reinterpret_cast<uintptr_t>(t)) <
             static_cast<size_t>(reinterpret_cast<uintptr_t>(basePtr)) + MmapSz) {
-            primaryCache.PushTail(t);
-            return;
-        }
-
+            primaryCache.push_back(t);
+            count++;
+        }else{
 #ifdef FFRT_BBOX_ENABLE
-        lock.lock();
-        secondaryCache.erase(t);
-        lock.unlock();
+            secondaryCache.erase(t);
 #endif
-        ::operator delete(t);
+            ::operator delete(t);
+        }
+        lock.unlock();
     }
 
     SimpleAllocator(std::size_t size = sizeof(T)) : TSize(size)
@@ -180,7 +185,7 @@ private:
         uint32_t try_cnt = ALLOCATOR_DESTRUCT_TIMESOUT;
         std::size_t reserved = MmapSz / TSize;
         while (try_cnt > 0) {
-            if (primaryCache.GetLength() == reserved && secondaryCache.size() == 0) {
+            if (primaryCache.size() == reserved && secondaryCache.size() == 0) {
                 break;
             }
             lck.unlock();
