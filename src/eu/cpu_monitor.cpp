@@ -38,6 +38,7 @@ constexpr int JITTER_DELAY_MS = 5;
 namespace ffrt {
 CPUMonitor::CPUMonitor(CpuMonitorOps&& ops) : ops(ops)
 {
+    LogAllWorkerNum();
     SetupMonitor();
     StartMonitor();
 }
@@ -53,10 +54,22 @@ CPUMonitor::~CPUMonitor()
 
 void CPUMonitor::SetupMonitor()
 {
+    globalReserveWorkerNum = DEFAULT_GLOBAL_RESERVE_NUM;
+    lowQosReserveWorkerNum = DEFAULT_LOW_RESERVE_NUM;
+    highQosReserveWorkerNum = DEFAULT_HIGH_RESERVE_NUM;
+
+    globalReserveWorkerToken = std::make_unique<Token>(globalReserveWorkerNum);
+    lowQosReserveWorkerToken = std::make_unique<Token>(lowQosReserveWorkerNum);
+    highQosReserveWorkerToken = std::make_unique<Token>(highQosReserveWorkerNum);
     for (auto qos = QoS::Min(); qos < QoS::Max(); ++qos) {
+        ctrlQueue[qos].maxConcurrency = DEFAULT_MAXCONCURRENCY;
+        if (qos > qos_max) {
+            ctrlQueue[qos].hardlimit = DEFAULT_HARDLIMIT - DEFAULT_SINGLE_NUM;
+            ctrlQueue[qos].reserveNum = 0;
+            continue;
+        }
         ctrlQueue[qos].hardLimit = DEFAULT_HARDLIMIT;
-        ctrlQueue[qos].maxConcurrency = GlobalConfig::Instance().getCpuWorkerNum(qos);
-        setWorkerMaxNum[qos] = false;
+        ctrlQueue[qos].reserveNum = DEFAULT_SINGLE_NUM;
     }
 #ifdef FFRT_WORKERS_DYNAMIC_SCALING
     memset_s(&domainInfoMonitor, sizeof(domainInfoMonitor), 0, sizeof(domainInfoMonitor));
@@ -80,6 +93,69 @@ void CPUMonitor::SetupMonitor()
 #endif
 }
 
+bool CPUMonitor::QosWorkerNumValid(qosConfigDatas *qosData)
+{
+    bool setWorkerNumQos[QoS::MaxNum()] = {false};
+    qosData->effectLen = qosData->effectLen == DEFAULT_PARAMS_VALUE ? qos_max + 1 : qosData->effectLen;
+    if (qosData->effectLen > QoS::MaxNum()) {
+        FFRT_LOGE("effectLen is invalid[%d]", qosData->effectLen);
+        return false;
+    }
+    if (maxValueInvalid(qosData->lowQosReserveWorkerNum, GLOBAL_QOS_MAXNUM) ||
+        maxValueInvalid(qosData->highQosReserveWorkerNum, GLOBAL_QOS_MAXNUM) ||
+        maxValueInvalid(qosData->globalReserveWorkerNum, GLOBAL_QOS_MAXNUM)) {
+        FFRT_LOGE("lowQosReserveWorkerNum[%d],highQosReserveWorkerNum[%d],globalReserveWorkerNum[%d]",
+            qosData->lowQosReserveWorkerNum, qosData->highQosReserveWorkerNum, qosData->globalReserveWorkerNum);
+        return false;
+    }
+
+    unsigned int totalReserveNum = DEFAULT_GLOBAL_HARDLIMIT;
+    totalReserveNum = qosData->lowQosReserveWorkerNum == DEFAULT_PARAMS_VALUE ?
+        totalReserveNum : totalReserveNum - DEFAULT_LOW_RESERVE_NUM + qosData->lowQosReserveWorkerNum;
+    totalReserveNum = qosData->highQosReserveWorkerNum == DEFAULT_PARAMS_VALUE ?
+        totalReserveNum : totalReserveNum - DEFAULT_HIGH_RESERVE_NUM + qosData->highQosReserveWorkerNum;
+    totalReserveNum = qosData->globalReserveWorkerNum == DEFAULT_PARAMS_VALUE ?
+        totalReserveNum : totalReserveNum - DEFAULT_GLOBAL_RESERVE_NUM + qosData->globalReserveWorkerNum;
+    
+    for (int i = 0; i < qosData->effectLen; i++) {
+        singleQosConfigData* singleQos = &(qosData->qosConfigArray[i]);
+        unsigned int qos = singleQos->qos;
+        if (qos >= QoS::MaxNum() || setWorkerNumQos[qos]) {
+            FFRT_LOGE("qos[%d] is invalid or repeat setting", qos);
+            return false;
+        }
+        setWorkerNumQos[qos] = true;
+
+        if (maxValueInvalid(singleQos->maxConcurrency, MAX_MAXCONCURRENCY) ||
+            maxValueInvalid(singleQos->hardLimit, GLOBAL_QOS_MAXNUM) ||
+            maxValueInvalid(singleQos->reserveNum, GLOBAL_QOS_MAXNUM)) {
+            FFRT_LOGE("qos[%d],maxConcurrency[%d],hardLimit[%d],reserveNum[%d] is invalid",
+                qos, singleQos->maxConcurrency, singleQos->hardLimit, singleQos->reserveNum);
+            return false;
+        }
+
+        if(singleQos->reserveNum != DEFAULT_PARAMS_VALUE) {
+            totalReserveNum = qos > qos_max ?
+                totalReserveNum + singleQos->reserveNum : totalReserveNum - DEFAULT_SINGLE_NUM + singleQos->reserveNum;
+        }
+    }
+    if (totalReserveNum == 0 || totalReserveNum > GLOBAL_QOS_MAXNUM) {
+        FFRT_LOGE("totalNum[%d],lowQosReserveWorkerNum[%d],highQosReserveWorkerNum[%d],globalReserveWorkerNum[%d] is invalid",
+            totalReserveNum, qosData->lowQosReserveWorkerNum, qosData->highQosReserveWorkerNum, qosData->globalReserveWorkerNum);
+        for (int i = 0; i < qosData->effectLen; i++) {
+            singleQosConfigData* singleQos = &(qosData->qosConfigArray[i]);
+            FFRT_LOGE("totalReserveNum is check fail.reserveNum[%d]", singleQos->reserveNum);
+        }
+        return false;
+    }
+    return true;
+}
+
+bool CPUMonitor::maxValueInvalid(unsigned int value, unsigned int default_value) {
+    return value != DEFAULT_PARAMS_VALUE && value > default_value;
+}
+
+
 void CPUMonitor::StartMonitor()
 {
 #ifdef FFRT_WORKERS_DYNAMIC_SCALING
@@ -92,26 +168,6 @@ void CPUMonitor::StartMonitor()
 #else
     monitorThread = nullptr;
 #endif
-}
-
-int CPUMonitor::SetWorkerMaxNum(const QoS& qos, int num)
-{
-    WorkerCtrl& workerCtrl = ctrlQueue[qos()];
-    workerCtrl.lock.lock();
-    if (setWorkerMaxNum[qos()]) {
-        FFRT_LOGE("qos[%d] worker num can only been setup once", qos());
-        workerCtrl.lock.unlock();
-        return -1;
-    }
-    if (num <= 0 || num > QOS_WORKER_MAXNUM) {
-        FFRT_LOGE("qos[%d] worker num[%d] is invalid.", qos(), num);
-        workerCtrl.lock.unlock();
-        return -1;
-    }
-    workerCtrl.hardLimit = num;
-    setWorkerMaxNum[qos()] = true;
-    workerCtrl.lock.unlock();
-    return 0;
 }
 
 uint32_t CPUMonitor::GetMonitorTid() const
