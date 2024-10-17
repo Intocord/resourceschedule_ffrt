@@ -497,7 +497,6 @@ void CPUMonitor::NotifyWorkers(const QoS& qos, int number)
                 qos(), workerCtrl.reserveNum, workerCtrl.maxConcurrency, workerCtrl.hardLimit,
                 workerCtrl.executionNum + workerCtrl.sleepingWorkerNum, idx, incNumber);
         }
-
     }
     
     workerCtrl.lock.unlock();
