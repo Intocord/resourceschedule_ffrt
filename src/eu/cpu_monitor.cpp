@@ -206,7 +206,6 @@ bool CPUMonitor::QosWorkerNumSegment(qosConfigDatas *qosData) {
 
     FFRT_LOGI("succ:globalReserveWorkerNum[%d],highQosReserveWorkerNum[%d],lowQosReserveWorkerNum[%d]",
         globalReserveWorkerNum, highQosReserveWorkerNum, lowQosReserveWorkerNum);
-    
     for (int i = 0; i < QoS::MaxNum(); i++) {
         WorkerCtrl &workerCtrl = ctrlQueue[i];
         FFRT_LOGI("succ:qos[%d], reserveNum[%d], maxConcurrency[%d], hardlimit[%d]",
