@@ -139,7 +139,6 @@ bool CPUMonitor::QosWorkerNumValid(qosConfigDatas *qosData)
                 totalReserveNum + singleQos->reserveNum : totalReserveNum - DEFAULT_SINGLE_NUM + singleQos->reserveNum;
         }
     }
-    
     if (totalReserveNum == 0 || totalReserveNum > GLOBAL_QOS_MAXNUM) {
         FFRT_LOGE("totalNum[%d],lowQosReserveWorkerNum[%d],highQosReserveWorkerNum[%d],globalReserveWorkerNum[%d] is invalid",
             totalReserveNum, qosData->lowQosReserveWorkerNum, qosData->highQosReserveWorkerNum, qosData->globalReserveWorkerNum);
@@ -152,7 +151,8 @@ bool CPUMonitor::QosWorkerNumValid(qosConfigDatas *qosData)
     return true;
 }
 
-bool CPUMonitor::maxValueInvalid(unsigned int value, unsigned int default_value) {
+bool CPUMonitor::maxValueInvalid(unsigned int value, unsigned int default_value)
+{
     return value != DEFAULT_PARAMS_VALUE && value > default_value;
 }
 
