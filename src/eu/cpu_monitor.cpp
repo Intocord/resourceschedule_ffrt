@@ -155,6 +155,66 @@ bool CPUMonitor::maxValueInvalid(unsigned int value, unsigned int default_value)
     return value != DEFAULT_PARAMS_VALUE && value > default_value;
 }
 
+bool CPUMonitor::QosWorkerNumSegment(qosConfigDatas *qosData) {
+    setWorkerNumLock.lock();
+    if (setWorkerNum) {
+        setWorkerNumLock.unlock();
+        FFRT_LOGE("qos config data setting repeat");
+        return false;
+    }
+    setWorkerNum = true;
+    setWorkerNumLock.unlock();
+
+    if (!QosWorkerNumValid(qosData)) {
+        return false;
+    }
+
+    for(int i = 0; i < QoS::MaxNum(); i++) {
+        WorkerCtrl &workerCtrl = ctrlQueue[i];
+        workerCtrl.lock.lock();
+        if (workerCtrl.sleepingWorkerNum != 0 || workerCtrl.executionNum != 0) {
+            for (int j = 0;j <= i; j++) {
+                WorkerCtrl &workerCtrl = ctrlQueue[j];
+                workerCtrl.lock.unlocK();
+            }
+            FFRT_LOGE("Can only be set during initiallization,qos[%d], executionNum[%d],sleepingNum[%d]", 
+                i, workerCtrl.executionNum, workerCtrl.sleepingWorkerNum);
+            return false;
+        }
+    }
+
+    for (int i = 0;i < qosData->effectLen; i++) {
+        auto singleQos = qosData->qosConfigArray[i];
+        int qos = singleQos.qos;
+        WorkerCtrl &workerCtrl = ctrlQueue[qos];
+        workerCtrl.hardLimit = singleQos.hardLimit == DEFAULT_PARAMS_VALUE ? workerCtrl.hardLimit : singleQos.hardLimit;
+        workerCtrl.maxConcurrency = singleQos.maxConcurrency == DEFAULT_PARAMS_VALUE ? 
+            workerCtrl.maxConcurrency : singleQos.maxConcurrency;
+        workerCtrl.reserveNum = singleQos.reserveNum == DEFAULT_PARAMS_VALUE ? 
+            workerCtrl.reserveNum : singleQos.reserveNum;
+    }
+
+    lowQosReserveWorkerNum = qosData->lowQosReserveWorkerNum == DEFAULT_PARAMS_VALUE ? 
+        lowQosReserveWorkerNum : qosData->lowQosReserveWorkerNum;
+    highQosReserveWorkerNum = qosData->highQosReserveWorkerNum == DEFAULT_PARAMS_VALUE ? 
+        highQosReserveWorkerNum : qosData->highQosReserveWorkerNum;
+    globalReserveWorkerNum = qosData->globalReserveWorkerNum == DEFAULT_PARAMS_VALUE ? 
+        globalReserveWorkerNum : qosData->globalReserveWorkerNum;
+    globalReserveWorkerToken = std::make_unique<Token>(globalReserveWorkerNum);
+    lowQosReserveWorkerToken = std::make_unique<Token>(lowQosReserveWorkerNum);
+    highQosReserveWorkerToken = std::make_unique<Token>(highQosReserveWorkerNum);
+
+    FFRT_LOGI("succ:globalReserveWorkerNum[%d],highQosReserveWorkerNum[%d],lowQosReserveWorkerNum[%d]",
+        globalReserveWorkerNum, highQosReserveWorkerNum, lowQosReserveWorkerNum);
+    
+    for (int i = 0; i < QoS::MaxNum(); i++) {
+        WorkerCtrl &workerCtrl = ctrlQueue[i];
+        FFRT_LOGI("succ:qos[%d], reserveNum[%d], maxConcurrency[%d], hardlimit[%d]",
+            i, workerCtrl.reserveNum, workerCtrl.maxConcurrency, workerCtrl.hardlimit);
+        workerCtrl.lock.unlock();
+    }
+    return true;
+}
 
 void CPUMonitor::StartMonitor()
 {
@@ -219,6 +279,10 @@ void CPUMonitor::TimeoutCount(const QoS& qos)
 {
     WorkerCtrl& workerCtrl = ctrlQueue[static_cast<int>(qos)];
     workerCtrl.lock.lock();
+    size_t totalNum = static_cast<size_t>(workerCtrl.sleepingWorkerNum + workerCtrl.executionNum);
+    if (totalNum > workerCtrl.reserveNum) {
+        ReleasePublicWorkerNum(qos);
+    }
     workerCtrl.sleepingWorkerNum--;
     workerCtrl.lock.unlock();
 }
@@ -230,6 +294,15 @@ void CPUMonitor::WakeupCount(const QoS& qos, bool isDeepSleepWork)
     workerCtrl.sleepingWorkerNum--;
     workerCtrl.executionNum++;
     workerCtrl.lock.unlock();
+}
+
+void CPUMonitor::DoDestroy(const Qos& qos) {
+    WorkerCtrl& workerCtrl = ctrlQueue[static_cast<int>(qos)];
+    std::unique_lock lk(workerCtrl.lock);
+    size_t totalNum = static_cast<size_t>(workerCtrl.sleepingWorkerNum + workerCtrl.executionNum);
+    if (totalNum > workerCtrl.reserveNum) {
+        ReleasePublicWorkerNum(qos);
+    }
 }
 
 int CPUMonitor::WakedWorkerNum(const QoS& qos)
@@ -294,6 +367,71 @@ bool CPUMonitor::IsExceedDeepSleepThreshold()
     return deepSleepingWorkerNum * 2 > totalWorker;
 }
 
+bool CPUMonitor::LowQosUseReserveWorkerNum()
+{
+    if (lowQosReserveWorkerToken->try_acquire()) {
+        return true;
+    } else {
+        if (globalReserveWorkerToken->try_acquire()) {
+            lowQosUseGlobalWorkerToken->release();
+            return true;
+        } else {
+            FFRT_LOGW("worker unavailable[%d], lowQosUse[%d], highQosUse[%d]",
+                qos(), lowQosUseGlobalWorkerToken->load(), highQosUseGlobalWorkerToken->load());
+        }
+    }
+}
+
+bool CPUMonitor::HighQosUseReserveWorkerNum()
+{
+    if (highQosReserveWorkerToken->try_acquire()) {
+        return true;
+    } else {
+        if (globalReserveWorkerToken->try_acquire()) {
+            highQosUseGlobalWorkerToken->release();
+            return true;
+        } else {
+            FFRT_LOGW("worker unavailable[%d], lowQosUse[%d], highQosUse[%d]",
+                qos(), lowQosUseGlobalWorkerToken->load(), highQosUseGlobalWorkerToken->load());
+        }
+    }
+}
+
+bool CPUMonitor::TryAcquirePublicWorkerNum(const Qos& qos) {
+    return qos() <= ffrt_qos_default ? LowQosUseReserveWorkerNum() : HighQosUseReserveWorkerNum();
+}
+
+void CPUMonitor::ReleasePublicWorkerNum(const Qos& qos) {
+    if (qos() <= ffrt_qos_default) {
+        if (lowQosUseGlobalWorkerToken->try_acquire()) {
+            globalReserveWorkerToken->release();
+        } else {
+            lowQosReserveWorkerToken->release();
+        }
+    } else {
+        if (highQosUseGlobalWorkerToken->try_acquire()) {
+            globalReserveWorkerToken->release();
+        } else {
+            highQosReserveWorkerToken->release();
+        }
+    }
+}
+
+void CPUMonitor::LogAllWorkerNum() {
+    FFRT_LOGD("globalReserveWorkerNum[%d],highQosReserveWorkerNum[%d],lowQosReserveWorkerNum[%d]",
+        globalReserveWorkerNum, highQosReserveWorkerNum, lowQosReserveWorkerNum);
+    FFRT_LOGD("globalReserveWorkerToken[%d],highQosReserveWorkerToken[%d],lowQosReserveWorkerToken[%d]",
+        globalReserveWorkerToken->load(), highQosReserveWorkerToken->load(), lowQosReserveWorkerToken->load());
+    FFRT_LOGD("lowQosUseGlobalWorkerToken[%d], highQosUseGlobalWorkerToken[%d]",
+        lowQosUseGlobalWorkerToken->load(), highQosUseGlobalWorkerToken->load());
+    for (int i = 0; i < QoS::MaxNum(); i++) {
+        WorkerCtrl &workerCtrl = ctrlQueue[i];
+        size_t runningNum = workerCtrl.executionNum;
+        size_t totalNum = static_cast<size_t>(workerCtrl.sleepingWorkerNum + workerCtrl.executionNum);
+        FFRT_LOGD("succ:qos[%d], reserveNum[%d], maxConcurrency[%d], hardlimit[%d], runningNum[%d], totalNum[%d]",
+            i, workerCtrl.reserveNum, workerCtrl.maxConcurrency, workerCtrl.hardlimit, runningNum, totalNum);
+    }
+}
 void CPUMonitor::Poke(const QoS& qos, uint32_t taskCount, TaskNotifyType notifyType)
 {
     WorkerCtrl& workerCtrl = ctrlQueue[static_cast<int>(qos)];
@@ -320,7 +458,8 @@ void CPUMonitor::Poke(const QoS& qos, uint32_t taskCount, TaskNotifyType notifyT
     if (static_cast<uint32_t>(workerCtrl.sleepingWorkerNum) > 0) {
         workerCtrl.lock.unlock();
         ops.WakeupWorkers(qos);
-    } else if ((runningNum < workerCtrl.maxConcurrency) && (totalNum < workerCtrl.hardLimit)) {
+    } else if ((runningNum < workerCtrl.maxConcurrency) && (totalNum < workerCtrl.hardLimit) &&
+        (totalNum < workerCtrl.reserveNum || TryAcquirePublicWorkerNum(qos))) {
         workerCtrl.executionNum++;
         FFRTTraceRecord::WorkRecord(static_cast<int>(qos), workerCtrl.executionNum);
         workerCtrl.lock.unlock();
@@ -329,6 +468,8 @@ void CPUMonitor::Poke(const QoS& qos, uint32_t taskCount, TaskNotifyType notifyT
         if (workerCtrl.pollWaitFlag) {
             FFRTFacade::GetPPInstance().GetPoller(qos).WakeUp();
         }
+        FFRT_LOGW("createWorkerFail:qos[%d],reserveNum[%d],maxConcurrency[%d],hardLimit[%d],runningNum[%d],totalNum[%d]",
+            qos(), workerCtrl.reserveNum, workerCtrl.maxConcurrency, workerCtrl.hardLimit, runningNum, totalNum);
         workerCtrl.lock.unlock();
     }
 }
@@ -338,19 +479,27 @@ void CPUMonitor::NotifyWorkers(const QoS& qos, int number)
     WorkerCtrl& workerCtrl = ctrlQueue[static_cast<int>(qos)];
     workerCtrl.lock.lock();
 
-    int increasableNumber = static_cast<int>(workerCtrl.maxConcurrency) -
-        (workerCtrl.executionNum + workerCtrl.sleepingWorkerNum);
+    int maxWorkerLimit = static_cast<int>(std::min(workerCtrl.maxConcurrency, workerCtrl.hardLimit));
+    int increasableNumber = maxWorkerLimit - (workerCtrl.executionNum + workerCtrl.sleepingWorkerNum);
     int wakeupNumber = std::min(number, workerCtrl.sleepingWorkerNum);
     for (int idx = 0; idx < wakeupNumber; idx++) {
         ops.WakeupWorkers(qos);
     }
 
+    int incPublicNum = workerCtrl.reserveNum - (workerCtrl.executionNum + workerCtrl.sleepingWorkerNum);
     int incNumber = std::min(number - wakeupNumber, increasableNumber);
     for (int idx = 0; idx < incNumber; idx++) {
-        workerCtrl.executionNum++;
-        ops.IncWorker(qos);
-    }
+        if (idx < incPublicNum || TryAcquirePublicWorkerNum(qos)) {
+            workerCtrl.executionNum++;
+            ops.IncWorker(qos);
+        } else {
+            FFRT_LOGW("Fail:qos[%d],reserveNum[%d],maxConcurrency[%d],hardLimit[%d],totalNum[%d],idx[%d],inc[%d]",
+                qos(), workerCtrl.reserveNum, workerCtrl.maxConcurrency, workerCtrl.hardLimit,
+                workerCtrl.executionNum + workerCtrl.sleepingWorkerNum, idx, incNumber);
+        }
 
+    }
+    
     workerCtrl.lock.unlock();
     FFRT_LOGD("qos[%d] inc [%d] workers, wakeup [%d] workers", static_cast<int>(qos), incNumber, wakeupNumber);
 }
@@ -393,7 +542,8 @@ void CPUMonitor::PokeAdd(const QoS& qos)
             }
         }
 #endif
-        if ((runningNum < workerCtrl.maxConcurrency) && (totalNum < workerCtrl.hardLimit)) {
+        if ((runningNum < workerCtrl.maxConcurrency) && (totalNum < workerCtrl.hardLimit) &&
+        (totalNum < workerCtrl.reserveNum || TryAcquirePublicWorkerNum(qos))) {
             workerCtrl.executionNum++;
             workerCtrl.lock.unlock();
             ops.IncWorker(qos);
@@ -401,6 +551,8 @@ void CPUMonitor::PokeAdd(const QoS& qos)
             if (workerCtrl.pollWaitFlag) {
                 FFRTFacade::GetPPInstance().GetPoller(qos).WakeUp();
             }
+            FFRT_LOGW("createWorkerFail:qos[%d],reserveNum[%d],maxConcurrency[%d],hardLimit[%d],runningNum[%d],totalNum[%d]",
+                qos(), workerCtrl.reserveNum, workerCtrl.maxConcurrency, workerCtrl.hardLimit, runningNum, totalNum);
             workerCtrl.lock.unlock();
         }
     }
@@ -429,7 +581,8 @@ void CPUMonitor::PokePick(const QoS& qos)
             }
         }
 #endif
-        if ((runningNum < workerCtrl.maxConcurrency) && (totalNum < workerCtrl.hardLimit)) {
+        if ((runningNum < workerCtrl.maxConcurrency) && (totalNum < workerCtrl.hardLimit) &&
+        (totalNum < workerCtrl.reserveNum || TryAcquirePublicWorkerNum(qos))) {
             workerCtrl.executionNum++;
             workerCtrl.lock.unlock();
             ops.IncWorker(qos);
@@ -437,6 +590,8 @@ void CPUMonitor::PokePick(const QoS& qos)
             if (workerCtrl.pollWaitFlag) {
                 FFRTFacade::GetPPInstance().GetPoller(qos).WakeUp();
             }
+            FFRT_LOGW("createWorkerFail:qos[%d],reserveNum[%d],maxConcurrency[%d],hardLimit[%d],runningNum[%d],totalNum[%d]",
+                qos(), workerCtrl.reserveNum, workerCtrl.maxConcurrency, workerCtrl.hardLimit, runningNum, totalNum);
             workerCtrl.lock.unlock();
         }
     }
