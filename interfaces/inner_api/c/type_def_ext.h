@@ -68,6 +68,26 @@ typedef struct {
 } ffrt_os_sched_attr;
 
 typedef struct {
+    unsigned int hardlimit;
+    unsigned int maxConcurrency;
+    unsigned int reserveNum;
+    unsigned int qos;
+} singleQosConfigData;
+
+#ifdef OHOS_STANDARD_SYSTEM
+#define MAX_QOS_LENGTH 15 
+#else
+#define MAX_QOS_LENGTH 19
+#endif
+typedef struct {
+    singleQosConfigData qosConfigArray[MAX_QOS_LENGTH];
+    unsigned int effectLen;
+    unsigned int lowQosReserveWorkerNum;
+    unsigned int highQosReserveWorkerNum;
+    unsigned int globalReserveWorkerNum;
+} qosConfigDatas;
+
+typedef struct {
     long storage;
 } ffrt_rwlockattr_t;
 
