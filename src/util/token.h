@@ -30,12 +30,12 @@ public:
         return true;
     }
 
-    inline void release() 
+    inline void release()
     {
         count.fetch_add(1);
     }
 
-    unsigned int load() 
+    unsigned int load()
     {
         return count.load();
     }
