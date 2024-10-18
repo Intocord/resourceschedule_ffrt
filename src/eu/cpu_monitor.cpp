@@ -101,14 +101,13 @@ bool CPUMonitor::QosWorkerNumValid(ffrt_worker_num_attr *qosData)
         FFRT_LOGE("effectLen is invalid[%d]", qosData->effectLen);
         return false;
     }
-    if (maxValueInvalid(qosData->lowQosReserveWorkerNum, GLOBAL_QOS_MAXNUM) ||
-        maxValueInvalid(qosData->highQosReserveWorkerNum, GLOBAL_QOS_MAXNUM) ||
-        maxValueInvalid(qosData->globalReserveWorkerNum, GLOBAL_QOS_MAXNUM)) {
+    if (MaxValueInvalid(qosData->lowQosReserveWorkerNum, GLOBAL_QOS_MAXNUM) ||
+        MaxValueInvalid(qosData->highQosReserveWorkerNum, GLOBAL_QOS_MAXNUM) ||
+        MaxValueInvalid(qosData->globalReserveWorkerNum, GLOBAL_QOS_MAXNUM)) {
         FFRT_LOGE("lowQosReserveWorkerNum[%d],highQosReserveWorkerNum[%d],globalReserveWorkerNum[%d]",
             qosData->lowQosReserveWorkerNum, qosData->highQosReserveWorkerNum, qosData->globalReserveWorkerNum);
         return false;
     }
-
     unsigned int totalReserveNum = DEFAULT_GLOBAL_HARDLIMIT;
     totalReserveNum = qosData->lowQosReserveWorkerNum == DEFAULT_PARAMS_VALUE ?
         totalReserveNum : totalReserveNum - DEFAULT_LOW_RESERVE_NUM + qosData->lowQosReserveWorkerNum;
@@ -116,7 +115,6 @@ bool CPUMonitor::QosWorkerNumValid(ffrt_worker_num_attr *qosData)
         totalReserveNum : totalReserveNum - DEFAULT_HIGH_RESERVE_NUM + qosData->highQosReserveWorkerNum;
     totalReserveNum = qosData->globalReserveWorkerNum == DEFAULT_PARAMS_VALUE ?
         totalReserveNum : totalReserveNum - DEFAULT_GLOBAL_RESERVE_NUM + qosData->globalReserveWorkerNum;
-    
     for (unsigned int i = 0; i < qosData->effectLen; i++) {
         ffrt_qos_config_attr* singleQos = &(qosData->qosConfigArray[i]);
         unsigned int qos = singleQos->qos;
@@ -125,24 +123,21 @@ bool CPUMonitor::QosWorkerNumValid(ffrt_worker_num_attr *qosData)
             return false;
         }
         setWorkerNumQos[qos] = true;
-
-        if (maxValueInvalid(singleQos->maxConcurrency, MAX_MAXCONCURRENCY) ||
-            maxValueInvalid(singleQos->hardLimit, GLOBAL_QOS_MAXNUM) ||
-            maxValueInvalid(singleQos->reserveNum, GLOBAL_QOS_MAXNUM)) {
+        if (MaxValueInvalid(singleQos->maxConcurrency, MAX_MAXCONCURRENCY) ||
+            MaxValueInvalid(singleQos->hardLimit, GLOBAL_QOS_MAXNUM) ||
+            MaxValueInvalid(singleQos->reserveNum, GLOBAL_QOS_MAXNUM)) {
             FFRT_LOGE("qos[%d],maxConcurrency[%d],hardLimit[%d],reserveNum[%d] is invalid",
                 qos, singleQos->maxConcurrency, singleQos->hardLimit, singleQos->reserveNum);
             return false;
         }
-
         if (singleQos->reserveNum != DEFAULT_PARAMS_VALUE) {
             totalReserveNum = qos > qos_max ?
                 totalReserveNum + singleQos->reserveNum : totalReserveNum - DEFAULT_SINGLE_NUM + singleQos->reserveNum;
         }
     }
     if (totalReserveNum == 0 || totalReserveNum > GLOBAL_QOS_MAXNUM) {
-        FFRT_LOGE("totalNum[%d],lowQosWorkerNum[%d],highQosWorkerNum[%d],globalWorkerNum[%d] is invalid",
-            totalReserveNum, qosData->lowQosReserveWorkerNum, qosData->highQosReserveWorkerNum,
-            qosData->globalReserveWorkerNum);
+        FFRT_LOGE("totalNum[%d],lowQosWorkerNum[%d],highQosWorkerNum[%d],globalWorkerNum[%d] invalid", totalReserveNum,
+        qosData->lowQosReserveWorkerNum, qosData->highQosReserveWorkerNum, qosData->globalReserveWorkerNum);
         for (unsigned int i = 0; i < qosData->effectLen; i++) {
             ffrt_qos_config_attr* singleQos = &(qosData->qosConfigArray[i]);
             FFRT_LOGE("totalReserveNum is check fail.reserveNum[%d]", singleQos->reserveNum);
@@ -152,9 +147,14 @@ bool CPUMonitor::QosWorkerNumValid(ffrt_worker_num_attr *qosData)
     return true;
 }
 
-bool CPUMonitor::maxValueInvalid(unsigned int value, unsigned int default_value)
+bool CPUMonitor::MaxValueInvalid(unsigned int value, unsigned int default_value)
 {
     return value != DEFAULT_PARAMS_VALUE && value > default_value;
+}
+
+void CPUMonitor::Assignment(unsigned int& targetValue, unsigned int value)
+{
+    targetValue = value != DEFAULT_PARAMS_VALUE ? value : targetValue;
 }
 
 bool CPUMonitor::QosWorkerNumSegment(ffrt_worker_num_attr *qosData)
@@ -188,19 +188,13 @@ bool CPUMonitor::QosWorkerNumSegment(ffrt_worker_num_attr *qosData)
         auto singleQos = qosData->qosConfigArray[i];
         int qos = singleQos.qos;
         WorkerCtrl &workerCtrl = ctrlQueue[qos];
-        workerCtrl.hardLimit = singleQos.hardLimit == DEFAULT_PARAMS_VALUE ? workerCtrl.hardLimit : singleQos.hardLimit;
-        workerCtrl.maxConcurrency = singleQos.maxConcurrency == DEFAULT_PARAMS_VALUE ?
-            workerCtrl.maxConcurrency : singleQos.maxConcurrency;
-        workerCtrl.reserveNum = singleQos.reserveNum == DEFAULT_PARAMS_VALUE ?
-            workerCtrl.reserveNum : singleQos.reserveNum;
+        Assignment(workerCtrl.hardLimit, singleQos.hardLimit);
+        Assignment(workerCtrl.maxConcurrency, singleQos.maxConcurrency);
+        Assignment(workerCtrl.reserveNum, singleQos.reserveNum);
     }
-
-    lowQosReserveWorkerNum = qosData->lowQosReserveWorkerNum == DEFAULT_PARAMS_VALUE ?
-        lowQosReserveWorkerNum : qosData->lowQosReserveWorkerNum;
-    highQosReserveWorkerNum = qosData->highQosReserveWorkerNum == DEFAULT_PARAMS_VALUE ?
-        highQosReserveWorkerNum : qosData->highQosReserveWorkerNum;
-    globalReserveWorkerNum = qosData->globalReserveWorkerNum == DEFAULT_PARAMS_VALUE ?
-        globalReserveWorkerNum : qosData->globalReserveWorkerNum;
+    Assignment(lowQosReserveWorkerNum, qosData->lowQosReserveWorkerNum);
+    Assignment(highQosReserveWorkerNum, qosData->highQosReserveWorkerNum);
+    Assignment(globalReserveWorkerNum, qosData->globalReserveWorkerNum);
     globalReserveWorkerToken = std::make_unique<Token>(globalReserveWorkerNum);
     lowQosReserveWorkerToken = std::make_unique<Token>(lowQosReserveWorkerNum);
     highQosReserveWorkerToken = std::make_unique<Token>(highQosReserveWorkerNum);
@@ -398,7 +392,6 @@ bool CPUMonitor::HighQosUseReserveWorkerNum()
             return false;
         }
     }
-
 }
 
 bool CPUMonitor::TryAcquirePublicWorkerNum(const QoS& qos)

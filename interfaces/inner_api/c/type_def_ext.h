@@ -80,7 +80,7 @@ typedef struct {
 #define MAX_QOS_LENGTH 19
 #endif
 typedef struct {
-    ingleQosConfigData qosConfigArray[MAX_QOS_LENGTH];
+    ffrt_qos_config_attr qosConfigArray[MAX_QOS_LENGTH];
     unsigned int effectLen;
     unsigned int lowQosReserveWorkerNum;
     unsigned int highQosReserveWorkerNum;

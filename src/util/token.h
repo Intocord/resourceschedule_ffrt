@@ -34,7 +34,7 @@ public:
     inline bool try_acquire()
     {
         bool ret = true;
-        for(; ; ) {
+        for(; ;) {
             unsigned int v = count.load(std::memory_order_relaxed);
             if (v == 0) {
                 ret = false;
