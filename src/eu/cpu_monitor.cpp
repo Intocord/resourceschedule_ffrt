@@ -402,6 +402,7 @@ bool CPUMonitor::HighQosUseReserveWorkerNum()
             return false;
         }
     }
+
 }
 
 bool CPUMonitor::TryAcquirePublicWorkerNum(const QoS& qos)
