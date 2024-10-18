@@ -130,14 +130,12 @@ bool CPUMonitor::QosWorkerNumValid(ffrt_worker_num_attr *qosData)
                 qos, singleQos->maxConcurrency, singleQos->hardLimit, singleQos->reserveNum);
             return false;
         }
-        if (singleQos->reserveNum != DEFAULT_PARAMS_VALUE) {
-            totalReserveNum = qos > qos_max ?
-                totalReserveNum + singleQos->reserveNum : totalReserveNum - DEFAULT_SINGLE_NUM + singleQos->reserveNum;
-        }
+        totalReserveNum = singleQos->reserveNum == DEFAULT_PARAMS_VALUE ? totalReserveNum : (qos > qos_max ?
+            totalReserveNum + singleQos->reserveNum : totalReserveNum - DEFAULT_SINGLE_NUM + singleQos->reserveNum);
     }
     if (totalReserveNum == 0 || totalReserveNum > GLOBAL_QOS_MAXNUM) {
         FFRT_LOGE("totalNum[%d],lowQosWorkerNum[%d],highQosWorkerNum[%d],globalWorkerNum[%d] invalid", totalReserveNum,
-        qosData->lowQosReserveWorkerNum, qosData->highQosReserveWorkerNum, qosData->globalReserveWorkerNum);
+            qosData->lowQosReserveWorkerNum, qosData->highQosReserveWorkerNum, qosData->globalReserveWorkerNum);
         for (unsigned int i = 0; i < qosData->effectLen; i++) {
             ffrt_qos_config_attr* singleQos = &(qosData->qosConfigArray[i]);
             FFRT_LOGE("totalReserveNum is check fail.reserveNum[%d]", singleQos->reserveNum);
