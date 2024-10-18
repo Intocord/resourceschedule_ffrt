@@ -64,7 +64,7 @@ void CPUMonitor::SetupMonitor()
     for (auto qos = QoS::Min(); qos < QoS::Max(); ++qos) {
         ctrlQueue[qos].maxConcurrency = DEFAULT_MAXCONCURRENCY;
         if (qos > qos_max) {
-            ctrlQueue[qos].hardlimit = DEFAULT_HARDLIMIT - DEFAULT_SINGLE_NUM;
+            ctrlQueue[qos].hardLimit = DEFAULT_HARDLIMIT - DEFAULT_SINGLE_NUM;
             ctrlQueue[qos].reserveNum = 0;
             continue;
         }
@@ -176,7 +176,7 @@ bool CPUMonitor::QosWorkerNumSegment(qosConfigDatas *qosData) {
         if (workerCtrl.sleepingWorkerNum != 0 || workerCtrl.executionNum != 0) {
             for (int j = 0;j <= i; j++) {
                 WorkerCtrl &workerCtrl = ctrlQueue[j];
-                workerCtrl.lock.unlocK();
+                workerCtrl.lock.unlock();
             }
             FFRT_LOGE("Can only be set during initiallization,qos[%d], executionNum[%d],sleepingNum[%d]", 
                 i, workerCtrl.executionNum, workerCtrl.sleepingWorkerNum);
@@ -210,8 +210,8 @@ bool CPUMonitor::QosWorkerNumSegment(qosConfigDatas *qosData) {
     
     for (int i = 0; i < QoS::MaxNum(); i++) {
         WorkerCtrl &workerCtrl = ctrlQueue[i];
-        FFRT_LOGI("succ:qos[%d], reserveNum[%d], maxConcurrency[%d], hardlimit[%d]",
-            i, workerCtrl.reserveNum, workerCtrl.maxConcurrency, workerCtrl.hardlimit);
+        FFRT_LOGI("succ:qos[%d], reserveNum[%d], maxConcurrency[%d], hardLimit[%d]",
+            i, workerCtrl.reserveNum, workerCtrl.maxConcurrency, workerCtrl.hardLimit);
         workerCtrl.lock.unlock();
     }
     
@@ -430,8 +430,8 @@ void CPUMonitor::LogAllWorkerNum() {
         WorkerCtrl &workerCtrl = ctrlQueue[i];
         size_t runningNum = workerCtrl.executionNum;
         size_t totalNum = static_cast<size_t>(workerCtrl.sleepingWorkerNum + workerCtrl.executionNum);
-        FFRT_LOGD("succ:qos[%d], reserveNum[%d], maxConcurrency[%d], hardlimit[%d], runningNum[%d], totalNum[%d]",
-            i, workerCtrl.reserveNum, workerCtrl.maxConcurrency, workerCtrl.hardlimit, runningNum, totalNum);
+        FFRT_LOGD("succ:qos[%d], reserveNum[%d], maxConcurrency[%d], hardLimit[%d], runningNum[%d], totalNum[%d]",
+            i, workerCtrl.reserveNum, workerCtrl.maxConcurrency, workerCtrl.hardLimit, runningNum, totalNum);
     }
 }
 void CPUMonitor::Poke(const QoS& qos, uint32_t taskCount, TaskNotifyType notifyType)

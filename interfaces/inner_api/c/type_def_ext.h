@@ -68,7 +68,7 @@ typedef struct {
 } ffrt_os_sched_attr;
 
 typedef struct {
-    unsigned int hardlimit;
+    unsigned int hardLimit;
     unsigned int maxConcurrency;
     unsigned int reserveNum;
     unsigned int qos;
