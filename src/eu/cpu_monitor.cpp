@@ -61,6 +61,9 @@ void CPUMonitor::SetupMonitor()
     globalReserveWorkerToken = std::make_unique<Token>(globalReserveWorkerNum);
     lowQosReserveWorkerToken = std::make_unique<Token>(lowQosReserveWorkerNum);
     highQosReserveWorkerToken = std::make_unique<Token>(highQosReserveWorkerNum);
+    lowQosUseGlobalWorkerToken = std::make_unique<Token>(0);
+    highQosUseGlobalWorkerToken = std::make_unique<Token>(0);
+
     for (auto qos = QoS::Min(); qos < QoS::Max(); ++qos) {
         ctrlQueue[qos].maxConcurrency = DEFAULT_MAXCONCURRENCY;
         if (qos > qos_max) {
