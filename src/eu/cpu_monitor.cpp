@@ -93,7 +93,7 @@ void CPUMonitor::SetupMonitor()
 #endif
 }
 
-bool CPUMonitor::QosWorkerNumValid(qosConfigDatas *qosData)
+bool CPUMonitor::QosWorkerNumValid(ffrt_worker_num_attr *qosData)
 {
     bool setWorkerNumQos[QoS::MaxNum()] = {false};
     qosData->effectLen = qosData->effectLen == DEFAULT_PARAMS_VALUE ? qos_max + 1 : qosData->effectLen;
@@ -118,7 +118,7 @@ bool CPUMonitor::QosWorkerNumValid(qosConfigDatas *qosData)
         totalReserveNum : totalReserveNum - DEFAULT_GLOBAL_RESERVE_NUM + qosData->globalReserveWorkerNum;
     
     for (unsigned int i = 0; i < qosData->effectLen; i++) {
-        singleQosConfigData* singleQos = &(qosData->qosConfigArray[i]);
+        ffrt_qos_config_attr* singleQos = &(qosData->qosConfigArray[i]);
         unsigned int qos = singleQos->qos;
         if (qos >= QoS::MaxNum() || setWorkerNumQos[qos]) {
             FFRT_LOGE("qos[%d] is invalid or repeat setting", qos);
@@ -134,7 +134,7 @@ bool CPUMonitor::QosWorkerNumValid(qosConfigDatas *qosData)
             return false;
         }
 
-        if(singleQos->reserveNum != DEFAULT_PARAMS_VALUE) {
+        if (singleQos->reserveNum != DEFAULT_PARAMS_VALUE) {
             totalReserveNum = qos > qos_max ?
                 totalReserveNum + singleQos->reserveNum : totalReserveNum - DEFAULT_SINGLE_NUM + singleQos->reserveNum;
         }
@@ -144,7 +144,7 @@ bool CPUMonitor::QosWorkerNumValid(qosConfigDatas *qosData)
             totalReserveNum, qosData->lowQosReserveWorkerNum, qosData->highQosReserveWorkerNum,
             qosData->globalReserveWorkerNum);
         for (unsigned int i = 0; i < qosData->effectLen; i++) {
-            singleQosConfigData* singleQos = &(qosData->qosConfigArray[i]);
+            ffrt_qos_config_attr* singleQos = &(qosData->qosConfigArray[i]);
             FFRT_LOGE("totalReserveNum is check fail.reserveNum[%d]", singleQos->reserveNum);
         }
         return false;
@@ -157,7 +157,7 @@ bool CPUMonitor::maxValueInvalid(unsigned int value, unsigned int default_value)
     return value != DEFAULT_PARAMS_VALUE && value > default_value;
 }
 
-bool CPUMonitor::QosWorkerNumSegment(qosConfigDatas *qosData)
+bool CPUMonitor::QosWorkerNumSegment(ffrt_worker_num_attr *qosData)
 {
     setWorkerNumLock.lock();
     if (setWorkerNum) {
@@ -167,12 +167,10 @@ bool CPUMonitor::QosWorkerNumSegment(qosConfigDatas *qosData)
     }
     setWorkerNum = true;
     setWorkerNumLock.unlock();
-
     if (!QosWorkerNumValid(qosData)) {
         return false;
     }
-
-    for(int i = 0; i < QoS::MaxNum(); i++) {
+    for (int i = 0; i < QoS::MaxNum(); i++) {
         WorkerCtrl &workerCtrl = ctrlQueue[i];
         workerCtrl.lock.lock();
         if (workerCtrl.sleepingWorkerNum != 0 || workerCtrl.executionNum != 0) {
@@ -209,14 +207,12 @@ bool CPUMonitor::QosWorkerNumSegment(qosConfigDatas *qosData)
 
     FFRT_LOGI("succ:globalReserveWorkerNum[%d],highQosReserveWorkerNum[%d],lowQosReserveWorkerNum[%d]",
         globalReserveWorkerNum, highQosReserveWorkerNum, lowQosReserveWorkerNum);
-    
     for (int i = 0; i < QoS::MaxNum(); i++) {
         WorkerCtrl &workerCtrl = ctrlQueue[i];
         FFRT_LOGI("succ:qos[%d], reserveNum[%d], maxConcurrency[%d], hardLimit[%d]",
             i, workerCtrl.reserveNum, workerCtrl.maxConcurrency, workerCtrl.hardLimit);
         workerCtrl.lock.unlock();
     }
-    
     return true;
 }
 
@@ -402,6 +398,7 @@ bool CPUMonitor::HighQosUseReserveWorkerNum()
             return false;
         }
     }
+
 }
 
 bool CPUMonitor::TryAcquirePublicWorkerNum(const QoS& qos)
@@ -426,7 +423,8 @@ void CPUMonitor::ReleasePublicWorkerNum(const QoS& qos)
     }
 }
 
-void CPUMonitor::LogAllWorkerNum() {
+void CPUMonitor::LogAllWorkerNum()
+{
     FFRT_LOGD("globalReserveWorkerNum[%d],highQosReserveWorkerNum[%d],lowQosReserveWorkerNum[%d]",
         globalReserveWorkerNum, highQosReserveWorkerNum, lowQosReserveWorkerNum);
     FFRT_LOGD("globalReserveWorkerToken[%d],highQosReserveWorkerToken[%d],lowQosReserveWorkerToken[%d]",

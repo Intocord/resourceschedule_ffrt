@@ -68,7 +68,7 @@ public:
 #endif
     virtual void Notify(const QoS& qos, TaskNotifyType notifyType) = 0;
     virtual void WorkerInit() = 0;
-    bool QosWorkerNumSegment (qosConfigDatas* qosData);
+    bool QosWorkerNumSegment (ffrt_worker_num_attr* qosData);
     bool TryAcquirePublicWorkerNum(const QoS& qos);
     /* strategy options for handling task notify events */
     static void HandleTaskNotifyDefault(const QoS& qos, void* p, TaskNotifyType notifyType);
@@ -93,7 +93,7 @@ private:
     CpuMonitorOps ops;
     bool setWorkerNum = false;
     std::mutex setWorkerNumLock;
-    bool QosWorkerNumValid(qosConfigDatas* qosData);
+    bool QosWorkerNumValid(ffrt_worker_num_attr* qosData);
     bool maxValueInvalid(unsigned int value, unsigned int default_value);
     bool LowQosUseReserveWorkerNum();
     bool HighQosUseReserveWorkerNum();

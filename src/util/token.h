@@ -12,21 +12,22 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef TOKEN_H 
-#define TOKEN_H 
+#ifndef TOKEN_H
+#define TOKEN_H
 #include <atomic>
 #include <cstdio>
 #include <stdlib.h>
 #include <new>
 
-namespace ffrt{
+namespace ffrt {
 
 class Token {
 public:
     using token_value_t = std::atomic<unsigned int>;
 
     Token() = delete;
-    Token(unsigned int init) {
+    Token(unsigned int init)
+    {
         count.store(init);
     }
 
@@ -59,3 +60,4 @@ private:
     token_value_t count;
 };
 }
+#endif

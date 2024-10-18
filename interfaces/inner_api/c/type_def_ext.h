@@ -72,20 +72,20 @@ typedef struct {
     unsigned int maxConcurrency;
     unsigned int reserveNum;
     unsigned int qos;
-} singleQosConfigData;
+} ffrt_qos_config_attr;
 
 #ifdef OHOS_STANDARD_SYSTEM
-#define MAX_QOS_LENGTH 15 
+#define MAX_QOS_LENGTH 15
 #else
 #define MAX_QOS_LENGTH 19
 #endif
 typedef struct {
-    singleQosConfigData qosConfigArray[MAX_QOS_LENGTH];
+    ingleQosConfigData qosConfigArray[MAX_QOS_LENGTH];
     unsigned int effectLen;
     unsigned int lowQosReserveWorkerNum;
     unsigned int highQosReserveWorkerNum;
     unsigned int globalReserveWorkerNum;
-} qosConfigDatas;
+} ffrt_worker_num_attr;
 
 typedef struct {
     long storage;
