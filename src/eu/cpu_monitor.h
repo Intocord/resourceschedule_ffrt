@@ -59,7 +59,7 @@ public:
     bool IsExceedDeepSleepThreshold();
     void IntoPollWait(const QoS& qos);
     void OutOfPollWait(const QoS& qos);
-    void DoDestroy(const Qos& qos);
+    void DoDestroy(const QoS& qos);
 #ifdef FFRT_WORKERS_DYNAMIC_SCALING
     bool IsExceedRunningThreshold(const QoS& qos);
     bool IsBlockAwareInit(void);
@@ -69,7 +69,7 @@ public:
     virtual void Notify(const QoS& qos, TaskNotifyType notifyType) = 0;
     virtual void WorkerInit() = 0;
     bool QosWorkerNumSegment (qosConfigDatas* qosData);
-    bool TryAcquirePublicWorkerNum(const Qos& qos);
+    bool TryAcquirePublicWorkerNum(const QoS& qos);
     /* strategy options for handling task notify events */
     static void HandleTaskNotifyDefault(const QoS& qos, void* p, TaskNotifyType notifyType);
     int WakedWorkerNum(const QoS& qos);
@@ -97,7 +97,7 @@ private:
     bool maxValueInvalid(unsigned int value, unsigned int default_value);
     bool LowQosUseReserveWorkerNum();
     bool HighQosUseReserveWorkerNum();
-    void ReleasePublicWorkerNum(const Qos& qos);
+    void ReleasePublicWorkerNum(const QoS& qos);
     void LogAllWorkerNum();
     unsigned int globalReserveWorkerNum = 0;
     unsigned int lowQosReserveWorkerNum = 0;

@@ -27,7 +27,7 @@ public:
                 break;
             }
         }
-        return true;
+        return ret;
     }
 
     inline void release()

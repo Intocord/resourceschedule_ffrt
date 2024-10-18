@@ -298,7 +298,7 @@ void CPUMonitor::WakeupCount(const QoS& qos, bool isDeepSleepWork)
     workerCtrl.lock.unlock();
 }
 
-void CPUMonitor::DoDestroy(const Qos& qos) {
+void CPUMonitor::DoDestroy(const QoS& qos) {
     WorkerCtrl& workerCtrl = ctrlQueue[static_cast<int>(qos)];
     std::unique_lock lk(workerCtrl.lock);
     size_t totalNum = static_cast<size_t>(workerCtrl.sleepingWorkerNum + workerCtrl.executionNum);
@@ -399,11 +399,11 @@ bool CPUMonitor::HighQosUseReserveWorkerNum()
     }
 }
 
-bool CPUMonitor::TryAcquirePublicWorkerNum(const Qos& qos) {
+bool CPUMonitor::TryAcquirePublicWorkerNum(const QoS& qos) {
     return qos() <= ffrt_qos_default ? LowQosUseReserveWorkerNum() : HighQosUseReserveWorkerNum();
 }
 
-void CPUMonitor::ReleasePublicWorkerNum(const Qos& qos) {
+void CPUMonitor::ReleasePublicWorkerNum(const QoS& qos) {
     if (qos() <= ffrt_qos_default) {
         if (lowQosUseGlobalWorkerToken->try_acquire()) {
             globalReserveWorkerToken->release();
@@ -597,4 +597,5 @@ void CPUMonitor::PokePick(const QoS& qos)
         }
     }
 }
+
 }
