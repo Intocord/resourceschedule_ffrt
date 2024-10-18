@@ -378,7 +378,7 @@ bool CPUMonitor::LowQosUseReserveWorkerNum()
             lowQosUseGlobalWorkerToken->release();
             return true;
         } else {
-            FFRT_LOGW("worker unavailable[%d], lowQosUse[%d], highQosUse[%d]",
+            FFRT_LOGD("worker unavailable[%d], lowQosUse[%d], highQosUse[%d]",
                 qos(), lowQosUseGlobalWorkerToken->load(), highQosUseGlobalWorkerToken->load());
         }
     }
@@ -393,7 +393,7 @@ bool CPUMonitor::HighQosUseReserveWorkerNum()
             highQosUseGlobalWorkerToken->release();
             return true;
         } else {
-            FFRT_LOGW("worker unavailable[%d], lowQosUse[%d], highQosUse[%d]",
+            FFRT_LOGD("worker unavailable[%d], lowQosUse[%d], highQosUse[%d]",
                 qos(), lowQosUseGlobalWorkerToken->load(), highQosUseGlobalWorkerToken->load());
         }
     }
@@ -470,7 +470,7 @@ void CPUMonitor::Poke(const QoS& qos, uint32_t taskCount, TaskNotifyType notifyT
         if (workerCtrl.pollWaitFlag) {
             FFRTFacade::GetPPInstance().GetPoller(qos).WakeUp();
         }
-        FFRT_LOGW("createWorkerFail:qos[%d],reserveNum[%d],maxConcurrency[%d],hardLimit[%d],runningNum[%d],totalNum[%d]",
+        FFRT_LOGD("createWorkerFail:qos[%d],reserveNum[%d],maxConcurrency[%d],hardLimit[%d],runningNum[%d],totalNum[%d]",
             qos(), workerCtrl.reserveNum, workerCtrl.maxConcurrency, workerCtrl.hardLimit, runningNum, totalNum);
         workerCtrl.lock.unlock();
     }
@@ -495,7 +495,7 @@ void CPUMonitor::NotifyWorkers(const QoS& qos, int number)
             workerCtrl.executionNum++;
             ops.IncWorker(qos);
         } else {
-            FFRT_LOGW("Fail:qos[%d],reserveNum[%d],maxConcurrency[%d],hardLimit[%d],totalNum[%d],idx[%d],inc[%d]",
+            FFRT_LOGD("Fail:qos[%d],reserveNum[%d],maxConcurrency[%d],hardLimit[%d],totalNum[%d],idx[%d],inc[%d]",
                 qos(), workerCtrl.reserveNum, workerCtrl.maxConcurrency, workerCtrl.hardLimit,
                 workerCtrl.executionNum + workerCtrl.sleepingWorkerNum, idx, incNumber);
         }
@@ -552,7 +552,7 @@ void CPUMonitor::PokeAdd(const QoS& qos)
             if (workerCtrl.pollWaitFlag) {
                 FFRTFacade::GetPPInstance().GetPoller(qos).WakeUp();
             }
-            FFRT_LOGW("createWorkerFail:qos[%d],reserveNum[%d],maxConcurrency[%d],hardLimit[%d],runningNum[%d],totalNum[%d]",
+            FFRT_LOGD("createWorkerFail:qos[%d],reserveNum[%d],maxConcurrency[%d],hardLimit[%d],runningNum[%d],totalNum[%d]",
                 qos(), workerCtrl.reserveNum, workerCtrl.maxConcurrency, workerCtrl.hardLimit, runningNum, totalNum);
             workerCtrl.lock.unlock();
         }
@@ -591,7 +591,7 @@ void CPUMonitor::PokePick(const QoS& qos)
             if (workerCtrl.pollWaitFlag) {
                 FFRTFacade::GetPPInstance().GetPoller(qos).WakeUp();
             }
-            FFRT_LOGW("createWorkerFail:qos[%d],reserveNum[%d],maxConcurrency[%d],hardLimit[%d],runningNum[%d],totalNum[%d]",
+            FFRT_LOGD("createWorkerFail:qos[%d],reserveNum[%d],maxConcurrency[%d],hardLimit[%d],runningNum[%d],totalNum[%d]",
                 qos(), workerCtrl.reserveNum, workerCtrl.maxConcurrency, workerCtrl.hardLimit, runningNum, totalNum);
             workerCtrl.lock.unlock();
         }
