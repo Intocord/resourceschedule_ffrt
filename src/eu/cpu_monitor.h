@@ -95,7 +95,8 @@ private:
     std::mutex setWorkerNumLock;
     bool QosWorkerNumValid(ffrt_worker_num_attr* qosData);
     bool MaxValueInvalid(unsigned int value, unsigned int default_value);
-    void Assignment(unsigned int& targetValue, unsigned int value);
+    template <typename T>
+    void Assignment(T& targetValue, unsigned int value);
     bool LowQosUseReserveWorkerNum();
     bool HighQosUseReserveWorkerNum();
     void ReleasePublicWorkerNum(const QoS& qos);

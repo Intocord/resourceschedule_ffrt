@@ -152,8 +152,8 @@ bool CPUMonitor::MaxValueInvalid(unsigned int value, unsigned int default_value)
 {
     return value != DEFAULT_PARAMS_VALUE && value > default_value;
 }
-
-void CPUMonitor::Assignment(unsigned int& targetValue, unsigned int value)
+template <typename T>
+void CPUMonitor::Assignment(T& targetValue, unsigned int value)
 {
     targetValue = value != DEFAULT_PARAMS_VALUE ? value : targetValue;
 }
