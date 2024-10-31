@@ -37,10 +37,10 @@ const unsigned int TRY_POLL_FREQ = 51;
 }
 
 namespace ffrt {
-void CPUWorker::Run(CPUEUTask* task, CoRoutineEnv* CoRoutineEnv, CPUWorker* worker)
+void CPUWorker::Run(CPUEUTask* task, CoRoutineEnv* coRoutineEnv, CPUWorker* worker)
 {
     if constexpr(USE_COROUTINE) {
-        if (CoStart(task, CoRoutineEnv) != 0) {
+        if (CoStart(task, coRoutineEnv) != 0) {
             worker->localFifo.PushTail(task);
         }
         return;
@@ -109,7 +109,7 @@ void CPUWorker::RunTask(ffrt_executor_task_t* curtask, CPUWorker* worker)
 {
     ExecuteCtx* ctx = ExecuteCtx::Cur();
     CoRoutineEnv* coRoutineEnv = GetCoEnv();
-    RunTask(curTask, worker, ctx, coRoutineEnv);
+    RunTask(curtask, worker, ctx, coRoutineEnv);
 }
 
 void CPUWorker::RunTask(ffrt_executor_task_t* curtask, CPUWorker* worker, ExecuteCtx* ctx, CoRoutineEnv* coRoutineEnv)
@@ -298,36 +298,36 @@ void CPUWorker::WorkerLooperDefault(WorkerThread* p)
     }
 }
 
-//work looper with standard procedure which could be strategical
+// work looper with standard procedure which could be strategical
 void CPUWorker::WorkerLooperStandard(WorkerThread* p)
 {
     CPUWorker* worker = reinterpret_cast<CPUWorker*>(p);
     auto mgr = reinterpret_cast<CPUWorkerManager*>(p->worker_mgr);
+    auto& sched = FFRTFacade::GetSchedInstance()->GetScheduler(p->GetQos());
     auto lock = mgr->GetSleepqCtl(static_cast<int>(p->GetQos()));
-    ExecuteCtx* ctx=ExecuteCtx::Cur();
+    ExecuteCtx* ctx = ExecuteCtx::Cur();
     CoRoutineEnv* coRoutineEnv = GetCoEnv();
     for (;;) {
-        //try get task
+        // try get task
         CPUEUTask* task = nullptr;
         if (!mgr->tearDown) {
             std::lock_guard lg(*lock);
-            task = shced.PickNextTask();
+            task = sched.PickNextTask();
         }
-    }
 
-    // if succ, notify picked and run task
-    if (task != nullptr) {
-        mgr->NotifyTaskPicked(worker);
-        RunTask(reinterpret_cast<ffrt_executor_task*>(task), worker, ctx, coRoutineEnv);
-        continue;
-    }
-    // otherwise, worker wait action
-    auto action = worker->ops.WaitForNewAction(worker);
-    if (action == WorkerAction::RETRY) {
-        continue;
-    } else if (action == WorkerAction::RETIRE){
-        break;
-    }
+        // if succ, notify picked and run task
+        if (task != nullptr) {
+            mgr->NotifyTaskPicked(worker);
+            RunTask(reinterpret_cast<ffrt_executor_task_t*>(task), worker, ctx, coRoutineEnv);
+            continue;
+        }
+        // otherwise, worker wait action
+        auto action = worker->ops.WaitForNewAction(worker);
+        if (action == WorkerAction::RETRY) {
+            continue;
+        } else if (action == WorkerAction::RETIRE){
+            break;
+        }
 }
 } // namespace ffrt
 

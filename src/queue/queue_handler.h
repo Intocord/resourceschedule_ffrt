@@ -65,10 +65,21 @@ public:
         return queue_->GetQueueId();
     }
 
+    inline uint32_t GetExecTaskId() const
+    {
+        return GetExecTaskId_.load();
+    }
+
     inline bool HasTask(const char* name)
     {
         FFRT_COND_DO_ERR((queue_ == nullptr), return false, "[queueId=%u] constructed failed", GetQueueId());
         return queue_->HasTask(name);
+    }
+
+    inline uint64_t GetTaskCnt()
+    {
+        FFRT_COND_DO_ERR((queue_ == nullptr), return false, "[queueId=%u] constructed failed", GetQueue());
+        return queue_->GetMapSize();
     }
 
     bool IsIdle();
@@ -94,7 +105,7 @@ private:
     int qos_ = qos_default;
     std::unique_ptr<BaseQueue> queue_ = nullptr;
     std::atomic_bool isUsed_ = false;
-
+    std::atomic_uint64_t execTaskId_ = 0;
     // for timeout watchdog
     uint64_t timeout_ = 0;
     std::atomic_int delayedCbCnt_ = {0};

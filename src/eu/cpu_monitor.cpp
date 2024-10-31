@@ -37,7 +37,7 @@ constexpr int JITTER_DELAY_MS = 5;
 }
 
 namespace ffrt {
-CPUMonitor::CPUMonitor(CpuMonitorOps&& ops):ops(ops)
+CPUMonitor::CPUMonitor(CpuMonitorOps&& ops) : ops(ops)
 {
     SetupMonitor();
 }
@@ -55,7 +55,7 @@ void CPUMonitor::SetupMonitor()
 {
     for (auto qos = QoS::Min(); qos < QoS::Max(); ++qos) {
         ctrlQueue[qos].hardLimit = DEFAULT_HARDLIMIT;
-        ctrlQueue[qos].maxConcurrency = GloablConfig::Instance().getCpuWorkerNum(qos);
+        ctrlQueue[qos].maxConcurrency = GlobalConfig::Instance().getCpuWorkerNum(qos);
         setWorkerMaxNum[qos] = false;
     }
 #ifdef FFRT_WORKERS_DYNAMIC_SCALING
@@ -94,24 +94,24 @@ void CPUMonitor::StartMonitor()
 #endif
 }
 
-int CPUMonitor::SetWorkerMaxNum(const Qos& qos, int num)
+int CPUMonitor::SetWorkerMaxNum(const QoS& qos, int num)
 {
-    workerCtrl& workerCtrl = ctrlQueue[qos()];
+    WorkerCtrl& workerCtrl = ctrlQueue[qos()];
     workerCtrl.lock.lock();
-    if (SetWorkerMaxNum[qos()]){
+    if (setWorkerMaxNum[qos()]){
         FFRT_LOGE("qos[%d] worker num can only been setup once", qos());
         workerCtrl.lock.unlock();
         return -1;
     }
     if (num <= 0 || num > QOS_WORKER_MAXNUM) {
-        FFRT_LOGE("qos[%d] worker num[%d] id invalid.", qos(), num);
+        FFRT_LOGE("qos[%d] worker num[%d] is invalid.", qos(), num);
         workerCtrl.lock.unlock();
         return -1;
     }
-        workerCtrl.hardLimit = num;
-        setWorkerMaxNum[qos()] = true;
-        workerCtrl.lock.unlock();
-        return 0;
+    workerCtrl.hardLimit = num;
+    setWorkerMaxNum[qos()] = true;
+    workerCtrl.lock.unlock();
+    return 0;
 }
 
 uint32_t CPUMonitor::GetMonitorTid() const
@@ -167,9 +167,9 @@ void CPUMonitor::TimeoutCount(const QoS& qos)
     workerCtrl.sleepingWorkerNum--; 
 }
 
-void CPUMonitor::WakeupSleep(const QoS& qos, bool irqWake)
+void CPUMonitor::WakeupSleep(const Qos& qos, bool irqWake)
 {
-    WorkerCtrl& workerCtrl = ctrlQueue[static_cast<int>(qos)];
+    WorkerCtrl& WorkerCtrl = ctrlQueue[static_cast<int>(qos)];
     std::lock_guard lk(workerCtrl.lock);
     if (irqWake) {
         workerCtrl.irqEnable = false;
@@ -215,7 +215,7 @@ int CPUMonitor::SleepingWorkerNum(const QoS& qos)
 int CPUMonitor::WakedWorkerNum(const QoS& qos)
 {
     WorkerCtrl& workerCtrl = ctrlQueue[static_cast<int>(qos)];
-    std::lock_guard lock(workerCtrl.lock);
+    std::lock_guard lk(workerCtrl.lock);
     return workerCtrl.executionNum;
 }
 
@@ -229,9 +229,9 @@ void CPUMonitor::IntoDeepSleep(const QoS& qos)
 void CPUMonitor::WakeupDeepSleep(const QoS& qos, bool irqWake)
 {
     WorkerCtrl& workerCtrl = ctrlQueue[static_cast<int>(qos)];
-    std::lock_guard lk(workerCtrl.lock)
+    std::lock_guard lk(workerCtrl.lock);
     if (irqWake) {
-        WorkerCtrl.irqEnable = false;
+        workerCtrl.irqEnable = false;
     }
     workerCtrl.sleepingWorkerNum--;
     workerCtrl.deepSleepingWorkerNum--;
@@ -241,16 +241,15 @@ void CPUMonitor::WakeupDeepSleep(const QoS& qos, bool irqWake)
 void CPUMonitor::IntoPollWait(const QoS& qos)
 {
     WorkerCtrl& workerCtrl = ctrlQueue[static_cast<int>(qos)];
-    std::lock_guard lk(workerCtrl.lock)
+    std::lock_guard lk(workerCtrl.lock);
     workerCtrl.pollWaitFlag = true;
 }
 
 void CPUMonitor::OutOfPollWait(const QoS& qos)
 {
     WorkerCtrl& workerCtrl = ctrlQueue[static_cast<int>(qos)];
-     std::lock_guard lk(workerCtrl.lock)
+     std::lock_guard lk(workerCtrl.lock);
     workerCtrl.pollWaitFlag = false;
-    workerCtrl.lock.unlock();
 }
 
 bool CPUMonitor::IsExceedDeepSleepThreshold()
@@ -259,10 +258,9 @@ bool CPUMonitor::IsExceedDeepSleepThreshold()
     int deepSleepingWorkerNum = 0;
     for (unsigned int i = 0; i < static_cast<unsigned int>(QoS::Max()); i++) {
         WorkerCtrl& workerCtrl = ctrlQueue[i];
-        std::lock_guard lk(workerCtrl.lock)
+        std::lock_guard lk(workerCtrl.lock);
         deepSleepingWorkerNum += workerCtrl.deepSleepingWorkerNum;
         totalWorker += workerCtrl.executionNum + workerCtrl.sleepingWorkerNum;
-        workerCtrl.lock.unlock();
     }
     return deepSleepingWorkerNum * 2 > totalWorker;
 }
@@ -300,7 +298,7 @@ void CPUMonitor::Poke(const QoS& qos, uint32_t taskCount, TaskNotifyType notifyT
         ops.WakeupWorkers(qos);
     } else if ((runningNum < workerCtrl.maxConcurrency) && (totalNum < workerCtrl.hardLimit)) {
         workerCtrl.executionNum++;
-        FFRTTraceRecord::WorkRecord(int(qos), workerCtrl.executionNum);
+        FFRTTraceRecord::WorkRecord((int)qos, workerCtrl.executionNum);
         workerCtrl.lock.unlock();
         ops.IncWorker(qos);
     } else {
@@ -325,8 +323,8 @@ void CPUMonitor::NotifyWorkers(const QoS& qos, int number)
 
     int incNumber = std::min(number - wakeupNumber, increasableNumber);
     for (int idx = 0; idx < incNumber; idx++) {
-            workerCtrl.executionNum++;
-            ops.IncWorker(qos);   
+        workerCtrl.executionNum++;
+        ops.IncWorker(qos);   
     }
     
     workerCtrl.lock.unlock();
@@ -354,11 +352,11 @@ void CPUMonitor::HandleTaskNotifyDefault(const QoS& qos, void* p, TaskNotifyType
 }
 
 //conservative strategy for poking workers
-void CPUMonitor::PokeAdd(const QoS& qos, void* p, TaskNotifyType notifyType)
+void CPUMonitor::HandleTaskNotifyConservative(const QoS& qos, void* p, TaskNotifyType notifyType)
 {
     CPUMonitor* monitor = reinterpret_cast<CPUMonitor*>(p);
     int taskCount = monitor->ops.GetTaskCount(qos);
-    if (taskCount == 0){
+    if (taskCount == 0) {
         //no avaliable task in global queue, skip
         return;
     }
@@ -371,7 +369,7 @@ void CPUMonitor::PokeAdd(const QoS& qos, void* p, TaskNotifyType notifyType)
         double remainingLoadRatio = (wakedWorkerCount == 0) ? static_cast<double>(workerCtrl.maxConcurrency) :
             static_cast<double>(taskCount) / static_cast<double>(wakedWorkerCount);
         if (remainingLoadRatio <= thresholdTaskPick) {
-            //for task pick,wake worker load ratio > 1
+            //for task pick, wake worker load ratio > 1
             workerCtrl.lock.unlock();
             return;
         }
@@ -395,7 +393,7 @@ void CPUMonitor::PokeAdd(const QoS& qos, void* p, TaskNotifyType notifyType)
     }
 }
 
-void CPUMonitor::HandleTaskNotifyUltraConservative(const Qos& qos, void* p, TaskNotifyType notifyType)
+void CPUMonitor::HandleTaskNotifyUltraConservative(const QoS& qos, void* p, TaskNotifyType notifyType)
 {
     (void)notifyType;
     CPUMonitor* monitor = reinterpret_cast<CPUMonitor*>(p);
@@ -406,13 +404,13 @@ void CPUMonitor::HandleTaskNotifyUltraConservative(const Qos& qos, void* p, Task
     }
 
     WorkerCtrl& workerCtrl = monitor->ctrlQueue[static_cast<int>(qos)];
-    std::lock_guard.lock(workerCtrl.lock);
+    std::lock_guard lock(workerCtrl.lock);
     
     int runningNum = workerCtrl.executionNum;
 #ifdef FFRT_WORKERS_DYNAMIC_SCALING
     if (monitor->blockAwareInit && !BlockawareLoadSnapshot(monitor->keyPtr, &monitor->domainInfoNotify)) {
-        /* nrRunning may not be updated in a timely manner*/
-        runningNum = workerCtrl.executionNum - domainInfoNotify.localinfo[qos()].nrBlocked;
+        /* nrRunning may not be updated in a timely manner */
+        runningNum = workerCtrl.executionNum - monitor->domainInfoNotify.localinfo[qos()].nrBlocked;
         if (!monitor->stopMonitor && taskCount == runningNum) {
             BlockawareWake();
             return;

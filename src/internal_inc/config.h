@@ -40,7 +40,7 @@ public:
         return cfg;
     }
 
-    void setCpuWorkerNum(const Qos& qos, int num)
+    void setCpuWorkerNum(const QoS& qos, int num)
     {
         if ((num <= 0) || (num > DEFAULT_MAXCONCURRENCY)) {
             num = DEFAULT_MAXCONCURRENCY;
@@ -48,7 +48,7 @@ public:
         this->cpu_worker_num[qos()] = static_cast<size_t>(num);
     }
 
-    size_t getCpuWorkerNum(const Qos& qos)
+    size_t getCpuWorkerNum(const QoS& qos)
     {
         return this->cpu_worker_num[qos()];
     }
@@ -56,16 +56,16 @@ public:
 private:
     GlobalConfig()
     {
-        for (auto qos = Qos::Min(); qos < Qos::MAX(); ++qos) {
+        for (auto qos = QoS::Min(); qos < QoS::Max(); ++qos) {
             if (qos == static_cast<int>(qos_user_interactive)) {
-                this->cpu_worker_num[qos] = INIERACTIVE_MAXCONCURRENCY;
+                this->cpu_worker_num[qos] = INTERACTIVE_MAXCONCURRENCY;
             } else {
                 this->cpu_worker_num[qos] = DEFAULT_MAXCONCURRENCY;
             }
         }
     }
 
-    size_t cpu_worker_num[Qos::MaxNum()];
+    size_t cpu_worker_num[QoS::MaxNum()];
 };
 }
 

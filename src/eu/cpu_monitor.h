@@ -48,10 +48,10 @@ public:
     CPUMonitor& operator=(const CPUMonitor&) = delete;
     virtual ~CPUMonitor();
     uint32_t GetMonitorTid() const;
-    int TotalCount(const Qos& qos);
+    int TotalCount(const QoS& qos);
     virtual void IntoSleep(const QoS& qos) = 0;
 
-    void WakeupSleep(const QoS& qos, bool irWake = false);
+    void WakeupSleep(const QoS& qos, bool irqWake = false);
     void IntoDeepSleep(const QoS& qos);
     void WakeupDeepSleep(const QoS& qos, bool irqWake = false);
     void TimeoutCount(const QoS& qos);
@@ -59,7 +59,7 @@ public:
     void IntoPollWait(const QoS& qos);
     void OutOfPollWait(const QoS& qos);
     void RollbackDestroy(const QoS& qos, bool irqWake = false);
-    bool TryDestroy(const Qos& qos);
+    bool TryDestroy(const QoS& qos);
 #ifdef FFRT_WORKERS_DYNAMIC_SCALING
     bool IsExceedRunningThreshold(const QoS& qos);
     bool IsBlockAwareInit(void);
@@ -70,12 +70,12 @@ public:
     virtual void WorkerInit() = 0;
     int SetWorkerMaxNum(const Qos&qos, int num);
     /* strategy options for handling task notify events */
+    static void HandleTaskNotifyDefault(const QoS& qos, void* p, TaskNotifyType notifyType);
     static void HandleTaskNotifyConservative(const QoS& qos, void* p, TaskNotifyType notifyType);
     static void HandleTaskNotifyUltraConservative(const QoS& qos, void* p, TaskNotifyType notifyType);
     int WakedWorkerNum(const QoS& qos);
     int SleepingWorkerNum(const QoS& qos);
     void NotifyWorkers(const QoS& qos, int number);
-    bool HasDeepSleepWork(const QoS& qos);
     void StartMonitor();
 
     CpuMonitorOps ops;

@@ -28,7 +28,7 @@ public:
     CPUEUTask* PickUpTaskBatch(WorkerThread* thread) override;
     void WorkerRetiredSimplified(WorkerThread* thread) override;
     void WorkerPrepare(WorkerThread* thread) override;
-    void WakeupWorkers(const Qos& qos) override;
+    void WakeupWorkers(const QoS& qos) override;
 private:
     void AddDelayedTask(int qos);
 };

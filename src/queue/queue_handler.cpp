@@ -163,7 +163,7 @@ void QueueHandler::CancelAndWait()
     FFRT_COND_DO_ERR((queue_ == nullptr), return, "cannot cancelAndWait, [queueId=%u] constructed failed",
         GetQueueId());
     queue_->Stop();
-    while (FFRTFacade::GetQMInstance().QueryQueueStatus(GetQueueId()) != 0 || queue_->GetActiveStatus()) {
+    while (FFRTFacade::GetQMInstance().QueryQueueStatus(GetQueueId()) || queue_->GetActiveStatus()) {
         std::this_thread::sleep_for(std::chrono::microseconds(TASK_DONE_WAIT_UNIT));
     }
 }
@@ -204,7 +204,7 @@ void QueueHandler::Dispatch(QueueTask* inTask)
         // dfx watchdog
         SetTimeoutMonitor(task);
         FFRTFacade::GetQMInstance().UpdateQueueInfo(GetQueueId(), task->gid);
-
+        execTaskId_.store(task->gid);
         // run user task
         FFRT_LOGD("run task [gid=%llu], queueId=%u", task->gid, GetQueueId());
         auto f = reinterpret_cast<ffrt_function_header_t*>(task->func_storage);
@@ -231,6 +231,7 @@ void QueueHandler::Dispatch(QueueTask* inTask)
         nextTask = task->GetNextTask();
         if (nextTask == nullptr) {
             FFRTFacade::GetQMInstance().ResetQueueInfo(GetQueueId());
+            execTaskId.store(0);
             if (!queue_->IsOnLoop()) {
                 Deliver();
             }
@@ -280,7 +281,7 @@ void QueueHandler::SetTimeoutMonitor(QueueTask* task)
     task->IncDeleteRef();
     WaitUntilEntry* we= new (SimpleAllocator<WaitUntilEntry>::AllocMem()) WaitUntilEntry();
     // set delayed worker callback
-    we_->cb = ([this, task](WaitEntry* we) {
+    we->cb = ([this, task](WaitEntry* we) {
         if (!task->GetFinishStatus()) {
             RunTimeOutCallback(task);
         }
@@ -294,7 +295,7 @@ void QueueHandler::SetTimeoutMonitor(QueueTask* task)
     auto now = std::chrono::time_point_cast<std::chrono::microseconds>(std::chrono::steady_clock::now());
     we->tp = std::chrono::time_point_cast<std::chrono::steady_clock::duration>(now + timeout);
 
-    if (!DelayedWakeup(we->tp, timeoutWe_, we->cb)) {
+    if (!DelayedWakeup(we->tp, we, we->cb)) {
         task->DecDeleteRef();
         SimpleAllocator<WaitUntilEntry>::FreeMem(we);
         FFRT_LOGW("failed to set watchdog for task gid=%llu in %s with timeout [%llu us] ", task->gid,

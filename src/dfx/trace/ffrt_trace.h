@@ -221,31 +221,31 @@ static bool _IsTagEnabled(uint64_t label)
             _TraceCount(HITRACE_TAG_FFRT, tag, value); \
     } while (false)
 #define FFRT_TASK_BEGIN(tag, gid) \
-    do{ \
-        if (_builtin_expect(!!(_IsTagEnabled(HITRACE_TAG_FFRT)), 0)) \
-            _StartTrace(HITRACE_TAG_FFRT, ("FFRT" + (tag) + "|" + std::to_string(gid).c_str(),-1)); \
+    do { \
+        if (__builtin_expect(!!(_IsTagEnabled(HITRACE_TAG_FFRT)), 0)) \
+            _StartTrace(HITRACE_TAG_FFRT, ("FFRT" + (tag) + "|" + std::to_string(gid)).c_str(),-1); \
     }while (false)
-#define FFRT_BLOCK_TRACE(gid, tag) \
-    do{ \
-        if (_builtin_expect(!!(_IsTagEnabled(HITRACE_TAG_FFRT)), 0)) \
-            _StartTrace(HITRACE_TAG_FFRT, ("FFBK" #tag "|" + std::to_string(gid).c_str(),-1)); \
-            FFRT_TRACE_END();
-    }while (false)
+#define FFRT_BLOCK_TRACER(gid, tag) \
+    do { \
+        if (__builtin_expect(!!(_IsTagEnabled(HITRACE_TAG_FFRT)), 0)) \
+            _StartTrace(HITRACE_TAG_FFRT, ("FFBK" #tag "|" + std::to_string(gid)).c_str(),-1); \
+            FFRT_TRACE_END(); \
+    } while (false)
 #define FFRT_WAKE_TRACER(gid) \
-    do{ \
-       if (_builtin_expect(!!(_IsTagEnabled(HITRACE_TAG_FFRT)), 0)) \
-            _StartTrace(HITRACE_TAG_FFRT, ("FFWK|" + std::to_string(gid).c_str(),-1)); \ 
-            FFRT_TRACE_END();
-    }while (false)
+    do { \
+       if (__builtin_expect(!!(_IsTagEnabled(HITRACE_TAG_FFRT)), 0)) \
+            _StartTrace(HITRACE_TAG_FFRT, ("FFWK|" + std::to_string(gid)).c_str(),-1); \ 
+            FFRT_TRACE_END(); \
+    } while (false)
 #define FFRT_EXECUTOR_TASK_BEGIN(ptr) \
-    do{ \
-       if (_builtin_expect(!!(_IsTagEnabled(HITRACE_TAG_FFRT)), 0)) \
+    do { \
+       if (__builtin_expect(!!(_IsTagEnabled(HITRACE_TAG_FFRT)), 0)) \
             _StartTrace(HITRACE_TAG_FFRT, ("FFRTex_task|" + \
                 std::to_string(((reinterpret_cast<uintptr_t>(ptr)) & 0xffffffff))).c_str(), -1); \
-    }while (false)
+    } while (false)
 #define FFRT _SERIAL_QUEUE_TASK_SUBMIT_MARKER(qid, gid) \
-    do{ \
-        if (_builtin_expect(!!(_IsTagEnabled(HITRACE_TAG_FFRT)), 0)) \
+    do { \
+        if (__builtin_expect(!!(_IsTagEnabled(HITRACE_TAG_FFRT)), 0)) \
             _StartTrace(HITRACE_TAG_FFRT, ("P[sq_" + \
                 std::to_string(qid) + "]|" + std::to_string(gid)).c_str(), -1); \
         FFRT_TRACE_END(); \
@@ -259,10 +259,10 @@ static bool _IsTagEnabled(uint64_t label)
 #define FFRT_TRACE_COUNT(tag, value)
 #define FFRT_TRACE_SCOPE(level, tag)
 #define FFRT_TASK_BEGIN(tag, gid)
-#define FFRT_BLOCK_TRACE(gid, tag)
+#define FFRT_BLOCK_TRACER(gid, tag)
 #define FFRT_WAKE_TRACER(gid)
 #define FFRT_EXECUTOR_TASK_BEGIN(ptr)
-#define FFRT_SERIAL_QUEUE_TASK_SUNMIT_MERKER(qid, gid)
+#define FFRT_SERIAL_QUEUE_TASK_SUBMIT_MARKER(qid, gid)
 #endif
 
 // DFX Trace for FFRT Normal Task

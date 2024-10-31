@@ -70,7 +70,7 @@ public:
 
     static inline void UseFfrt()
     {
-        if (unlikely(!ffrt_be_used_)){
+        if (unlikely(!ffrt_be_used_)) {
             ffrt_be_used_ = true;
         }
     }

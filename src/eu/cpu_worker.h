@@ -36,7 +36,7 @@ public:
 #ifdef FFRT_PTHREAD_ENABLE
         Start(CPUWorker::WrapDispatch, this);
 #else
-        Start(CPUWorker|::Dispatch, this);
+        Start(CPUWorker::Dispatch, this);
 #endif
     }
 
@@ -50,14 +50,16 @@ public:
 public:
     /* strategy options for worklooper function */
     static void WorkerLooperDefault(WorkerThread* p);
-    static void WorkerLooperStandard(WorkerThread* p)
+    static void WorkerLooperStandard(WorkerThread* p);
     static void Run(CPUEUTask* task, CoRoutineEnv* coRoutineEnv, CPUWorker* worker);
+
 private:
     static void* WrapDispatch(void* worker);
     static void Dispatch(CPUWorker* worker);
     static void Run(ffrt_executor_task_t* task, ffrt_qos_t qos);
     static void RunTask(ffrt_executor_task_t* curtask, CPUWorker* worker);
     static void RunTask(ffrt_executor_task_t* curtask, CPUWorker* worker, ExecuteCtx* ctx, CoRoutineEnv* coRoutineEnv);
+    static void RunTaskLifo(ffrt_executor_task_t* task, CPUWorker* worker);
     static void* GetTask(CPUWorker* worker);
     static PollerRet TryPoll(CPUWorker* worker, int timeout);
     static bool LocalEmpty(CPUWorker* worker);
