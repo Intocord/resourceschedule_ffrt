@@ -292,4 +292,15 @@ void WorkerMonitor::RecordIpcInfo(const std::string& dumpInfo, int tid)
 
     transactionFile.close();
 }
+void WorkerMonitor::RecordIpcInfo(const std::string& dumpInfo)
+{
+    if (dumpInfo.find(IPC_STACK_NAME) == std::string::npos || dumpInfo.find("libpower") == std::string::npos) {
+        return;
+    }
+
+#ifdef FFRT_CO_BACKTRACE_OH_ENABLE
+    std::string keyInfo = SaveKeyInfo();
+    FFRT_LOGW("%S", keyInfo.c_str());
+#endif
+}
 }

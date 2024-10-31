@@ -18,6 +18,7 @@
         ],
         "features": [
             "ffrt_support_enable",
+            "ffrt_async_stack_enable"
             "ffrt_allocator_mmap_size",
             "ffrt_stack_size"
         ],
@@ -33,9 +34,9 @@
             "components": [
                 "bounds_checking_function",
                 "c_utils",
+                "faultloggerd",
                 "hilog",
                 "hisysevent",
-                "faultloggerd",
 
                 "napi"
             ]

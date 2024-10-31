@@ -49,9 +49,9 @@ std::condition_variable bbox_handle_end;
 
 static struct sigaction s_oldSa[SIGSYS + 1]; // SIGSYS = 31
 
-static FuncSaveKeyStatusInfo saveKeyStatusInfo = nullptr;
-static FuncSaveKeyStatus saveKeyStatus = nullptr;
-void SetFuncSaveKeyStatus(FuncSaveKeyStatus func, FuncSaveKeyStatusInfo infoFunc)
+static FunSaveKeyStatusInfo saveKeyStatusInfo = nullptr;
+static FunSaveKeyStatus saveKeyStatus = nullptr;
+void SetFunSaveKeyStatus(FuncSaveKeyStatus func,FuncSaveKeyStatusInfo infoFunc)
 {
     saveKeyStatus = func;
     saveKeyStatusInfo = infoFunc;
@@ -101,10 +101,10 @@ static inline void SaveLocalFifoStatus(int qos, WorkerThread* thread)
 {
     CPUWorker* worker = reinterpret_cast<CPUWorker*>(thread);
     CPUEUTask* t = reinterpret_cast<CPUEUTask*>(worker->localFifo.PopHead());
-    while (t != nullptr) {
-        if (t->type == ffrt_normal_task || t->type == ffrt_queue_task) {
+    while (t != nullptr){
+        if(t->type == ffrt_normal_task ||t->type == ffrt_queue_task){
             FFRT_BBOX_LOG("qos %d: worker tid %d is localFifo task id %lu name %s",
-                qos, worker->Id(), t->gid, t->label.c_str());
+                qos,worker->Id(), t->gid, t->label.c_str());
         }
         t = reinterpret_cast<CPUEUTask*>(worker->localFifo.PopHead());
     }
@@ -117,7 +117,7 @@ static inline void SaveWorkerStatus()
     for (int i = 0; i < QoS::MaxNum(); i++) {
         std::shared_lock<std::shared_mutex> lck(workerGroup[i].tgMutex);
         for (auto& thread : workerGroup[i].threads) {
-            SaveLocalFifoStatus(i, thread.first);
+            SaveLocalFifiStatus(i,thread.first);
             CPUEUTask* t = thread.first->curTask;
             if (t == nullptr) {
                 FFRT_BBOX_LOG("qos %d: worker tid %d is running nothing", i, thread.first->Id());
@@ -154,7 +154,7 @@ static inline void SaveReadyQueueStatus()
 static inline void SaveKeyStatus()
 {
     FFRT_BBOX_LOG("<<<=== key status ===>>>");
-    if (saveKeyStatus == nullptr) {
+    if (saveKeyStatus == nullptr){
         FFRT_BBOX_LOG("no key status");
         return;
     }
@@ -186,7 +186,7 @@ static inline void SaveNormalTaskStatus()
             }
             if (t->coRoutine && (t->coRoutine->status.load() == static_cast<int>(CoStatus::CO_NOT_FINISH))
                 && t != g_cur_task) {
-                CoStart(t);
+                    CoStart(t, GetCoEnv());
             }
         }
     };
@@ -229,7 +229,7 @@ static inline void SaveQueueTaskStatus()
             }
 
             if (t->coRoutine && (t->coRoutine->status.load() == static_cast<int>(CoStatus::CO_NOT_FINISH))) {
-                CoStart(reinterpret_cast<CPUEUTask*>(t));
+                CoStart(reinterpret_cast<CPUEUTask*>(t),GetCoEnv());
             }
         }
     };
@@ -282,8 +282,8 @@ void RecordDebugInfo(void)
     auto t = ExecuteCtx::Cur()->task;
     FFRT_BBOX_LOG("<<<=== ffrt debug log start ===>>>");
 
-    if ((t != nullptr) && (t->type == ffrt_normal_task || t->type == ffrt_queue_task)) {
-        FFRT_BBOX_LOG("debug log: tid %d, task id %lu, qos %d, name %s", gettid(), t->gid, t->qos(), t->label.c_str());
+    if((t != nullptr) && (t->type == ffrt_normal_task || t->type == ffrt_queue_task)){
+        FFRT_BBOX_LOG("debug log: tid %d, task id %lu, qos %d, name %s", gettid(), t->gid, t->qos(),t->label.c_str());
     }
     SaveKeyStatus();
     FFRT_BBOX_LOG("<<<=== ffrt debug log finish ===>>>");
@@ -297,7 +297,7 @@ void SaveTheBbox()
             unsigned int tid = static_cast<unsigned int>(gettid());
             ffrt::CPUMonitor *monitor = ffrt::FFRTFacade::GetEUInstance().GetCPUMonitor();
             (void)g_bbox_tid_is_dealing.compare_exchange_strong(expect, tid);
-            monitor->WorkerInit();
+            monitor->workerInit();
 
 #ifdef OHOS_STANDARD_SYSTEM
             FaultLoggerFdManager::Instance().InitFaultLoggerFd();
@@ -467,12 +467,12 @@ void AppendTaskInfo(std::ostringstream& oss, TaskBase* task)
 
 std::string SaveKeyInfo(void)
 {
-    ffrt::CPUMonitor *monitor = ffrt::FFRTFacade::GetEUInstance().GetCPUMonitor();
+    ffrt::CPUMonitor *monitor = ffrt::FFRTFacade::GETEUInstance().GetCPUMonitor();
     std::ostringstream oss;
 
-    monitor->WorkerInit();
-    oss << "    |-> key status" << std::endl;
-    if (saveKeyStatusInfo == nullptr) {
+    monitor->workerInit();
+    oss << "    |->key status" << std::endl;
+    if(saveKeyStatusInfo == nullptr){
         oss << "no key status info" << std::endl;
         return oss.str();
     }

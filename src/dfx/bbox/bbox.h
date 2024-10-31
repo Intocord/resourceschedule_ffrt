@@ -45,7 +45,6 @@ static inline void BboxCheckAndFreeze(void)
 
 bool FFRTIsWork(void);
 void RecordDebugInfo(void);
-
 #ifdef FFRT_CO_BACKTRACE_OH_ENABLE
 #if (FFRT_TRACE_RECORD_LEVEL >= FFRT_TRACE_RECORD_LEVEL_2)
 std::string SaveTaskCounterInfo(void);

@@ -13,6 +13,7 @@
  * limitations under the License.
  */
 #include "queue_handler.h"
+#include <sys/syscall.h>
 #include <sstream>
 #include "dfx/log/ffrt_log_api.h"
 #include "dfx/trace_record/ffrt_trace_record.h"
@@ -62,7 +63,6 @@ QueueHandler::QueueHandler(const char* name, const ffrt_queue_attr_t* attr, cons
 
 QueueHandler::~QueueHandler()
 {
-    FFRT_COND_DO_ERR((queue_ == nullptr), return, "cannot destruct, [queueId=%u] constructed failed", GetQueueId());
     FFRT_LOGI("destruct %s enter", name_.c_str());
     // clear tasks in queue
     CancelAndWait();
@@ -162,7 +162,7 @@ void QueueHandler::CancelAndWait()
 {
     FFRT_COND_DO_ERR((queue_ == nullptr), return, "cannot cancelAndWait, [queueId=%u] constructed failed",
         GetQueueId());
-    queue_->Remove();
+    queue_->Stop();
     while (FFRTFacade::GetQMInstance().QueryQueueStatus(GetQueueId()) != 0 || queue_->GetActiveStatus()) {
         std::this_thread::sleep_for(std::chrono::microseconds(TASK_DONE_WAIT_UNIT));
     }
@@ -226,7 +226,6 @@ void QueueHandler::Dispatch(QueueTask* inTask)
 
         f->destroy(f);
         task->Notify();
-        RemoveTimeoutMonitor(task);
 
         // run task batch
         nextTask = task->GetNextTask();
@@ -279,25 +278,25 @@ void QueueHandler::SetTimeoutMonitor(QueueTask* task)
     }
 
     task->IncDeleteRef();
-    timeoutWe_ = new (SimpleAllocator<WaitUntilEntry>::AllocMem()) WaitUntilEntry();
+    WaitUntilEntry* we= new (SimpleAllocator<WaitUntilEntry>::AllocMem()) WaitUntilEntry();
     // set delayed worker callback
-    timeoutWe_->cb = ([this, task](WaitEntry* timeoutWe_) {
+    we_->cb = ([this, task](WaitEntry* we) {
         if (!task->GetFinishStatus()) {
             RunTimeOutCallback(task);
         }
         delayedCbCnt_.fetch_sub(1);
         task->DecDeleteRef();
-        SimpleAllocator<WaitUntilEntry>::FreeMem(static_cast<WaitUntilEntry*>(timeoutWe_));
+        SimpleAllocator<WaitUntilEntry>::FreeMem(static_cast<WaitUntilEntry*>(we));
     });
 
     // set delayed worker wakeup time
     std::chrono::microseconds timeout(timeout_);
     auto now = std::chrono::time_point_cast<std::chrono::microseconds>(std::chrono::steady_clock::now());
-    timeoutWe_->tp = std::chrono::time_point_cast<std::chrono::steady_clock::duration>(now + timeout);
+    we->tp = std::chrono::time_point_cast<std::chrono::steady_clock::duration>(now + timeout);
 
-    if (!DelayedWakeup(timeoutWe_->tp, timeoutWe_, timeoutWe_->cb)) {
+    if (!DelayedWakeup(we->tp, timeoutWe_, we->cb)) {
         task->DecDeleteRef();
-        SimpleAllocator<WaitUntilEntry>::FreeMem(timeoutWe_);
+        SimpleAllocator<WaitUntilEntry>::FreeMem(we);
         FFRT_LOGW("failed to set watchdog for task gid=%llu in %s with timeout [%llu us] ", task->gid,
             name_.c_str(), timeout_);
         return;
@@ -305,20 +304,6 @@ void QueueHandler::SetTimeoutMonitor(QueueTask* task)
 
     delayedCbCnt_.fetch_add(1);
     FFRT_LOGD("set watchdog of task gid=%llu of %s succ", task->gid, name_.c_str());
-}
-
-void QueueHandler::RemoveTimeoutMonitor(QueueTask* task)
-{
-    if (timeout_ <= 0) {
-        return;
-    }
-
-    WaitEntry* dwe = static_cast<WaitEntry*>(timeoutWe_);
-    if (DelayedRemove(timeoutWe_->tp, dwe)) {
-        delayedCbCnt_.fetch_sub(1);
-        SimpleAllocator<WaitUntilEntry>::FreeMem(static_cast<WaitUntilEntry*>(timeoutWe_));
-    }
-    return;
 }
 
 void QueueHandler::RunTimeOutCallback(QueueTask* task)

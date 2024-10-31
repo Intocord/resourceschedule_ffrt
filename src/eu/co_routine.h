@@ -18,7 +18,9 @@
 #include <atomic>
 #include <functional>
 #include <thread>
+#include <pthread.h>
 #include "co2_context.h"
+
 
 #if defined(__aarch64__)
 constexpr size_t STACK_MAGIC = 0x7BCDABCDABCDABCD;
@@ -62,6 +64,8 @@ constexpr uint64_t MIN_STACK_SIZE = 32 * 1024;
 using CoCtx = struct co2_context;
 
 struct CoRoutineEnv {
+    // when task is running, runningCo same with task->co
+    // if task switch out, set to null. if task complete, be used as co cache for next task.
     CoRoutine* runningCo = nullptr;
     CoCtx schCtx;
     const std::function<bool(ffrt::CPUEUTask*)>* pending = nullptr;
@@ -125,11 +129,13 @@ private:
 void CoStackFree(void);
 void CoWorkerExit(void);
 
-int CoStart(ffrt::CPUEUTask* task);
+int CoStart(ffrt::CPUEUTask* task, CoRoutineEnv* coRoutineEnv);
 void CoYield(void);
 
 void CoWait(const std::function<bool(ffrt::CPUEUTask*)>& pred);
 void CoWake(ffrt::CPUEUTask* task, bool timeOut);
+
+CoRoutineEnv* GetCoEnv(void);
 
 #ifdef FFRT_TASK_LOCAL_ENABLE
 void TaskTsdDeconstruct(ffrt::CPUEUTask* task);

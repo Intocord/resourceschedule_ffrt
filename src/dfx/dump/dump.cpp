@@ -119,13 +119,13 @@ int dump_info_all(char *buf, uint32_t len)
 #if (FFRT_TRACE_RECORD_LEVEL >= FFRT_TRACE_RECORD_LEVEL_2)
         dumpInfo += SaveTaskCounterInfo();
 #endif
-        dumpInfo += SaveKeyInfo();
+        dump += SaveKeyInfo();
         dumpInfo += SaveWorkerStatusInfo();
         dumpInfo += SaveReadyQueueStatusInfo();
         dumpInfo += SaveNormalTaskStatusInfo();
         dumpInfo += SaveQueueTaskStatusInfo();
         if (dumpInfo.length() > (len - 1)) {
-            FFRT_LOGW("dumpInfo exceeds the buffer length, length:%d", dumpInfo.length());
+            FFRT_LOGW("dumpInfo exceeds the buffer length, info length:%d, input len:%u", dumpInfo.length(), len);
         }
         return snprintf_s(buf, len, len - 1, "%s", dumpInfo.c_str());
     } else {

@@ -40,8 +40,8 @@ public:
     CPUEUTask* curTask = nullptr;
 
     uintptr_t curTaskType_ = ffrt_invalid_task;
-    std::string curTaskLabel_ = "";
-    uint64_t curTaskGid_ = UINT64_MAX; //仅当TaskType为normal task或者queue task时，label和gid才能正常读取
+    std::string curTaskLabel_ = "";// 需要打开宏WORKER_CAHCE_NAMEID才会赋值
+    uint64_t curTaskGid_ = UINT64_MAX;
     explicit WorkerThread(const QoS& qos);
 
     virtual ~WorkerThread()
@@ -186,6 +186,7 @@ public:
 
     void WorkerSetup(WorkerThread* wthread);
     void NativeConfig();
+    void* worker_mgr;
 
 private:
     std::atomic_bool exited;
