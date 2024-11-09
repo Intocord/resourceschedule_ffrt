@@ -16,7 +16,7 @@
 #include "eu/cpu_monitor.h"
 #include <iostream>
 #include <thread>
-#include <limits.h>
+#include <climits>
 #include <unistd.h>
 #include <securec.h>
 #include "sched/scheduler.h"
