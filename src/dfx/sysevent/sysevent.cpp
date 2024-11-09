@@ -36,6 +36,7 @@ void WorkerEscapeReport(const std::string& processName, int qos, size_t totalNum
     HiSysEventWrite(OHOS::HiviewDFX::HiSysEvent::Domain::FFRT, eventName,
         OHOS::HiviewDFX::HiSysEvent::EventType::FAULT, "SENARIO", "Trigger_Escape",
         "PROCESS_NAME", processName, "MSG", msg);
+    FFRT_LOGW("Process: %s trigger escape. %s", processName.c_str(), msg.c_str());
 }
 }
 #endif
