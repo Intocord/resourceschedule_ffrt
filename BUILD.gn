@@ -241,6 +241,7 @@ ohos_prebuilt_etc("blacklist_cfg") {
   ]
 }
 
+
 group("ffrt_ndk") {
   deps = [
     ":blacklist_cfg",

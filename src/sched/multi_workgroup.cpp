@@ -116,7 +116,7 @@ bool LeaveRSWorkGroup(int tid)
     if (existIndex != -1) {
         rsWorkGroup->tids[existIndex] = -1;
     }
-    FFRT_LOGI("[RSWorkGroup] LeaveRSWorkGroup ,tid: %{public}d, existIndex: %{public}d", tid, existIndex);
+    //FFRT_LOGI("[RSWorkGroup] LeaveRSWorkGroup ,tid: %{public}d, existIndex: %{public}d", tid, existIndex);
     return true;
 }
 
@@ -203,7 +203,7 @@ struct WorkGroup* WorkgroupCreate(uint64_t interval)
         FFRT_LOGE("[WorkGroup] create rtg group %d failed", rtgId);
         return nullptr;
     }
-    FFRT_LOGI("[WorkGroup] create rtg group %d success", rtgId);
+    //FFRT_LOGI("[WorkGroup] create rtg group %d success", rtgId);
 
     WorkGroup* wg = nullptr;
     wg = new struct WorkGroup();

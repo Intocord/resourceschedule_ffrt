@@ -377,10 +377,10 @@ void CPUMonitor::HandleTaskNotifyConservative(const QoS& qos, void* p, TaskNotif
   
     if (static_cast<uint32_t>(workerCtrl.executionNum) < workerCtrl.maxConcurrency) {
         if (workerCtrl.sleepingWorkerNum == 0) {
-            FFRT_LOGI("begin to create worker, notifyType[%d]"
+            /*FFRT_LOGI("begin to create worker, notifyType[%d]"
                 "execnum[%d], maxconcur[%d], slpnum[%d], dslpnum[%d]",
                 notifyType, workerCtrl.executionNum, workerCtrl.maxConcurrency,
-                workerCtrl.sleepingWorkerNum, workerCtrl.deepSleepingWorkerNum);
+                workerCtrl.sleepingWorkerNum, workerCtrl.deepSleepingWorkerNum);*/
             workerCtrl.executionNum++;
             workerCtrl.lock.unlock();
             monitor->ops.IncWorker(qos);
