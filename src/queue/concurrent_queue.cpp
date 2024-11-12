@@ -61,7 +61,7 @@ int ConcurrentQueue::Push(QueueTask* task)
 
     whenMap_.insert({task->GetUptime(), task});
     if (task == whenMap_.begin()->second) {
-        cond_.notify_all();
+        cond_.NotifyAll();
     }
 
     return SUCC;
@@ -82,16 +82,15 @@ QueueTask* ConcurrentQueue::Pull()
     while (!whenMap_.empty() && now < whenMap_.begin()->first && !isExit_) {
         uint64_t diff = whenMap_.begin()->first - now;
         FFRT_LOGD("[queueId=%u] stuck in %llu us wait", queueId_, diff);
-        cond_.wait_for(lock, std::chrono::microseconds(diff));
+        cond_.WaitFor(lock, std::chrono::microseconds(diff));
         FFRT_LOGD("[queueId=%u] wakeup from wait", queueId_);
         now = GetNow();
     }
 
     // abort dequeue in abnormal scenarios
     if (whenMap_.empty()) {
-        uint32_t queueId = queueId_;
-        uint8_t oldValue = concurrency_.fetch_sub(1); // 取不到后继的task，当前这个task正式退出
-        FFRT_LOGD("concurrency[%u] - 1 [queueId=%u] switch into inactive", oldValue, queueId);
+        int oldValue = concurrency_.fetch_sub(1); // 取不到后继的task，当前这个task正式退出
+        FFRT_LOGD("concurrency[%d] - 1 [queueId=%u] switch into inactive", oldValue, queueId_);
         return nullptr;
     }
     FFRT_COND_DO_ERR(isExit_, return nullptr, "cannot pull task, [queueId=%u] is exiting", queueId_);
@@ -113,7 +112,7 @@ void ConcurrentQueue::Stop()
     }
     whenMap_.clear();
     if (loop_ == nullptr) {
-        cond_.notify_all();
+        cond_.NotifyAll();
     }
 
     FFRT_LOGI("clear [queueId=%u] succ", queueId_);
@@ -142,9 +141,9 @@ int ConcurrentQueue::PushDelayTaskToTimer(QueueTask* task)
     return SUCC;
 }
 
-std::unique_ptr<BaseQueue> CreateConcurrentQueue(uint32_t queueId, const ffrt_queue_attr_t* attr)
+std::unique_ptr<BaseQueue> CreateConcurrentQueue(const ffrt_queue_attr_t* attr)
 {
     int maxConcurrency = ffrt_queue_attr_get_max_concurrency(attr) <= 0 ? 1 : ffrt_queue_attr_get_max_concurrency(attr);
-    return std::make_unique<ConcurrentQueue>(queueId, maxConcurrency);
+    return std::make_unique<ConcurrentQueue>(maxConcurrency);
 }
 } // namespace ffrt

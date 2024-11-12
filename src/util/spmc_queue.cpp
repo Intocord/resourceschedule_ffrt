@@ -89,7 +89,24 @@ int SpmcQueue::PushTail(void* object)
     return -1;
 }
 
-unsigned int SpmcQueue::PopHeadToAnotherQueue(SpmcQueue& dstQueue, unsigned int elementNum)
+bool SpmcQueue::FindElement(void* target)
+{
+    if (buf_ == nullptr) {
+        return false;
+    }
+    unsigned int head = head_.load();
+    unsigned int tail = tail_.load();
+    while (head != tail) {
+        void* element = buf_[head % capacity_];
+        if (target == element) {
+            return true;
+        }
+        head++;
+    }
+    return false;
+}
+
+unsigned int SpmcQueue::PopHeadToAnotherQueue(SpmcQueue& dstQueue, unsigned int elementNum, int qos, PushFunc func)
 {
     if (elementNum == 0) {
         return 0;
@@ -104,7 +121,7 @@ unsigned int SpmcQueue::PopHeadToAnotherQueue(SpmcQueue& dstQueue, unsigned int 
 
         int ret = dstQueue.PushTail(element);
         if (ret != 0) {
-            PushTail(element);
+            func(element, qos);
             return pushCount;
         }
 
@@ -114,22 +131,5 @@ unsigned int SpmcQueue::PopHeadToAnotherQueue(SpmcQueue& dstQueue, unsigned int 
     }
 
     return pushCount;
-}
-
-void SpmcQueue::PopHeadToGlobalQueue(unsigned int elementNum, int qos, PushFunc func)
-{
-    if (elementNum == 0) {
-        return;
-    }
-
-    unsigned int pushCount = 0;
-    while ((head_ != tail_) && pushCount <= elementNum) {
-        void* element = PopHead();
-        if (!func(element, qos)) {
-            FFRT_LOGE("Submit IO task failed.");
-            return;
-        }
-        pushCount++;
-    }
 }
 }

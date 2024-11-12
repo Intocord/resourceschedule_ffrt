@@ -17,17 +17,15 @@
 #include <iostream>
 #include <thread>
 #include <unistd.h>
-#include <sys/prctl.h>
-#include <sys/syscall.h>
 #include <securec.h>
 #include "sched/scheduler.h"
-#include "eu/wgcm.h"
 #include "eu/execute_unit.h"
 #include "dfx/log/ffrt_log_api.h"
+#include "dfx/trace_record/ffrt_trace_record.h"
 #include "internal_inc/config.h"
 #include "util/name_manager.h"
-#ifdef FFRT_IO_TASK_SCHEDULER
 #include "sync/poller.h"
+#include "util/ffrt_facade.h"
 #include "util/spmc_queue.h"
 namespace {
 const size_t TIGGER_SUPPRESS_WORKER_COUNT = 4;
@@ -36,7 +34,6 @@ const size_t TIGGER_SUPPRESS_EXECUTION_NUM = 2;
 constexpr int JITTER_DELAY_MS = 5;
 #endif
 }
-#endif
 
 namespace ffrt {
 CPUMonitor::CPUMonitor(CpuMonitorOps&& ops) : ops(ops)
@@ -47,12 +44,6 @@ CPUMonitor::CPUMonitor(CpuMonitorOps&& ops) : ops(ops)
 
 CPUMonitor::~CPUMonitor()
 {
-#ifdef FFRT_WORKERS_DYNAMIC_SCALING
-    stopMonitor = true;
-    if (blockAwareInit) {
-        BlockawareWake();
-    }
-#endif
     if (monitorThread != nullptr) {
         monitorThread->join();
     }
@@ -64,7 +55,7 @@ void CPUMonitor::SetupMonitor()
 {
     for (auto qos = QoS::Min(); qos < QoS::Max(); ++qos) {
         ctrlQueue[qos].hardLimit = DEFAULT_HARDLIMIT;
-        ctrlQueue[qos].maxConcurrency = GlobalConfig::Instance().getCpuWorkerNum(QoS(qos));
+        ctrlQueue[qos].maxConcurrency = GlobalConfig::Instance().getCpuWorkerNum(qos);
         setWorkerMaxNum[qos] = false;
     }
 #ifdef FFRT_WORKERS_DYNAMIC_SCALING
@@ -73,11 +64,15 @@ void CPUMonitor::SetupMonitor()
     wakeupCond.check_ahead = false;
     wakeupCond.global.low = 0;
     wakeupCond.global.high = 0;
-    for (int i = 0; i < qosMonitorMaxNum; i++) {
+    for (int i = 0; i < BLOCKAWARE_DOMAIN_ID_MAX + 1; i++) {
         wakeupCond.local[i].low = 0;
-        wakeupCond.local[i].high = ctrlQueue[i].maxConcurrency;
-        wakeupCond.global.low += wakeupCond.local[i].low;
-        wakeupCond.global.high += wakeupCond.local[i].high;
+        if (i < qosMonitorMaxNum) {
+            wakeupCond.local[i].high = ctrlQueue[i].maxConcurrency;
+            wakeupCond.global.low += wakeupCond.local[i].low;
+            wakeupCond.global.high += wakeupCond.local[i].high;
+        } else {
+            wakeupCond.local[i].high = 0;
+        }
     }
     for (int i = 0; i < QoS::MaxNum(); i++) {
         exceedUpperWaterLine[i] = false;
@@ -88,7 +83,12 @@ void CPUMonitor::SetupMonitor()
 void CPUMonitor::StartMonitor()
 {
 #ifdef FFRT_WORKERS_DYNAMIC_SCALING
-    monitorThread = new std::thread(&CPUMonitor::MonitorMain, this);
+    int ret = BlockawareInit(&keyPtr);
+    if (ret != 0) {
+        FFRT_LOGE("blockaware init fail, ret[%d], key[0x%lx]", ret, keyPtr);
+    } else {
+        blockAwareInit = true;
+    }
 #else
     monitorThread = nullptr;
 #endif
@@ -120,44 +120,26 @@ uint32_t CPUMonitor::GetMonitorTid() const
 }
 
 #ifdef FFRT_WORKERS_DYNAMIC_SCALING
+BlockawareWakeupCond* CPUMonitor::WakeupCond(void)
+{
+    return &wakeupCond;
+}
+
 void CPUMonitor::MonitorMain()
 {
-    int ret = BlockawareInit(&keyPtr);
+    (void)WorkerInit();
+    int ret = BlockawareLoadSnapshot(keyPtr, &domainInfoMonitor);
     if (ret != 0) {
-        FFRT_LOGE("blockaware init fail, ret[%d], key[0x%lx]", ret, keyPtr);
+        FFRT_LOGE("blockaware load snapshot fail, ret[%d]", ret);
         return;
-    } else {
-        blockAwareInit = true;
     }
-    (void)pthread_setname_np(pthread_self(), CPU_MONITOR_NAME);
-    ret = syscall(SYS_gettid);
-    if (ret == -1) {
-        monitorTid = 0;
-        FFRT_LOGE("syscall(SYS_gettid) failed");
-    }
-    while (true) {
-        if (stopMonitor) {
-            break;
+    for (int i = 0; i < qosMonitorMaxNum; i++) {
+        size_t taskCount = static_cast<size_t>(ops.GetTaskCount(i));
+        if (taskCount > 0 && domainInfoMonitor.localinfo[i].nrRunning <= wakeupCond.local[i].low) {
+            Poke(i, taskCount, TaskNotifyType::TASK_ADDED);
         }
-        ret = BlockawareWaitCond(&wakeupCond);
-        if (ret != 0) {
-            FFRT_LOGE("blockaware cond wait fail, ret[%d]", ret);
-            break;
-        }
-        std::this_thread::sleep_for(std::chrono::milliseconds(JITTER_DELAY_MS));
-        ret = BlockawareLoadSnapshot(keyPtr, &domainInfoMonitor);
-        if (ret != 0) {
-            FFRT_LOGE("blockaware load snapshot fail, ret[%d]", ret);
-            break;
-        }
-        for (int i = 0; i < qosMonitorMaxNum; i++) {
-            size_t taskCount = static_cast<size_t>(ops.GetTaskCount(QoS(i)));
-            if (taskCount > 0 && domainInfoMonitor.localinfo[i].nrRunning <= wakeupCond.local[i].low) {
-                Poke(QoS(i), taskCount, TaskNotifyType::TASK_ADDED);
-            }
-            if (domainInfoMonitor.localinfo[i].nrRunning > wakeupCond.local[i].high) {
-                exceedUpperWaterLine[i] = true;
-            }
+        if (domainInfoMonitor.localinfo[i].nrRunning > wakeupCond.local[i].high) {
+            exceedUpperWaterLine[i] = true;
         }
     }
 }
@@ -201,6 +183,20 @@ int CPUMonitor::WakedWorkerNum(const QoS& qos)
     return workerCtrl.executionNum;
 }
 
+int CPUMonitor::SleepingWorkerNum(const QoS& qos)
+{
+    WorkerCtrl& workerCtrl = ctrlQueue[static_cast<int>(qos)];
+    std::unique_lock lk(workerCtrl.lock);
+    return workerCtrl.sleepingWorkerNum;
+}
+
+bool CPUMonitor::HasDeepSleepWork(const QoS& qos)
+{
+    WorkerCtrl& workerCtrl = ctrlQueue[static_cast<int>(qos)];
+    std::lock_guard lock(workerCtrl.lock);
+    return workerCtrl.hasWorkDeepSleep;
+}
+
 void CPUMonitor::IntoDeepSleep(const QoS& qos)
 {
     WorkerCtrl& workerCtrl = ctrlQueue[static_cast<int>(qos)];
@@ -219,7 +215,6 @@ void CPUMonitor::OutOfDeepSleep(const QoS& qos)
     workerCtrl.lock.unlock();
 }
 
-#ifdef FFRT_IO_TASK_SCHEDULER
 void CPUMonitor::IntoPollWait(const QoS& qos)
 {
     WorkerCtrl& workerCtrl = ctrlQueue[static_cast<int>(qos)];
@@ -235,7 +230,6 @@ void CPUMonitor::OutOfPollWait(const QoS& qos)
     workerCtrl.pollWaitFlag = false;
     workerCtrl.lock.unlock();
 }
-#endif
 
 bool CPUMonitor::IsExceedDeepSleepThreshold()
 {
@@ -261,47 +255,146 @@ void CPUMonitor::Poke(const QoS& qos, uint32_t taskCount, TaskNotifyType notifyT
     /* There is no need to update running num when executionNum < maxConcurrency */
     if (workerCtrl.executionNum >= workerCtrl.maxConcurrency) {
         if (blockAwareInit && !BlockawareLoadSnapshot(keyPtr, &domainInfoNotify)) {
-            /* nrRunning may not be updated in a timely manner */
-            runningNum = workerCtrl.executionNum - domainInfoNotify.localinfo[qos()].nrBlocked;
+            if (workerCtrl.executionNum >= domainInfoNotify.localinfo[qos()].nrBlocked) {
+                /* nrRunning may not be updated in a timely manner */
+                runningNum = workerCtrl.executionNum - domainInfoNotify.localinfo[qos()].nrBlocked;
+            } else {
+                FFRT_LOGE("qos [%d] nrBlocked [%u] is larger than executionNum [%d].",
+                    qos(), domainInfoNotify.localinfo[qos()].nrBlocked, workerCtrl.executionNum);
+            }
         }
     }
 #endif
-#ifdef FFRT_IO_TASK_SCHEDULER
-    bool tiggerSuppression = (totalNum > TIGGER_SUPPRESS_WORKER_COUNT) && (runningNum > TIGGER_SUPPRESS_EXECUTION_NUM)
-        && (taskCount < runningNum);
+
+    bool tiggerSuppression = (totalNum > TIGGER_SUPPRESS_WORKER_COUNT) &&
+        (runningNum > TIGGER_SUPPRESS_EXECUTION_NUM) && (taskCount < runningNum);
+
     if (notifyType != TaskNotifyType::TASK_ADDED && tiggerSuppression) {
         workerCtrl.lock.unlock();
         return;
     }
-#endif
-
     if (static_cast<uint32_t>(workerCtrl.sleepingWorkerNum) > 0) {
         workerCtrl.lock.unlock();
         ops.WakeupWorkers(qos);
-    } else if (runningNum < workerCtrl.maxConcurrency && (totalNum < workerCtrl.hardLimit)) {
+    } else if ((runningNum < workerCtrl.maxConcurrency) && (totalNum < workerCtrl.hardLimit)) {
         workerCtrl.executionNum++;
+        FFRTTraceRecord::WorkRecord(static_cast<int>(qos), workerCtrl.executionNum);
         workerCtrl.lock.unlock();
         ops.IncWorker(qos);
-    }  else {
-#ifdef FFRT_IO_TASK_SCHEDULER
+    } else {
         if (workerCtrl.pollWaitFlag) {
-            PollerProxy::Instance()->GetPoller(qos).WakeUp();
+            FFRTFacade::GetPPInstance().GetPoller(qos).WakeUp();
         }
-#endif
         workerCtrl.lock.unlock();
     }
 }
 
-bool CPUMonitor::IsExceedMaxConcurrency(const QoS& qos)
+void CPUMonitor::NotifyWorkers(const QoS& qos, int number)
 {
-    bool ret = false;
     WorkerCtrl& workerCtrl = ctrlQueue[static_cast<int>(qos)];
     workerCtrl.lock.lock();
-    if (static_cast<uint32_t>(workerCtrl.executionNum - ops.GetBlockingNum(qos)) > workerCtrl.maxConcurrency) {
-        ret = true;
+
+    int increasableNumber = static_cast<int>(workerCtrl.maxConcurrency) -
+        (workerCtrl.executionNum + workerCtrl.sleepingWorkerNum);
+    int wakeupNumber = std::min(number, workerCtrl.sleepingWorkerNum);
+    for (int idx = 0; idx < wakeupNumber; idx++) {
+        ops.WakeupWorkers(qos);
     }
+
+    int incNumber = std::min(number - wakeupNumber, increasableNumber);
+    for (int idx = 0; idx < incNumber; idx++) {
+        workerCtrl.executionNum++;
+        ops.IncWorker(qos);
+    }
+
     workerCtrl.lock.unlock();
-    return ret;
+    FFRT_LOGD("qos[%d] inc [%d] workers, wakeup [%d] workers", static_cast<int>(qos), incNumber, wakeupNumber);
 }
 
+// default strategy which is kind of radical for poking workers
+void CPUMonitor::HandleTaskNotifyDefault(const QoS& qos, void* p, TaskNotifyType notifyType)
+{
+    CPUMonitor* monitor = reinterpret_cast<CPUMonitor*>(p);
+    size_t taskCount = static_cast<size_t>(monitor->GetOps().GetTaskCount(qos));
+    switch (notifyType) {
+        case TaskNotifyType::TASK_ADDED:
+        case TaskNotifyType::TASK_PICKED:
+            if (taskCount > 0) {
+                monitor->Poke(qos, taskCount, notifyType);
+            }
+            break;
+        case TaskNotifyType::TASK_LOCAL:
+                monitor->Poke(qos, taskCount, notifyType);
+            break;
+        default:
+            break;
+    }
+}
+
+
+void CPUMonitor::PokeAdd(const QoS& qos)
+{
+    WorkerCtrl& workerCtrl = ctrlQueue[static_cast<int>(qos)];
+    workerCtrl.lock.lock();
+    if (static_cast<uint32_t>(workerCtrl.sleepingWorkerNum) > 0) {
+        workerCtrl.lock.unlock();
+        return;
+    } else {
+        size_t runningNum = workerCtrl.executionNum;
+        size_t totalNum = static_cast<size_t>(workerCtrl.sleepingWorkerNum + workerCtrl.executionNum);
+#ifdef FFRT_WORKERS_DYNAMIC_SCALING
+        if (workerCtrl.executionNum >= workerCtrl.maxConcurrency) {
+            if (blockAwareInit && !BlockawareLoadSnapshot(keyPtr, &domainInfoNotify)) {
+                runningNum = workerCtrl.executionNum - domainInfoNotify.localinfo[qos()].nrBlocked;
+            }
+        }
+#endif
+        if ((runningNum < workerCtrl.maxConcurrency) && (totalNum < workerCtrl.hardLimit)) {
+            workerCtrl.executionNum++;
+            workerCtrl.lock.unlock();
+            ops.IncWorker(qos);
+        } else {
+            if (workerCtrl.pollWaitFlag) {
+                FFRTFacade::GetPPInstance().GetPoller(qos).WakeUp();
+            }
+            workerCtrl.lock.unlock();
+        }
+    }
+}
+
+void CPUMonitor::PokePick(const QoS& qos)
+{
+    WorkerCtrl& workerCtrl = ctrlQueue[static_cast<int>(qos)];
+    workerCtrl.lock.lock();
+    if (static_cast<uint32_t>(workerCtrl.sleepingWorkerNum) > 0) {
+        if (workerCtrl.hasWorkDeepSleep &&GetOps().GetTaskCount(qos) == 0) {
+            workerCtrl.lock.unlock();
+            return;
+        }
+
+        workerCtrl.lock.unlock();
+
+        ops.WakeupWorkers(qos);
+    } else {
+        size_t runningNum = workerCtrl.executionNum;
+        size_t totalNum = static_cast<size_t>(workerCtrl.sleepingWorkerNum + workerCtrl.executionNum);
+#ifdef FFRT_WORKERS_DYNAMIC_SCALING
+        if (workerCtrl.executionNum >= workerCtrl.maxConcurrency) {
+            if (blockAwareInit && !BlockawareLoadSnapshot(keyPtr, &domainInfoNotify)) {
+                runningNum = workerCtrl.executionNum - domainInfoNotify.localinfo[qos()].nrBlocked;
+            }
+        }
+#endif
+        if ((runningNum < workerCtrl.maxConcurrency) && (totalNum < workerCtrl.hardLimit)) {
+            workerCtrl.executionNum++;
+            workerCtrl.lock.unlock();
+            ops.IncWorker(qos);
+        } else {
+            if (workerCtrl.pollWaitFlag) {
+                FFRTFacade::GetPPInstance().GetPoller(qos).WakeUp();
+            }
+            workerCtrl.lock.unlock();
+        }
+    }
+}
 }

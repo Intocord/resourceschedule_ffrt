@@ -15,12 +15,17 @@ file(GLOB_RECURSE FFRT_SRC_LIST
 	"${FFRT_CODE_PATH}/tm/*.cpp"
 	"${FFRT_CODE_PATH}/dm/*.cpp"
 	"${FFRT_CODE_PATH}/dfx/bbox/bbox.cpp"
+	"${FFRT_CODE_PATH}/dfx/trace_record/ffrt_trace_record.cpp"
 	"${FFRT_CODE_PATH}/dfx/log/ffrt_log.cpp"
 	"${FFRT_CODE_PATH}/dfx/log/${FFRT_LOG_PLAT}/log_base.cpp"
 	"${FFRT_CODE_PATH}/dfx/dump/dump.cpp"
+	"${FFRT_CODE_PATH}/dfx/sysevent/sysevent.cpp"
 	"${FFRT_CODE_PATH}/dfx/watchdog/watchdog_util.cpp"
 )
 
+if(FFRT_UT_ENABLE STREQUAL ON)
+	list(APPEND FFRT_SRC_LIST "${FFRT_CODE_PATH}/dfx/bbox/fault_logger_fd_manager.cpp")
+endif()
 set_property(GLOBAL APPEND PROPERTY FFRT_SRC_LIST ${FFRT_SRC_LIST})
 
 add_library(${PROJECT_NAME} SHARED ${FFRT_SRC_LIST})

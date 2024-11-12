@@ -25,10 +25,6 @@
 #include <dlfcn.h>
 #endif
 
-#ifdef FFRT_PROFILER
-#include "ffrt_profiler.h"
-#endif
-
 namespace ffrt {
 enum TraceLevel {
     TRACE_LEVEL0 = 0,
@@ -77,9 +73,9 @@ void StartAsyncTrace(uint64_t label, const std::string& value, int32_t taskId, f
 void FinishAsyncTrace(uint64_t label, const std::string& value, int32_t taskId);
 void CountTrace(uint64_t label, const std::string& name, int64_t count);
 #ifdef APP_USE_ARM
-static const std::string TRACE_LIB_PATH = "/system/lib/chipset-pub-sdk/libhitrace_meter.so";
+constexpr const char* TRACE_LIB_PATH = "/system/lib/chipset-pub-sdk/libhitrace_meter.so";
 #else
-static const std::string TRACE_LIB_PATH = "/system/lib64/chipset-pub-sdk/libhitrace_meter.so";
+constexpr const char* TRACE_LIB_PATH = "/system/lib64/chipset-pub-sdk/libhitrace_meter.so";
 #endif
 class TraceAdapter {
 public:
@@ -116,16 +112,16 @@ private:
             return true;
         }
 
-        handle = dlopen(TRACE_LIB_PATH.c_str(), RTLD_NOW | RTLD_LOCAL);
+        handle = dlopen(TRACE_LIB_PATH, RTLD_NOW | RTLD_LOCAL);
         if (handle == nullptr) {
-            FFRT_LOGE("load so[%s] fail", TRACE_LIB_PATH.c_str());
+            FFRT_LOGE("load so[%s] fail", TRACE_LIB_PATH);
             return false;
         }
 
 #define LOAD_FUNC(x) x = reinterpret_cast<x##Type>(dlsym(handle, #x));                        \
         if (x == nullptr)                                                                     \
         {                                                                                     \
-            FFRT_LOGE("load func %s from %s failed", #x, TRACE_LIB_PATH.c_str());             \
+            FFRT_LOGE("load func %s from %s failed", #x, TRACE_LIB_PATH);             \
             return false;                                                                     \
         }
             LOAD_FUNC(IsTagEnabled);
@@ -191,6 +187,7 @@ static bool _IsTagEnabled(uint64_t label)
             func(label, tag, tid); \
         } \
     } while (0)
+
 #define _TraceCount(label, tag, value) \
     do { \
         auto func = GET_TRACE_FUNC(CountTrace); \
@@ -199,38 +196,23 @@ static bool _IsTagEnabled(uint64_t label)
         } \
     } while (0)
 
-#ifdef FFRT_PROFILER
-#define FFRT_PROFILER_WITH_TRACE(trace_type, lable, cookie) \
-    do { \
-        if (__builtin_expect(!!(FfrtProfilerIns->IsProfilerEnabled()), 0)) { \
-            FfrtProfilerIns->FfrtProfilerTrace(trace_type, lable, cookie); \
-        } \
-    } while (false)
-#else
-#define FFRT_PROFILER_WITH_TRACE(trace_type, lable, cookie)
-#endif
-
 #define FFRT_TRACE_BEGIN(tag) \
     do { \
-        FFRT_PROFILER_WITH_TRACE('B', tag, 0); \
         if (__builtin_expect(!!(_IsTagEnabled(HITRACE_TAG_FFRT)), 0)) \
             _StartTrace(HITRACE_TAG_FFRT, tag, -1); \
     } while (false)
 #define FFRT_TRACE_END() \
     do { \
-        FFRT_PROFILER_WITH_TRACE('E', "", 0); \
         if (__builtin_expect(!!(_IsTagEnabled(HITRACE_TAG_FFRT)), 0)) \
             _FinishTrace(HITRACE_TAG_FFRT); \
     } while (false)
 #define FFRT_TRACE_ASYNC_BEGIN(tag, tid) \
     do { \
-        FFRT_PROFILER_WITH_TRACE('S', tag, tid); \
         if (__builtin_expect(!!(_IsTagEnabled(HITRACE_TAG_FFRT)), 0)) \
             _StartAsyncTrace(HITRACE_TAG_FFRT, tag, tid, -1); \
     } while (false)
 #define FFRT_TRACE_ASYNC_END(tag, tid) \
     do { \
-        FFRT_PROFILER_WITH_TRACE('F', tag, tid); \
         if (__builtin_expect(!!(_IsTagEnabled(HITRACE_TAG_FFRT)), 0)) \
             _FinishAsyncTrace(HITRACE_TAG_FFRT, tag, tid); \
     } while (false)
@@ -294,24 +276,24 @@ static bool _IsTagEnabled(uint64_t label)
 // DFX Trace for FFRT Executor Task
 #define FFRT_EXECUTOR_TASK_SUBMIT_MARKER(ptr) \
     { \
-        FFRT_TRACE_ASYNC_END("P", ((reinterpret_cast<uintptr_t>(ptr)) & 0x11111111)); \
+        FFRT_TRACE_ASYNC_END("P", ((reinterpret_cast<uintptr_t>(ptr)) & 0x7fffffff)); \
     }
 #define FFRT_EXECUTOR_TASK_READY_MARKER(ptr) \
     { \
-        FFRT_TRACE_ASYNC_END("R", ((reinterpret_cast<uintptr_t>(ptr)) & 0x11111111)); \
+        FFRT_TRACE_ASYNC_END("R", ((reinterpret_cast<uintptr_t>(ptr)) & 0x7fffffff)); \
     }
 #define FFRT_EXECUTOR_TASK_BLOCK_MARKER(ptr) \
     { \
-        FFRT_TRACE_ASYNC_END("B", ((reinterpret_cast<uintptr_t>(ptr)) & 0x11111111)); \
+        FFRT_TRACE_ASYNC_END("B", ((reinterpret_cast<uintptr_t>(ptr)) & 0x7fffffff)); \
     }
 #define FFRT_EXECUTOR_TASK_FINISH_MARKER(ptr) \
     { \
-        FFRT_TRACE_ASYNC_END("F", ((reinterpret_cast<uintptr_t>(ptr)) & 0x11111111)); \
+        FFRT_TRACE_ASYNC_END("F", ((reinterpret_cast<uintptr_t>(ptr)) & 0x7fffffff)); \
     }
 #define FFRT_EXECUTOR_TASK_BEGIN(ptr) \
     { \
         FFRT_TRACE_BEGIN(("FFRTex_task|" + \
-            std::to_string(((reinterpret_cast<uintptr_t>(ptr)) & 0x11111111))).c_str()); \
+            std::to_string(((reinterpret_cast<uintptr_t>(ptr)) & 0xffffffff))).c_str()); \
     }
 #define FFRT_EXECUTOR_TASK_END() \
     { \

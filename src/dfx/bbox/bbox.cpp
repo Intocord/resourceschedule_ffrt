@@ -23,22 +23,24 @@
 #include <sstream>
 #include <vector>
 #include "dfx/log/ffrt_log_api.h"
+#include "dfx/trace_record/ffrt_trace_record.h"
 #include "sched/scheduler.h"
+#include "tm/queue_task.h"
+#include "queue/queue_monitor.h"
 #include "tm/task_factory.h"
 #include "eu/cpuworker_manager.h"
+#include "util/time_format.h"
+#ifdef OHOS_STANDARD_SYSTEM
+#include "dfx/bbox/fault_logger_fd_manager.h"
+#endif
+#include "dfx/dump/dump.h"
+#include "util/ffrt_facade.h"
+#include "util/slab.h"
 
 using namespace ffrt;
 
-static std::atomic<unsigned int> g_taskSubmitCounter(0);
-static std::atomic<unsigned int> g_taskDoneCounter(0);
-static std::atomic<unsigned int> g_taskEnQueueCounter(0);
-static std::atomic<unsigned int> g_taskRunCounter(0);
-static std::atomic<unsigned int> g_taskSwitchCounter(0);
-static std::atomic<unsigned int> g_taskFinishCounter(0);
-#ifdef FFRT_IO_TASK_SCHEDULER
 static std::atomic<unsigned int> g_taskPendingCounter(0);
 static std::atomic<unsigned int> g_taskWakeCounter(0);
-#endif
 static CPUEUTask* g_cur_task;
 static unsigned int g_cur_tid;
 static const char* g_cur_signame;
@@ -47,97 +49,81 @@ std::condition_variable bbox_handle_end;
 
 static struct sigaction s_oldSa[SIGSYS + 1]; // SIGSYS = 31
 
-void TaskSubmitCounterInc(void)
+static FuncSaveKeyStatusInfo saveKeyStatusInfo = nullptr;
+static FuncSaveKeyStatus saveKeyStatus = nullptr;
+void SetFuncSaveKeyStatus(FuncSaveKeyStatus func, FuncSaveKeyStatusInfo infoFunc)
 {
-    ++g_taskSubmitCounter;
+    saveKeyStatus = func;
+    saveKeyStatusInfo = infoFunc;
 }
 
-#ifdef FFRT_IO_TASK_SCHEDULER
 void TaskWakeCounterInc(void)
 {
     ++g_taskWakeCounter;
 }
-#endif
 
-void TaskDoneCounterInc(void)
-{
-    ++g_taskDoneCounter;
-}
-
-void TaskEnQueuCounterInc(void)
-{
-    ++g_taskEnQueueCounter;
-}
-
-void TaskRunCounterInc(void)
-{
-    ++g_taskRunCounter;
-}
-
-void TaskSwitchCounterInc(void)
-{
-    ++g_taskSwitchCounter;
-}
-
-void TaskFinishCounterInc(void)
-{
-    ++g_taskFinishCounter;
-}
-
-#ifdef FFRT_IO_TASK_SCHEDULER
 void TaskPendingCounterInc(void)
 {
     ++g_taskPendingCounter;
 }
-#endif
 
 static inline void SaveCurrent()
 {
     FFRT_BBOX_LOG("<<<=== current status ===>>>");
     auto t = g_cur_task;
     if (t) {
-        if (t->type == 0) {
+        if (t->type == ffrt_normal_task || t->type == ffrt_queue_task) {
             FFRT_BBOX_LOG("signal %s triggered: source tid %d, task id %lu, qos %d, name %s",
                 g_cur_signame, g_cur_tid, t->gid, t->qos(), t->label.c_str());
         }
     }
 }
 
+#if (FFRT_TRACE_RECORD_LEVEL >= FFRT_TRACE_RECORD_LEVEL_2)
 static inline void SaveTaskCounter()
 {
     FFRT_BBOX_LOG("<<<=== task counter ===>>>");
     FFRT_BBOX_LOG("FFRT BBOX TaskSubmitCounter:%u TaskEnQueueCounter:%u TaskDoneCounter:%u",
-        g_taskSubmitCounter.load(), g_taskEnQueueCounter.load(), g_taskDoneCounter.load());
-    FFRT_BBOX_LOG("FFRT BBOX TaskRunCounter:%u TaskSwitchCounter:%u TaskFinishCounter:%u", g_taskRunCounter.load(),
-        g_taskSwitchCounter.load(), g_taskFinishCounter.load());
-#ifdef FFRT_IO_TASK_SCHEDULER
+        FFRTTraceRecord::GetSubmitCount(), FFRTTraceRecord::GetEnqueueCount(), FFRTTraceRecord::GetDoneCount());
+    FFRT_BBOX_LOG("FFRT BBOX TaskRunCounter:%u TaskSwitchCounter:%u TaskFinishCounter:%u",
+        FFRTTraceRecord::GetRunCount(), FFRTTraceRecord::GetCoSwitchCount(), FFRTTraceRecord::GetFinishCount());
     FFRT_BBOX_LOG("FFRT BBOX TaskWakeCounterInc:%u, TaskPendingCounter:%u",
         g_taskWakeCounter.load(), g_taskPendingCounter.load());
-#endif
-    if (g_taskSwitchCounter.load() + g_taskFinishCounter.load() == g_taskRunCounter.load()) {
+    if (FFRTTraceRecord::GetCoSwitchCount() + FFRTTraceRecord::GetFinishCount() == FFRTTraceRecord::GetRunCount()) {
         FFRT_BBOX_LOG("TaskRunCounter equals TaskSwitchCounter + TaskFinishCounter");
     } else {
         FFRT_BBOX_LOG("TaskRunCounter is not equal to TaskSwitchCounter + TaskFinishCounter");
     }
 }
+#endif
+
+static inline void SaveLocalFifoStatus(int qos, WorkerThread* thread)
+{
+    CPUWorker* worker = reinterpret_cast<CPUWorker*>(thread);
+    CPUEUTask* t = reinterpret_cast<CPUEUTask*>(worker->localFifo.PopHead());
+    while (t != nullptr) {
+        if (t->type == ffrt_normal_task || t->type == ffrt_queue_task) {
+            FFRT_BBOX_LOG("qos %d: worker tid %d is localFifo task id %lu name %s",
+                qos, worker->Id(), t->gid, t->label.c_str());
+        }
+        t = reinterpret_cast<CPUEUTask*>(worker->localFifo.PopHead());
+    }
+}
 
 static inline void SaveWorkerStatus()
 {
-    WorkerGroupCtl* workerGroup = ExecuteUnit::Instance().GetGroupCtl();
+    WorkerGroupCtl* workerGroup = FFRTFacade::GetEUInstance().GetGroupCtl();
     FFRT_BBOX_LOG("<<<=== worker status ===>>>");
-    ffrt::QoS _qos = ffrt::QoS(static_cast<int>(qos_max));
-    for (int i = 0; i < _qos() + 1; i++) {
+    for (int i = 0; i < QoS::MaxNum(); i++) {
         std::shared_lock<std::shared_mutex> lck(workerGroup[i].tgMutex);
         for (auto& thread : workerGroup[i].threads) {
+            SaveLocalFifoStatus(i, thread.first);
             CPUEUTask* t = thread.first->curTask;
             if (t == nullptr) {
                 FFRT_BBOX_LOG("qos %d: worker tid %d is running nothing", i, thread.first->Id());
                 continue;
             }
-            if (t->type == 0) {
-                FFRT_BBOX_LOG("qos %d: worker tid %d is running task id %lu name %s", i, thread.first->Id(),
-                    t->gid, t->label.c_str());
-            }
+            FFRT_BBOX_LOG("qos %d: worker tid %d is running task", i, thread.first->Id());
         }
     }
 }
@@ -145,20 +131,19 @@ static inline void SaveWorkerStatus()
 static inline void SaveReadyQueueStatus()
 {
     FFRT_BBOX_LOG("<<<=== ready queue status ===>>>");
-    ffrt::QoS _qos = ffrt::QoS(static_cast<int>(qos_max));
-    for (int i = 0; i < _qos() + 1; i++) {
-        int nt = FFRTScheduler::Instance()->GetScheduler(QoS(i)).RQSize();
+    for (int i = 0; i < QoS::MaxNum(); i++) {
+        int nt = FFRTFacade::GetSchedInstance()->GetScheduler(i).RQSize();
         if (!nt) {
             continue;
         }
 
         for (int j = 0; j < nt; j++) {
-            CPUEUTask* t = FFRTScheduler::Instance()->GetScheduler(QoS(i)).PickNextTask();
+            CPUEUTask* t = FFRTFacade::GetSchedInstance()->GetScheduler(i).PickNextTask();
             if (t == nullptr) {
                 FFRT_BBOX_LOG("qos %d: ready queue task <%d/%d> null", i, j, nt);
                 continue;
             }
-            if (t->type == 0) {
+            if (t->type == ffrt_normal_task || t->type == ffrt_queue_task) {
                 FFRT_BBOX_LOG("qos %d: ready queue task <%d/%d> id %lu name %s",
                     i, j, nt, t->gid, t->label.c_str());
             }
@@ -166,8 +151,19 @@ static inline void SaveReadyQueueStatus()
     }
 }
 
-static inline void SaveTaskStatus()
+static inline void SaveKeyStatus()
 {
+    FFRT_BBOX_LOG("<<<=== key status ===>>>");
+    if (saveKeyStatus == nullptr) {
+        FFRT_BBOX_LOG("no key status");
+        return;
+    }
+    saveKeyStatus();
+}
+
+static inline void SaveNormalTaskStatus()
+{
+    TaskFactory::LockMem();
     auto unfree = TaskFactory::GetUnfreedMem();
     auto apply = [&](const char* tag, const std::function<bool(CPUEUTask*)>& filter) {
         std::vector<CPUEUTask*> tmp;
@@ -183,7 +179,7 @@ static inline void SaveTaskStatus()
         }
         size_t idx = 1;
         for (auto t : tmp) {
-            if (t->type == 0) {
+            if (t->type == ffrt_normal_task) {
                 FFRT_BBOX_LOG("<%zu/%lu> id %lu qos %d name %s", idx,
                     tmp.size(), t->gid, t->qos(), t->label.c_str());
                 idx++;
@@ -205,6 +201,43 @@ static inline void SaveTaskStatus()
     apply("pending task", [](CPUEUTask* t) {
         return t->state == TaskState::PENDING;
     });
+    TaskFactory::UnlockMem();
+}
+
+static inline void SaveQueueTaskStatus()
+{
+    std::lock_guard lk(SimpleAllocator<QueueTask>::Instance()->lock);
+    auto unfreeQueueTask = SimpleAllocator<QueueTask>::getUnfreedMem();
+    auto applyqueue = [&](const char* tag, const std::function<bool(QueueTask*)>& filter) {
+        std::vector<QueueTask*> tmp;
+        for (auto task : unfreeQueueTask) {
+            auto t = reinterpret_cast<QueueTask*>(task);
+            if (filter(t)) {
+                tmp.emplace_back(t);
+            }
+        }
+
+        if (tmp.size() > 0) {
+            FFRT_BBOX_LOG("<<<=== %s ===>>>", tag);
+        }
+        size_t idx = 1;
+        for (auto t : tmp) {
+            if (t->type == ffrt_queue_task) {
+                FFRT_BBOX_LOG("<%zu/%lu> id %lu qos %d name %s", idx,
+                    tmp.size(), t->gid, t->GetQos(), t->label.c_str());
+                idx++;
+            }
+
+            if (t->coRoutine && (t->coRoutine->status.load() == static_cast<int>(CoStatus::CO_NOT_FINISH))) {
+                CoStart(reinterpret_cast<CPUEUTask*>(t));
+            }
+        }
+    };
+
+    applyqueue("queue task blocked by synchronization primitive(mutex etc)", [](QueueTask* t) {
+        return (t->GetFinishStatus() == false) && t->coRoutine &&
+            t->coRoutine->status.load() == static_cast<int>(CoStatus::CO_NOT_FINISH);
+    });
 }
 
 static std::atomic_uint g_bbox_tid_is_dealing {0};
@@ -222,7 +255,7 @@ void backtrace(int ignoreDepth)
 {
 #ifdef FFRT_CO_BACKTRACE_OH_ENABLE
     std::string dumpInfo;
-    CPUEUTask::DumpTask(nullptr, dumpInfo, 1);
+    DumpTask(nullptr, dumpInfo, 1);
     if (!dumpInfo.empty()) {
         FFRT_BBOX_LOG("%s", dumpInfo.c_str());
     }
@@ -234,15 +267,26 @@ unsigned int GetBboxEnableState(void)
     return g_bbox_tid_is_dealing.load();
 }
 
+unsigned int GetBboxCalledTimes(void)
+{
+    return g_bbox_called_times.load();
+}
+
 bool FFRTIsWork()
 {
-    if (g_taskSubmitCounter.load() == 0) {
-        return false;
-    } else if (g_taskSubmitCounter.load() == g_taskDoneCounter.load()) {
-        return false;
-    }
+    return FFRTTraceRecord::FfrtBeUsed();
+}
 
-    return true;
+void RecordDebugInfo(void)
+{
+    auto t = ExecuteCtx::Cur()->task;
+    FFRT_BBOX_LOG("<<<=== ffrt debug log start ===>>>");
+
+    if ((t != nullptr) && (t->type == ffrt_normal_task || t->type == ffrt_queue_task)) {
+        FFRT_BBOX_LOG("debug log: tid %d, task id %lu, qos %d, name %s", gettid(), t->gid, t->qos(), t->label.c_str());
+    }
+    SaveKeyStatus();
+    FFRT_BBOX_LOG("<<<=== ffrt debug log finish ===>>>");
 }
 
 void SaveTheBbox()
@@ -251,17 +295,23 @@ void SaveTheBbox()
         std::thread([&]() {
             unsigned int expect = 0;
             unsigned int tid = static_cast<unsigned int>(gettid());
+            ffrt::CPUMonitor *monitor = ffrt::FFRTFacade::GetEUInstance().GetCPUMonitor();
             (void)g_bbox_tid_is_dealing.compare_exchange_strong(expect, tid);
+            monitor->WorkerInit();
 
 #ifdef OHOS_STANDARD_SYSTEM
             FaultLoggerFdManager::Instance().InitFaultLoggerFd();
 #endif
             FFRT_BBOX_LOG("<<<=== ffrt black box(BBOX) start ===>>>");
             SaveCurrent();
+#if (FFRT_TRACE_RECORD_LEVEL >= FFRT_TRACE_RECORD_LEVEL_2)
             SaveTaskCounter();
+#endif
             SaveWorkerStatus();
+            SaveKeyStatus();
             SaveReadyQueueStatus();
-            SaveTaskStatus();
+            SaveNormalTaskStatus();
+            SaveQueueTaskStatus();
             FFRT_BBOX_LOG("<<<=== ffrt black box(BBOX) finish ===>>>");
 #ifdef OHOS_STANDARD_SYSTEM
             FaultLoggerFdManager::Instance().CloseFd();
@@ -318,10 +368,10 @@ static const char* GetSigName(const siginfo_t* info)
 
 static void SignalHandler(int signo, siginfo_t* info, void* context __attribute__((unused)))
 {
-    g_cur_task = ExecuteCtx::Cur()->task;
-    g_cur_tid = gettid();
-    g_cur_signame = GetSigName(info);
     if (FFRTIsWork()) {
+        g_cur_task = ExecuteCtx::Cur()->task;
+        g_cur_tid = gettid();
+        g_cur_signame = GetSigName(info);
         SaveTheBbox();
     }
     // we need to deregister our signal handler for that signal before continuing.
@@ -370,33 +420,74 @@ __attribute__((destructor)) static void BBoxDeInit()
 }
 
 #ifdef FFRT_CO_BACKTRACE_OH_ENABLE
+#if (FFRT_TRACE_RECORD_LEVEL >= FFRT_TRACE_RECORD_LEVEL_2)
 std::string SaveTaskCounterInfo(void)
 {
     std::ostringstream ss;
     ss << "    |-> task counter" << std::endl;
-    ss << "        FFRT BBOX TaskSubmitCounter:" << g_taskSubmitCounter.load() << " TaskEnQueueCounter:"
-       << g_taskEnQueueCounter.load() << " TaskDoneCounter:" << g_taskDoneCounter.load() << std::endl;
+    ss << "        TaskSubmitCounter:" << FFRTTraceRecord::GetSubmitCount() << " TaskEnQueueCounter:"
+       << FFRTTraceRecord::GetEnqueueCount() << " TaskDoneCounter:" << FFRTTraceRecord::GetDoneCount() << std::endl;
 
-    ss << "        FFRT BBOX TaskRunCounter:" << g_taskRunCounter.load() << " TaskSwitchCounter:"
-       << g_taskSwitchCounter.load() << " TaskFinishCounter:" << g_taskFinishCounter.load() << std::endl;
+    ss << "        TaskRunCounter:" << FFRTTraceRecord::GetRunCount() << " TaskSwitchCounter:"
+       << FFRTTraceRecord::GetCoSwitchCount() << " TaskFinishCounter:" << FFRTTraceRecord::GetFinishCount()
+       << std::endl;
 
-    if (g_taskSwitchCounter.load() + g_taskFinishCounter.load() == g_taskRunCounter.load()) {
+    if (FFRTTraceRecord::GetCoSwitchCount() + FFRTTraceRecord::GetFinishCount() == FFRTTraceRecord::GetRunCount()) {
         ss << "        TaskRunCounter equals TaskSwitchCounter + TaskFinishCounter" << std::endl;
     } else {
         ss << "        TaskRunCounter is not equal to TaskSwitchCounter + TaskFinishCounter" << std::endl;
     }
     return ss.str();
 }
+#endif // FFRT_TRACE_RECORD_LEVEL >= FFRT_TRACE_RECORD_LEVEL_2
+
+static inline std::string FormatDateString(uint64_t timeStamp)
+{
+#if defined(__aarch64__)
+    return FormatDateString4CntCt(timeStamp, microsecond);
+#else
+    return FormatDateString4SteadyClock(timeStamp, microsecond);
+#endif
+}
+
+void AppendTaskInfo(std::ostringstream& oss, TaskBase* task)
+{
+#if (FFRT_TRACE_RECORD_LEVEL >= FFRT_TRACE_RECORD_LEVEL_1)
+    if (task->fromTid) {
+        oss << " fromTid " << task->fromTid;
+    }
+    if (task->createTime) {
+        oss << " createTime " << FormatDateString(task->createTime);
+    }
+    if (task->executeTime) {
+        oss << " executeTime " << FormatDateString(task->executeTime);
+    }
+#endif
+}
+
+std::string SaveKeyInfo(void)
+{
+    ffrt::CPUMonitor *monitor = ffrt::FFRTFacade::GetEUInstance().GetCPUMonitor();
+    std::ostringstream oss;
+
+    monitor->WorkerInit();
+    oss << "    |-> key status" << std::endl;
+    if (saveKeyStatusInfo == nullptr) {
+        oss << "no key status info" << std::endl;
+        return oss.str();
+    }
+    oss << saveKeyStatusInfo();
+    return oss.str();
+}
 
 std::string SaveWorkerStatusInfo(void)
 {
     std::ostringstream ss;
     std::ostringstream oss;
-    WorkerGroupCtl* workerGroup = ExecuteUnit::Instance().GetGroupCtl();
+    WorkerGroupCtl* workerGroup = FFRTFacade::GetEUInstance().GetGroupCtl();
     oss << "    |-> worker count" << std::endl;
     ss << "    |-> worker status" << std::endl;
-    ffrt::QoS _qos = ffrt::QoS(static_cast<int>(qos_max));
-    for (int i = 0; i < _qos() + 1; i++) {
+    for (int i = 0; i < QoS::MaxNum(); i++) {
         std::vector<int> tidArr;
         std::shared_lock<std::shared_mutex> lck(workerGroup[i].tgMutex);
         for (auto& thread : workerGroup[i].threads) {
@@ -407,16 +498,26 @@ std::string SaveWorkerStatusInfo(void)
                    << " is running nothing" << std::endl;
                 continue;
             }
-
-            if (t->type == 0) {
+            if (t->type == ffrt_normal_task || t->type == ffrt_queue_task) {
                 ss << "        qos " << i << ": worker tid " << thread.first->Id()
-                << " is running, task id " << t->gid << " name " << t->label.c_str() << std::endl;
+                    << " is running, task id " << t->gid << " name " << t->label.c_str();
+                AppendTaskInfo(ss, t);
+                ss << std::endl;
+            }
+            if (t->type != ffrt_normal_task && t->type != ffrt_queue_task && t->type != ffrt_invalid_task) {
+                ss  << "        qos " << i << ": worker tid " << thread.first->Id();
+                if (t->type == ffrt_io_task) {
+                    ss << " io task is running";
+                } else {
+                    ss << " uv task is running";
+                }
+                ss << std::endl;
             }
         }
         if (tidArr.size() == 0) {
             continue;
         }
-        oss << "        qos " << i << ": worker num:" << tidArr.size() << "tid:";
+        oss << "        qos " << i << ": worker num:" << tidArr.size() << " tid:";
         std::for_each(tidArr.begin(), tidArr.end(), [&](const int &t) {
             if (&t == &tidArr.back()) {
                 oss << t;
@@ -434,38 +535,40 @@ std::string SaveReadyQueueStatusInfo()
 {
     std::ostringstream ss;
     ss << "    |-> ready queue status" << std::endl;
-    ffrt::QoS _qos = ffrt::QoS(static_cast<int>(qos_max));
-    for (int i = 0; i < _qos() + 1; i++) {
-        auto lock = ExecuteUnit::Instance().GetSleepCtl(static_cast<int>(QoS(i)));
+    for (int i = 0; i < QoS::MaxNum(); i++) {
+        auto lock = FFRTFacade::GetEUInstance().GetSleepCtl(static_cast<int>(i));
         std::lock_guard lg(*lock);
 
-        int nt = FFRTScheduler::Instance()->GetScheduler(QoS(i)).RQSize();
+        int nt = FFRTFacade::GetSchedInstance()->GetScheduler(i).RQSize();
         if (!nt) {
             continue;
         }
 
         for (int j = 1; j <= nt; j++) {
-            CPUEUTask* t = FFRTScheduler::Instance()->GetScheduler(QoS(i)).PickNextTask();
+            CPUEUTask* t = FFRTFacade::GetSchedInstance()->GetScheduler(i).PickNextTask();
             if (t == nullptr) {
                 ss << "        qos " << i << ": ready queue task <" << j << "/" << nt << ">"
                    << " null" << std::endl;
                 continue;
             }
-            if (t->type == 0) {
+            if (t->type == ffrt_normal_task || t->type == ffrt_queue_task) {
                 ss << "        qos " << i << ": ready queue task <" << j << "/" << nt << "> task id "
-                << t->gid << " name " << t->label.c_str() << std::endl;
+                    << t->gid << " name " << t->label.c_str();
+                AppendTaskInfo(ss, t);
+                ss << std::endl;
             }
 
-            FFRTScheduler::Instance()->GetScheduler(QoS(i)).WakeupTask(t);
+            FFRTFacade::GetSchedInstance()->GetScheduler(i).WakeupTask(t);
         }
     }
     return ss.str();
 }
 
-std::string SaveTaskStatusInfo(void)
+std::string SaveNormalTaskStatusInfo(void)
 {
     std::string ffrtStackInfo;
     std::ostringstream ss;
+    TaskFactory::LockMem();
     auto unfree = TaskFactory::GetUnfreedMem();
     auto apply = [&](const char* tag, const std::function<bool(CPUEUTask*)>& filter) {
         std::vector<CPUEUTask*> tmp;
@@ -483,14 +586,16 @@ std::string SaveTaskStatusInfo(void)
         size_t idx = 1;
         for (auto t : tmp) {
             ss.str("");
-            if (t->type == 0) {
-                ss << "        <" << idx++ << "/" << tmp.size() << ">" << "stack: task id" << t->gid << "qos"
-                << t->qos() << ",name " << t->label.c_str() << std::endl;
+            if (t->type == ffrt_normal_task) {
+                ss << "        <" << idx++ << "/" << tmp.size() << ">" << "stack: task id " << t->gid << ",qos "
+                    << t->qos() << ",name " << t->label.c_str();
+                AppendTaskInfo(ss, t);
+                ss << std::endl;
             }
             ffrtStackInfo += ss.str();
             if (t->coRoutine && (t->coRoutine->status.load() == static_cast<int>(CoStatus::CO_NOT_FINISH))) {
                 std::string dumpInfo;
-                CPUEUTask::DumpTask(t, dumpInfo, 1);
+                DumpTask(t, dumpInfo, 1);
                 ffrtStackInfo += dumpInfo;
             }
         }
@@ -505,6 +610,52 @@ std::string SaveTaskStatusInfo(void)
     });
     apply("pending task", [](CPUEUTask* t) {
         return t->state == TaskState::PENDING;
+    });
+    TaskFactory::UnlockMem();
+
+    return ffrtStackInfo;
+}
+
+std::string SaveQueueTaskStatusInfo()
+{
+    std::string ffrtStackInfo;
+    std::ostringstream ss;
+    std::lock_guard lk(SimpleAllocator<QueueTask>::Instance()->lock);
+    auto unfreeQueueTask = SimpleAllocator<QueueTask>::getUnfreedMem();
+    auto applyqueue = [&](const char* tag, const std::function<bool(QueueTask*)>& filter) {
+        std::vector<QueueTask*> tmp;
+        for (auto task : unfreeQueueTask) {
+            auto t = reinterpret_cast<QueueTask*>(task);
+            if (filter(t)) {
+                tmp.emplace_back(t);
+            }
+        }
+
+        if (tmp.size() > 0) {
+            ss << "<<<=== " << tag << "===>>>" << std::endl;
+            ffrtStackInfo += ss.str();
+        }
+        size_t idx = 1;
+        for (auto t : tmp) {
+            ss.str("");
+            if (t->type == ffrt_queue_task) {
+                ss << "<" << idx++ << "/" << tmp.size() << ">" << "id" << t->gid << "qos"
+                    << t->GetQos() << "name" << t->label.c_str();
+                AppendTaskInfo(ss, t);
+                ss << std::endl;
+            }
+            ffrtStackInfo += ss.str();
+            if (t->coRoutine && (t->coRoutine->status.load() == static_cast<int>(CoStatus::CO_NOT_FINISH))) {
+                std::string dumpInfo;
+                DumpTask(reinterpret_cast<CPUEUTask*>(t), dumpInfo, 1);
+                ffrtStackInfo += dumpInfo;
+            }
+        }
+    };
+
+    applyqueue("queue task blocked by synchronization primitive(mutex etc)", [](QueueTask* t) {
+        return (t->GetFinishStatus() == false) && t->coRoutine &&
+            t->coRoutine->status.load() == static_cast<int>(CoStatus::CO_NOT_FINISH);
     });
 
     return ffrtStackInfo;

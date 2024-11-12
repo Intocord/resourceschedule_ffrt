@@ -29,11 +29,11 @@ void DumpRunningTaskInfo(const char* tag, const ffrt::HistoryTask& currentRunnin
     if (currentRunningTask.beginTime_ == std::numeric_limits<uint64_t>::max()) {
         oss << "{}";
     } else {
-        oss << "start at " << ffrt::FormatDateString(currentRunningTask.beginTime_) << ", ";
+        oss << "start at " << ffrt::FormatDateString4SteadyClock(currentRunningTask.beginTime_) << ", ";
         oss << "Event { ";
         oss << "send thread = " << currentRunningTask.senderKernelThreadId_;
-        oss << ", send time = " << ffrt::FormatDateString(currentRunningTask.sendTime_);
-        oss << ", handle time = " << ffrt::FormatDateString(currentRunningTask.handleTime_);
+        oss << ", send time = " << ffrt::FormatDateString4SteadyClock(currentRunningTask.sendTime_);
+        oss << ", handle time = " << ffrt::FormatDateString4SteadyClock(currentRunningTask.handleTime_);
         oss << ", task name = " << currentRunningTask.taskName_;
         oss << " }\n";
     }
@@ -48,12 +48,12 @@ void DumpHistoryTaskInfo(const char* tag, const std::vector<ffrt::HistoryTask>& 
             continue;
         }
 
-        oss << tag << " No. " << i + 1 << " : Event { ";
+        oss << tag << " No. " << (i + 1) << " : Event { ";
         oss << "send thread = " << historyTask.senderKernelThreadId_;
-        oss << ", send time = " << ffrt::FormatDateString(historyTask.sendTime_);
-        oss << ", handle time = " << ffrt::FormatDateString(historyTask.handleTime_);
-        oss << ", trigger time = " << ffrt::FormatDateString(historyTask.triggerTime_);
-        oss << ", complete time = " << ffrt::FormatDateString(historyTask.completeTime_);
+        oss << ", send time = " << ffrt::FormatDateString4SteadyClock(historyTask.sendTime_);
+        oss << ", handle time = " << ffrt::FormatDateString4SteadyClock(historyTask.handleTime_);
+        oss << ", trigger time = " << ffrt::FormatDateString4SteadyClock(historyTask.triggerTime_);
+        oss << ", complete time = " << ffrt::FormatDateString4SteadyClock(historyTask.completeTime_);
         oss << ", task name = " << historyTask.taskName_;
         oss << " }\n";
     }
@@ -77,9 +77,9 @@ void DumpUnexecutedTaskInfo(const char* tag,
 
     auto taskDumpFun = [&](int n, ffrt::QueueTask* task) {
         oss << tag << " No. " << n << " : Event { ";
-        oss << "send thread = " << task->GetSenderKernelThreadId();
-        oss << ", send time = " << ffrt::FormatDateString(task->GetUptime() - task->GetDelay());
-        oss << ", handle time = " << ffrt::FormatDateString(task->GetUptime());
+        oss << "send thread = " << task->fromTid;
+        oss << ", send time = " << ffrt::FormatDateString4SteadyClock(task->GetUptime() - task->GetDelay());
+        oss << ", handle time = " << ffrt::FormatDateString4SteadyClock(task->GetUptime());
         oss << ", task name = " << task->label;
         oss << " }\n";
         dumpSize--;
@@ -103,7 +103,7 @@ void DumpUnexecutedTaskInfo(const char* tag,
 }
 
 namespace ffrt {
-EventHandlerAdapterQueue::EventHandlerAdapterQueue(uint32_t queueId) : EventHandlerInteractiveQueue(queueId)
+EventHandlerAdapterQueue::EventHandlerAdapterQueue() : EventHandlerInteractiveQueue()
 {
     dequeFunc_ = QueueStrategy<QueueTask>::DequeSingleAgainstStarvation;
     historyTasks_ = std::vector<HistoryTask>(HISTORY_TASK_NUM_POWER);
@@ -134,7 +134,7 @@ int EventHandlerAdapterQueue::Push(QueueTask* task)
         whenMap_.insert({task->GetUptime(), task});
     }
     if (task == whenMap_.begin()->second) {
-        cond_.notify_one();
+        cond_.NotifyOne();
     }
 
     return SUCC;
@@ -148,7 +148,7 @@ QueueTask* EventHandlerAdapterQueue::Pull()
     while (!whenMap_.empty() && now < whenMap_.begin()->first && !isExit_) {
         uint64_t diff = whenMap_.begin()->first - now;
         FFRT_LOGD("[queueId=%u] stuck in %llu us wait", queueId_, diff);
-        cond_.wait_for(lock, std::chrono::microseconds(diff));
+        cond_.WaitFor(lock, std::chrono::microseconds(diff));
         FFRT_LOGD("[queueId=%u] wakeup from wait", queueId_);
         now = GetNow();
     }
@@ -201,7 +201,7 @@ void EventHandlerAdapterQueue::SetCurrentRunningTask(QueueTask* task)
 void EventHandlerAdapterQueue::PushHistoryTask(QueueTask* task, uint64_t triggerTime, uint64_t completeTime)
 {
     HistoryTask historyTask;
-    historyTask.senderKernelThreadId_ = task->GetSenderKernelThreadId();
+    historyTask.senderKernelThreadId_ = task->fromTid;
     historyTask.taskName_ = task->label;
     historyTask.sendTime_ = task->GetUptime() - task->GetDelay();
     historyTask.handleTime_ = task->GetUptime();
@@ -210,9 +210,9 @@ void EventHandlerAdapterQueue::PushHistoryTask(QueueTask* task, uint64_t trigger
     historyTasks_[historyTaskIndex_.fetch_add(1) & (HISTORY_TASK_NUM_POWER - 1)] = historyTask;
 }
 
-std::unique_ptr<BaseQueue> CreateEventHandlerAdapterQueue(uint32_t queueId, const ffrt_queue_attr_t* attr)
+std::unique_ptr<BaseQueue> CreateEventHandlerAdapterQueue(const ffrt_queue_attr_t* attr)
 {
     (void)attr;
-    return std::make_unique<EventHandlerAdapterQueue>(queueId);
+    return std::make_unique<EventHandlerAdapterQueue>();
 }
 } // namespace ffrt

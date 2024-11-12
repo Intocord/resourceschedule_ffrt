@@ -15,7 +15,6 @@
 
 #include <memory>
 #include <vector>
-#include <climits>
 
 #include "ffrt_inner.h"
 #include "internal_inc/osal.h"
@@ -27,16 +26,15 @@
 #include "eu/osattr_manager.h"
 #include "eu/worker_thread.h"
 #include "dfx/log/ffrt_log_api.h"
+#include "dfx/trace_record/ffrt_trace_record.h"
 #include "dfx/watchdog/watchdog_util.h"
 #include "eu/func_manager.h"
 #include "util/ffrt_facade.h"
+#include "util/slab.h"
 #include "eu/sexecute_unit.h"
-
-#ifdef FFRT_IO_TASK_SCHEDULER
 #include "core/task_io.h"
 #include "sync/poller.h"
 #include "util/spmc_queue.h"
-#endif
 #include "tm/task_factory.h"
 #include "tm/queue_task.h"
 
@@ -71,12 +69,12 @@ void clear_trace_tag()
     }
 }
 
-void create_delay_deps(
+void CreateDelayDeps(
     ffrt_task_handle_t &handle, const ffrt_deps_t *in_deps, const ffrt_deps_t *out_deps, task_attr_private *p)
 {
     // setting dependences is not supportted for delayed task
     if (unlikely(((in_deps != nullptr) && (in_deps->len != 0)) || ((out_deps != nullptr) && (out_deps->len != 0)))) {
-        FFRT_LOGE("delayed task not support dependence, in_deps/out_deps ignored.");
+        FFRT_LOGE("delayed task do not support dependence, in_deps/out_deps ignored.");
     }
 
     // delay task
@@ -122,7 +120,7 @@ API_ATTRIBUTE((visibility("default")))
 void ffrt_task_attr_set_name(ffrt_task_attr_t *attr, const char *name)
 {
     if (unlikely(!attr || !name)) {
-        FFRT_LOGE("attr or name not valid");
+        FFRT_LOGE("invalid attr or name");
         return;
     }
     (reinterpret_cast<ffrt::task_attr_private *>(attr))->name_ = name;
@@ -186,13 +184,13 @@ uint64_t ffrt_task_attr_get_delay(const ffrt_task_attr_t *attr)
 }
 
 API_ATTRIBUTE((visibility("default")))
-void ffrt_task_attr_set_timeout(ffrt_task_attr_t *attr, uint64_t timeout_ms)
+void ffrt_task_attr_set_timeout(ffrt_task_attr_t *attr, uint64_t timeout_us)
 {
     if (unlikely(!attr)) {
         FFRT_LOGE("attr should be a valid address");
         return;
     }
-    (reinterpret_cast<ffrt::task_attr_private *>(attr))->timeout_ = timeout_ms;
+    (reinterpret_cast<ffrt::task_attr_private *>(attr))->timeout_ = timeout_us;
 }
 
 API_ATTRIBUTE((visibility("default")))
@@ -206,6 +204,17 @@ uint64_t ffrt_task_attr_get_timeout(const ffrt_task_attr_t *attr)
     return (reinterpret_cast<ffrt::task_attr_private *>(p))->timeout_;
 }
 
+
+API_ATTRIBUTE((visibility("default")))
+void ffrt_task_attr_set_notify_worker(ffrt_task_attr_t* attr, bool notify)
+{
+    if (unlikely(!attr)) {
+        FFRT_LOGE("attr should be a valid address");
+        return;
+    }
+    (reinterpret_cast<ffrt::task_attr_private *>(attr))->notifyWorker_ = notify;
+}
+
 API_ATTRIBUTE((visibility("default")))
 void ffrt_task_attr_set_queue_priority(ffrt_task_attr_t* attr, ffrt_queue_priority_t priority)
 {
@@ -215,7 +224,9 @@ void ffrt_task_attr_set_queue_priority(ffrt_task_attr_t* attr, ffrt_queue_priori
     }
 
     // eventhandler inner priority is one more than the kits priority
-    if (priority < ffrt_queue_priority_immediate || priority > ffrt_queue_priority_idle + 1) {
+    int prio = static_cast<int>(priority);
+    if (prio < static_cast<int>(ffrt_queue_priority_immediate) ||
+        prio > static_cast<int>(ffrt_queue_priority_idle) + 1) {
         FFRT_LOGE("priority should be a valid priority");
         return;
     }
@@ -234,6 +245,26 @@ ffrt_queue_priority_t ffrt_task_attr_get_queue_priority(const ffrt_task_attr_t* 
     return static_cast<ffrt_queue_priority_t>((reinterpret_cast<ffrt::task_attr_private *>(p))->prio_);
 }
 
+API_ATTRIBUTE((visibility("default")))
+void ffrt_task_attr_set_stack_size(ffrt_task_attr_t* attr, uint64_t size)
+{
+    if (unlikely(!attr)) {
+        FFRT_LOGE("attr should be a valid address");
+        return;
+    }
+    (reinterpret_cast<ffrt::task_attr_private *>(attr))->stackSize_ = size;
+}
+
+API_ATTRIBUTE((visibility("default")))
+uint64_t ffrt_task_attr_get_stack_size(const ffrt_task_attr_t* attr)
+{
+    if (unlikely(!attr)) {
+        FFRT_LOGE("attr should be a valid address");
+        return 0;
+    }
+    return (reinterpret_cast<const ffrt::task_attr_private *>(attr))->stackSize_;
+}
+
 // submit
 API_ATTRIBUTE((visibility("default")))
 void *ffrt_alloc_auto_managed_function_storage_base(ffrt_function_kind_t kind)
@@ -241,7 +272,7 @@ void *ffrt_alloc_auto_managed_function_storage_base(ffrt_function_kind_t kind)
     if (kind == ffrt_function_kind_general) {
         return ffrt::TaskFactory::Alloc()->func_storage;
     }
-    return ffrt::SimpleAllocator<ffrt::QueueTask>::allocMem()->func_storage;
+    return ffrt::SimpleAllocator<ffrt::QueueTask>::AllocMem()->func_storage;
 }
 
 API_ATTRIBUTE((visibility("default")))
@@ -263,7 +294,7 @@ void ffrt_submit_base(ffrt_function_header_t *f, const ffrt_deps_t *in_deps, con
     ffrt_task_handle_t delay_handle;
     uint64_t timeout = p->timeout_;
     p->timeout_ = 0;
-    ffrt::create_delay_deps(delay_handle, in_deps, out_deps, p);
+    ffrt::CreateDelayDeps(delay_handle, in_deps, out_deps, p);
     p->timeout_ = timeout;
     std::vector<ffrt_dependence_t> deps = {{ffrt_dependence_task, delay_handle}};
     ffrt_deps_t delay_deps {static_cast<uint32_t>(deps.size()), deps.data()};
@@ -290,7 +321,7 @@ ffrt_task_handle_t ffrt_submit_h_base(ffrt_function_header_t *f, const ffrt_deps
     ffrt_task_handle_t delay_handle = nullptr;
     uint64_t timeout = p->timeout_;
     p->timeout_ = 0;
-    ffrt::create_delay_deps(delay_handle, in_deps, out_deps, p);
+    ffrt::CreateDelayDeps(delay_handle, in_deps, out_deps, p);
     p->timeout_ = timeout;
     std::vector<ffrt_dependence_t> deps = {{ffrt_dependence_task, delay_handle}};
     ffrt_deps_t delay_deps {static_cast<uint32_t>(deps.size()), deps.data()};
@@ -300,13 +331,36 @@ ffrt_task_handle_t ffrt_submit_h_base(ffrt_function_header_t *f, const ffrt_deps
 }
 
 API_ATTRIBUTE((visibility("default")))
-void ffrt_task_handle_destroy(ffrt_task_handle_t handle)
+uint32_t ffrt_task_handle_inc_ref(ffrt_task_handle_t handle)
 {
     if (handle == nullptr) {
         FFRT_LOGE("input task handle is invalid");
-        return;
+        return -1;
     }
-    static_cast<ffrt::CPUEUTask*>(handle)->DecDeleteRef();
+    return static_cast<ffrt::CPUEUTask*>(handle)->IncDeleteRef();
+}
+
+API_ATTRIBUTE((visibility("default")))
+uint32_t ffrt_task_handle_dec_ref(ffrt_task_handle_t handle)
+{
+    if (handle == nullptr) {
+        FFRT_LOGE("input task handle is invalid");
+        return -1;
+    }
+    return static_cast<ffrt::CPUEUTask*>(handle)->DecDeleteRef();
+}
+
+API_ATTRIBUTE((visibility("default")))
+void ffrt_task_handle_destroy(ffrt_task_handle_t handle)
+{
+    ffrt_task_handle_dec_ref(handle);
+}
+
+API_ATTRIBUTE((visibility("default")))
+uint64_t ffrt_task_handle_get_id(ffrt_task_handle_t handle)
+{
+    FFRT_COND_DO_ERR((handle == nullptr), return 0, "input task handle is invalid");
+    return static_cast<ffrt::TaskBase*>(handle)->gid;
 }
 
 // wait
@@ -342,7 +396,7 @@ int ffrt_set_cgroup_attr(ffrt_qos_t qos, ffrt_os_sched_attr *attr)
         FFRT_LOGE("FuncQosMap has not regist");
         return -1;
     }
-    ffrt::QoS _qos = ffrt::QoS(ffrt::GetFuncQosMap()(qos));
+    ffrt::QoS _qos = ffrt::GetFuncQosMap()(qos);
     return ffrt::OSAttrManager::Instance()->UpdateSchedAttr(_qos, attr);
 }
 
@@ -353,7 +407,7 @@ void ffrt_restore_qos_config()
     for (auto qos = ffrt::QoS::Min(); qos < ffrt::QoS::Max(); ++qos) {
         std::unique_lock<std::shared_mutex> lck(wgCtl[qos].tgMutex);
         for (auto& thread : wgCtl[qos].threads) {
-            ffrt::SetThreadAttr(thread.first, ffrt::QoS(qos));
+            ffrt::SetThreadAttr(thread.first, qos);
         }
     }
 }
@@ -365,13 +419,24 @@ int ffrt_set_cpu_worker_max_num(ffrt_qos_t qos, uint32_t num)
         FFRT_LOGE("FuncQosMap has not regist");
         return -1;
     }
-    ffrt::QoS _qos = ffrt::QoS(ffrt::GetFuncQosMap()(qos));
+    ffrt::QoS _qos = ffrt::GetFuncQosMap()(qos);
     if (((qos != ffrt::qos_default) && (_qos() == ffrt::qos_default)) || (qos <= ffrt::qos_inherit)) {
         FFRT_LOGE("qos[%d] is invalid.", qos);
         return -1;
     }
     ffrt::CPUMonitor *monitor = ffrt::FFRTFacade::GetEUInstance().GetCPUMonitor();
     return monitor->SetWorkerMaxNum(_qos, num);
+}
+
+API_ATTRIBUTE((visibility("default")))
+void ffrt_notify_workers(ffrt_qos_t qos, int number)
+{
+    if (qos < ffrt::QoS::Min() || qos >= ffrt::QoS::Max() || number <= 0) {
+        FFRT_LOGE("qos [%d] or number [%d] or is invalid.", qos, number);
+        return;
+    }
+
+    ffrt::FFRTFacade::GetEUInstance().NotifyWorkers(qos, number);
 }
 
 API_ATTRIBUTE((visibility("default")))
@@ -383,6 +448,7 @@ ffrt_error_t ffrt_set_worker_stack_size(ffrt_qos_t qos, size_t stack_size)
     }
 
     ffrt::WorkerGroupCtl* groupCtl = ffrt::FFRTFacade::GetEUInstance().GetGroupCtl();
+    std::unique_lock<std::shared_mutex> lck(groupCtl[qos].tgMutex);
     if (!groupCtl[qos].threads.empty()) {
         FFRT_LOGE("Stack size can be set only when there is no worker.");
         return ffrt_error;
@@ -407,12 +473,13 @@ int ffrt_this_task_update_qos(ffrt_qos_t qos)
         FFRT_LOGE("FuncQosMap has not regist");
         return 1;
     }
-    ffrt::QoS _qos = ffrt::QoS(ffrt::GetFuncQosMap()(qos));
+    ffrt::QoS _qos = ffrt::GetFuncQosMap()(qos);
     auto curTask = ffrt::ExecuteCtx::Cur()->task;
     if (curTask == nullptr) {
         FFRT_LOGW("task is nullptr");
         return 1;
     }
+
     FFRT_COND_DO_ERR((curTask->type != ffrt_normal_task), return 1, "update qos task type invalid");
     if (_qos() == curTask->qos) {
         FFRT_LOGW("the target qos is equal to current qos, no need update");
@@ -443,8 +510,10 @@ uint64_t ffrt_this_task_get_id()
         return 0;
     }
 
-    if (curTask->type == ffrt_normal_task || curTask->type == ffrt_queue_task) {
+    if (curTask->type == ffrt_normal_task) {
         return curTask->gid;
+    } else if (curTask->type == ffrt_queue_task) {
+        return reinterpret_cast<ffrt::QueueTask*>(curTask)->GetHandler()->GetExecTaskId();
     }
 
     return 0;
@@ -466,18 +535,7 @@ int64_t ffrt_this_queue_get_id()
 API_ATTRIBUTE((visibility("default")))
 int ffrt_skip(ffrt_task_handle_t handle)
 {
-    if (!handle) {
-        FFRT_LOGE("input ffrt task handle is invalid.");
-        return -1;
-    }
-    ffrt::CPUEUTask *task = static_cast<ffrt::CPUEUTask*>(handle);
-    auto exp = ffrt::SkipStatus::SUBMITTED;
-    if (__atomic_compare_exchange_n(&task->skipped, &exp, ffrt::SkipStatus::SKIPPED, 0, __ATOMIC_ACQUIRE,
-        __ATOMIC_RELAXED)) {
-        return 0;
-    }
-    FFRT_LOGE("skip task [%lu] faild", task->gid);
-    return 1;
+    return ffrt::FFRTFacade::GetDMInstance().onSkip(handle);
 }
 
 API_ATTRIBUTE((visibility("default")))
@@ -492,7 +550,7 @@ void ffrt_executor_task_submit(ffrt_executor_task_t* task, const ffrt_task_attr_
         ffrt::FFRTFacade::GetDMInstance().onSubmitUV(task, p);
         return;
     }
-    FFRT_LOGE("uv function not supports delay");
+    FFRT_LOGE("uv function does not support delay");
 }
 
 API_ATTRIBUTE((visibility("default")))
@@ -509,12 +567,15 @@ int ffrt_executor_task_cancel(ffrt_executor_task_t* task, const ffrt_qos_t qos)
         FFRT_LOGE("function handler should not be empty");
         return 0;
     }
-    ffrt::QoS _qos = ffrt::QoS(qos);
+    ffrt::QoS _qos = qos;
 
     ffrt::LinkedList* node = reinterpret_cast<ffrt::LinkedList *>(&task->wq);
-    ffrt::FFRTFacade::GetDMInstance();
-    ffrt::FFRTScheduler* sch = ffrt::FFRTScheduler::Instance();
-    return static_cast<int>(sch->RemoveNode(node, _qos));
+    ffrt::FFRTScheduler* sch = ffrt::FFRTFacade::GetSchedInstance();
+    bool ret = sch->RemoveNode(node, _qos);
+    if (ret) {
+        ffrt::FFRTTraceRecord::TaskCancel<ffrt_uv_task>(qos);
+    }
+    return static_cast<int>(ret);
 }
 
 API_ATTRIBUTE((visibility("default")))
@@ -524,9 +585,9 @@ void* ffrt_get_cur_task()
 }
 
 API_ATTRIBUTE((visibility("default")))
-bool ffrt_get_current_coroutine_stack(void** stackAddr, size_t* size)
+bool ffrt_get_current_coroutine_stack(void** stack_addr, size_t* size)
 {
-    if (stackAddr == nullptr || size == nullptr) {
+    if (stack_addr == nullptr || size == nullptr) {
         return false;
     }
 
@@ -538,7 +599,7 @@ bool ffrt_get_current_coroutine_stack(void** stackAddr, size_t* size)
         auto co = curTask->coRoutine;
         if (co) {
             *size = co->stkMem.size;
-            *stackAddr = (void*)((char*)co + sizeof(CoRoutine) - 8);
+            *stack_addr = static_cast<void*>(reinterpret_cast<char*>(co) + sizeof(CoRoutine) - 8);
             return true;
         }
     }
@@ -563,6 +624,29 @@ bool ffrt_task_attr_get_local(ffrt_task_attr_t* attr)
         return false;
     }
     return (reinterpret_cast<ffrt::task_attr_private *>(attr))->taskLocal_;
+}
+
+API_ATTRIBUTE((visibility("default")))
+pthread_t ffrt_task_get_tid(void* task_handle)
+{
+    if (task_handle == nullptr) {
+        FFRT_LOGE("invalid task handle");
+        return 0;
+    }
+
+    auto task = reinterpret_cast<ffrt::CPUEUTask*>(task_handle);
+    return task->runningTid.load();
+}
+
+API_ATTRIBUTE((visibility("default")))
+uint64_t ffrt_get_cur_cached_task_id()
+{
+    uint64_t gid = ffrt_this_task_get_id();
+    if (gid == 0) {
+        return ffrt::ExecuteCtx::Cur()->lastGid_;
+    }
+
+    return gid;
 }
 #ifdef __cplusplus
 }

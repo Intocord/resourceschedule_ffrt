@@ -17,9 +17,14 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <securec.h>
 #include <string>
 #include <sys/mman.h>
-#include <unordered_map>
+#ifndef OHOS_STANDARD_SYSTEM
+#include "cpu_boost_adapter.h"
+#else
+#include "util/cpu_boost_ohos.h"
+#endif
 #include "ffrt_trace.h"
 #include "dm/dependence_manager.h"
 #include "core/entity.h"
@@ -31,17 +36,29 @@
 #include "sync/perf_counter.h"
 #include "sync/io_poller.h"
 #include "dfx/bbox/bbox.h"
+#include "dfx/trace_record/ffrt_trace_record.h"
 #include "co_routine_factory.h"
+#include "util/ffrt_facade.h"
 #ifdef FFRT_TASK_LOCAL_ENABLE
 #include "pthread_ffrt.h"
 #endif
-#ifdef ASYNC_STACKTRACE
+#ifdef FFRT_ASYNC_STACKTRACE
 #include "dfx/async_stack/ffrt_async_stack.h"
+#ifdef FFRT_TASK_LOCAL_ENABLE
+#include "pthread_ffrt.h"
+#endif
 #endif
 
 using namespace ffrt;
 
-using namespace OHOS::HiviewDFX;
+static inline void CoStackCheck(CoRoutine* co)
+{
+    if (unlikely(co->stkMem.magic != STACK_MAGIC)) {
+        FFRT_LOGE("sp offset:%p.\n", co->stkMem.stk +
+            co->stkMem.size - co->ctx.regs[FFRT_REG_SP]);
+        FFRT_LOGE("stack over flow, check local variable in you tasks or use api 'ffrt_task_attr_set_stack_size'.\n");
+    }
+}
 
 extern pthread_key_t g_executeCtxTlsKey;
 namespace {
@@ -70,13 +87,15 @@ CoRoutineEnv* GetCoEnv()
     if (curTls != nullptr) {
         coEnv = reinterpret_cast<CoRoutineEnv *>(curTls);
     } else {
-        coEnv = new (std::nothrow) CoRoutineEnv();
+        coEnv = new CoRoutineEnv();
         pthread_setspecific(g_coThreadTlsKey, coEnv);
     }
     return coEnv;
 }
+} // namespace
 
 #ifdef FFRT_TASK_LOCAL_ENABLE
+namespace {
 bool IsTaskLocalEnable(ffrt::CPUEUTask* task)
 {
     if ((task->type != ffrt_normal_task) || (!task->taskLocal)) {
@@ -96,11 +115,7 @@ void InitWorkerTsdValueToTask(void** taskTsd)
     const pthread_key_t updKeyMap[] = {g_executeCtxTlsKey, g_coThreadTlsKey};
     auto threadTsd = pthread_gettsd();
     for (const auto& key : updKeyMap) {
-        if (key <= 0) {
-            FFRT_LOGE("key[%d] invalid", key);
-            abort();
-        }
-
+        FFRT_UNLIKELY_COND_DO_ABORT(key <= 0, "FFRT abort: key[%u] invalid", key);
         auto addr = threadTsd[key];
         if (addr) {
             taskTsd[key] = addr;
@@ -124,6 +139,8 @@ void SwitchTsdToTask(ffrt::CPUEUTask* task)
     InitWorkerTsdValueToTask(task->tsd);
 
     SwitchTsdAddrToTask(task);
+
+    task->runningTid.store(pthread_self());
     FFRT_LOGD("switch tsd to task Success");
 }
 
@@ -142,21 +159,16 @@ void UpdateWorkerTsdValueToThread(void** taskTsd)
     const pthread_key_t updKeyMap[] = {g_executeCtxTlsKey, g_coThreadTlsKey};
     auto threadTsd = pthread_gettsd();
     for (const auto& key : updKeyMap) {
-        if (key <= 0) {
-            FFRT_LOGE("key[%d] invalid", key);
-            abort();
-        }
-
+        FFRT_UNLIKELY_COND_DO_ABORT(key <= 0, "FFRT abort: key[%u] invalid", key);
         auto threadVal = threadTsd[key];
         auto taskVal = taskTsd[key];
         if (!threadVal && taskVal) {
             threadTsd[key] = taskVal;
-        } else if (threadVal && taskVal && (threadVal != taskVal)) {
-            FFRT_LOGE("mismatch key=[%d]", key);
-            abort();
-        } else if (threadVal && !taskVal) {
-            FFRT_LOGE("unexpected: thread exists but task not exists");
-            abort();
+        } else {
+            FFRT_UNLIKELY_COND_DO_ABORT((threadVal && taskVal && (threadVal != taskVal)),
+                "FFRT abort: mismatch key = [%u]", key);
+            FFRT_UNLIKELY_COND_DO_ABORT((threadVal && !taskVal),
+                "FFRT abort: unexpected: thread exist but task not exist, key = [%u]", key);
         }
         taskTsd[key] = nullptr;
     }
@@ -173,6 +185,8 @@ void SwitchTsdToThread(ffrt::CPUEUTask* task)
     }
 
     UpdateWorkerTsdValueToThread(task->tsd);
+
+    task->runningTid.store(0);
     FFRT_LOGD("switch tsd to thread Success");
 }
 
@@ -192,12 +206,11 @@ void TaskTsdDeconstruct(ffrt::CPUEUTask* task)
 
     TaskTsdRunDtors(task);
     if (task->tsd != nullptr) {
-        FFRT_LOGI("clear task tsd[%llx]", (uint64_t)(task->tsd));
         free(task->tsd);
         task->tsd = nullptr;
         task->taskLocal = false;
     }
-    FFRT_LOGD("task tsd deconstruct done, task[%lu], name[%s]", task->gid, task->label.c_str());
+    FFRT_LOGD("tsd deconstruct done, task[%lu], name[%s]", task->gid, task->label.c_str());
 }
 #endif
 
@@ -213,6 +226,7 @@ static inline void CoExit(CoRoutine* co, bool isNormalTask)
         SwitchTsdToThread(co->task);
     }
 #endif
+    CoStackCheck(co);
     CoSwitch(&co->ctx, &co->thEnv->schCtx);
 }
 
@@ -251,32 +265,37 @@ static void CoSetStackProt(CoRoutine* co, int prot)
      * and 1~2 page table space will be wasted
      */
     size_t p_size = getpagesize();
-    if (co->stkMem.size < p_size * 3) {
-        abort();
-    }
-
     uint64_t mp = reinterpret_cast<uint64_t>(co->stkMem.stk);
     mp = (mp + p_size - 1) / p_size * p_size;
     int ret = mprotect(reinterpret_cast<void *>(static_cast<uintptr_t>(mp)), p_size, prot);
-    if (ret < 0) {
-        printf("coroutine size:%lu, mp:0x%lx, page_size:%zu,result:%d,prot:%d, err:%d,%s.\n",
-            static_cast<unsigned long>(sizeof(struct CoRoutine)), static_cast<unsigned long>(mp),
-            p_size, ret, prot, errno, strerror(errno));
-        abort();
-    }
+    FFRT_UNLIKELY_COND_DO_ABORT(ret < 0,
+        "coroutine size:%lu, mp:0x%lx, page_size:%zu, result:%d, prot:%d, err:%d, %s",
+        static_cast<unsigned long>(sizeof(struct CoRoutine)), static_cast<unsigned long>(mp),
+        p_size, ret, prot, errno, strerror(errno));
 }
 
-static inline CoRoutine* AllocNewCoRoutine(void)
+static inline CoRoutine* AllocNewCoRoutine(size_t stackSize)
 {
-    std::size_t stack_size = CoStackAttr::Instance()->size;
-    CoRoutine* co = ffrt::CoRoutineAllocMem(stack_size);
-    if (co == nullptr) {
-        abort();
+    std::size_t defaultStackSize = FFRTFacade::GetCSAInstance()->size;
+    CoRoutine* co = nullptr;
+    if (likely(stackSize == defaultStackSize)) {
+        co = ffrt::CoRoutineAllocMem(stackSize);
+    } else {
+        co = static_cast<CoRoutine*>(mmap(nullptr, stackSize,
+            PROT_READ | PROT_WRITE,  MAP_ANONYMOUS | MAP_PRIVATE, -1, 0));
+        if (co == reinterpret_cast<CoRoutine*>(MAP_FAILED)) {
+            FFRT_LOGE("memory mmap failed.");
+            return nullptr;
+        }
     }
-
-    co->stkMem.size = static_cast<uint64_t>(CoStackAttr::Instance()->size - sizeof(CoRoutine) + 8);
+    if (!co) {
+        FFRT_LOGE("memory not enough");
+        return nullptr;
+    }
+    co->allocatedSize = stackSize;
+    co->stkMem.size = static_cast<uint64_t>(stackSize - sizeof(CoRoutine) + 8);
     co->stkMem.magic = STACK_MAGIC;
-    if (CoStackAttr::Instance()->type == CoStackProtectType::CO_STACK_STRONG_PROTECT) {
+    if (FFRTFacade::GetCSAInstance()->type == CoStackProtectType::CO_STACK_STRONG_PROTECT) {
         CoSetStackProt(co, PROT_READ);
     }
     co->status.store(static_cast<int>(CoStatus::CO_UNINITIALIZED));
@@ -285,10 +304,18 @@ static inline CoRoutine* AllocNewCoRoutine(void)
 
 static inline void CoMemFree(CoRoutine* co)
 {
-    if (CoStackAttr::Instance()->type == CoStackProtectType::CO_STACK_STRONG_PROTECT) {
+    if (FFRTFacade::GetCSAInstance()->type == CoStackProtectType::CO_STACK_STRONG_PROTECT) {
         CoSetStackProt(co, PROT_WRITE | PROT_READ);
     }
-    ffrt::CoRoutineFreeMem(co);
+    std::size_t defaultStackSize = FFRTFacade::GetCSAInstance()->size;
+    if (likely(co->allocatedSize == defaultStackSize)) {
+        ffrt::CoRoutineFreeMem(co);
+    } else {
+        int ret = munmap(co, co->allocatedSize);
+        if (ret != 0) {
+            FFRT_LOGE("munmap failed with errno: %d", errno);
+        }
+    }
 }
 
 void CoStackFree(void)
@@ -321,17 +348,21 @@ static inline void UnbindCoRoutione(ffrt::CPUEUTask* task)
 
 static inline int CoAlloc(ffrt::CPUEUTask* task)
 {
-    if (task->coRoutine) {
-        if (GetCoEnv()->runningCo) {
+    if (task->coRoutine) { // use allocated coroutine stack
+        if (GetCoEnv()->runningCo) { // free cached stack if it exist
             CoMemFree(GetCoEnv()->runningCo);
         }
         GetCoEnv()->runningCo = task->coRoutine;
     } else {
-        if (!GetCoEnv()->runningCo) {
-            GetCoEnv()->runningCo = AllocNewCoRoutine();
+        if (!GetCoEnv()->runningCo) { // if no cached stack, alloc one
+            GetCoEnv()->runningCo = AllocNewCoRoutine(task->stack_size);
+        } else { // exist cached stack
+            if (GetCoEnv()->runningCo->allocatedSize != task->stack_size) { // stack size not match, alloc one
+                CoMemFree(GetCoEnv()->runningCo); // free cached stack
+                GetCoEnv()->runningCo = AllocNewCoRoutine(task->stack_size);
+            }
         }
     }
-    BindNewCoRoutione(task);
     return 0;
 }
 
@@ -339,6 +370,14 @@ static inline int CoAlloc(ffrt::CPUEUTask* task)
 static inline int CoCreat(ffrt::CPUEUTask* task)
 {
     CoAlloc(task);
+    if (GetCoEnv()->runningCo == nullptr) { // retry once if alloc failed
+        CoAlloc(task);
+        if (GetCoEnv()->runningCo == nullptr) { // retry still failed
+            FFRT_LOGE("alloc co routine failed");
+            return -1;
+        }
+    }
+    BindNewCoRoutione(task);
     auto co = task->coRoutine;
     if (co->status.load() == static_cast<int>(CoStatus::CO_UNINITIALIZED)) {
         co2_init_context(&co->ctx, CoStartEntry, static_cast<void*>(co), co->stkMem.stk, co->stkMem.size);
@@ -346,17 +385,7 @@ static inline int CoCreat(ffrt::CPUEUTask* task)
     return 0;
 }
 
-static inline void CoStackCheck(CoRoutine* co)
-{
-    if (co->stkMem.magic != STACK_MAGIC) {
-        FFRT_LOGE("sp offset:%lu.\n", (uint64_t)co->stkMem.stk +
-            co->stkMem.size - co->ctx.regs[FFRT_REG_SP]);
-        FFRT_LOGE("stack over flow, check local variable in you tasks or use api 'ffrt_set_co_stack_attribute'.\n");
-        abort();
-    }
-}
-
-static inline void CoSwitchInTrace(ffrt::CPUEUTask* task)
+static inline void CoSwitchInTransaction(ffrt::CPUEUTask* task)
 {
     if (task->coRoutine->status == static_cast<int>(CoStatus::CO_NOT_FINISH)) {
         for (auto name : task->traceTag) {
@@ -364,89 +393,84 @@ static inline void CoSwitchInTrace(ffrt::CPUEUTask* task)
         }
     }
     FFRT_FAKE_TRACE_MARKER(task->gid);
+
+    if (task->cpuBoostCtxId >= 0) {
+        CpuBoostRestore(task->cpuBoostCtxId);
+    }
 }
 
-static inline void CoSwitchOutTrace(ffrt::CPUEUTask* task)
+static inline void CoSwitchOutTransaction(ffrt::CPUEUTask* task)
 {
     FFRT_FAKE_TRACE_MARKER(task->gid);
     int traceTagNum = static_cast<int>(task->traceTag.size());
     for (int i = 0; i < traceTagNum; ++i) {
         FFRT_TRACE_END();
     }
+    if (task->cpuBoostCtxId >= 0) {
+        CpuBoostSave(task->cpuBoostCtxId);
+    }
 }
 
 // called by thread work
-void CoStart(ffrt::CPUEUTask* task)
+int CoStart(ffrt::CPUEUTask* task)
 {
     if (task->coRoutine) {
         int ret = task->coRoutine->status.exchange(static_cast<int>(CoStatus::CO_RUNNING));
         if (ret == static_cast<int>(CoStatus::CO_RUNNING) && GetBboxEnableState() != 0) {
             FFRT_LOGE("executed by worker suddenly, ignore backtrace");
-            return;
+            return 0;
         }
     }
-    CoCreat(task);
+    if (CoCreat(task) != 0) {
+        return -1;
+    }
     auto co = task->coRoutine;
 
-#ifdef FFRT_BBOX_ENABLE
-    TaskRunCounterInc();
-#endif
-
-#ifdef FFRT_HITRACE_ENABLE
-    using namespace OHOS::HiviewDFX;
-    HiTraceId currentId = HiTraceChain::GetId();
-    if (task != nullptr && task->traceId_ != nullptr) {
-        HiTraceChain::SaveAndSet(*(task->traceId_));
-        HiTraceChain::Tracepoint(HITRACE_TP_SR, *(task->traceId_), "ffrt::CoStart");
-    }
-#endif
+    FFRTTraceRecord::TaskRun(task->GetQos(), task);
 
     for (;;) {
-        FFRT_LOGD("Costart task[%lu], name[%s]", task->gid, task->label.c_str());
         ffrt::TaskLoadTracking::Begin(task);
-#ifdef ASYNC_STACKTRACE
+#ifdef FFRT_ASYNC_STACKTRACE
         FFRTSetStackId(task->stackId);
 #endif
         FFRT_TASK_BEGIN(task->label, task->gid);
-        CoSwitchInTrace(task);
+        if (task->type == ffrt_normal_task) {
+            task->UpdateState(ffrt::TaskState::RUNNING);
+        }
+        CoSwitchInTransaction(task);
 #ifdef FFRT_TASK_LOCAL_ENABLE
         SwitchTsdToTask(co->task);
 #endif
         CoSwitch(&co->thEnv->schCtx, &co->ctx);
-        if (co->isTaskDone) {
-            task->UpdateState(ffrt::TaskState::EXITED);
-            co->isTaskDone = false;
-        }
         FFRT_TASK_END();
         ffrt::TaskLoadTracking::End(task); // Todo: deal with CoWait()
         CoStackCheck(co);
+
+        // 1. coroutine task done, exit normally, need to exec next coroutine task
+        if (co->isTaskDone) {
+            task->UpdateState(ffrt::TaskState::EXITED);
+            co->isTaskDone = false;
+            return 0;
+        }
+
+        // 2. couroutine task block, switch to thread
+        // need suspend the coroutine task or continue to execute the coroutine task.
         auto pending = GetCoEnv()->pending;
         if (pending == nullptr) {
-#ifdef FFRT_BBOX_ENABLE
-            TaskFinishCounterInc();
-#endif
-            break;
+            return 0;
         }
         GetCoEnv()->pending = nullptr;
+        FFRTTraceRecord::TaskCoSwitchOut(task);
         // Fast path: skip state transition
         if ((*pending)(task)) {
-            FFRT_LOGD("Cowait task[%lu], name[%s]", task->gid, task->label.c_str());
-#ifdef FFRT_BBOX_ENABLE
-            TaskSwitchCounterInc();
-#endif
-#ifdef FFRT_HITRACE_ENABLE
-        HiTraceChain::Tracepoint(HITRACE_TP_SS, HiTraceChain::GetId(), "ffrt::CoStart");
-        HiTraceChain::Restore(currentId);
-#endif
-            return;
+            // The ownership of the task belongs to other host(cv/mutex/epoll etc)
+            // And the task cannot be accessed any more.
+            return 0;
         }
         FFRT_WAKE_TRACER(task->gid); // fast path wk
         GetCoEnv()->runningCo = co;
     }
-#ifdef FFRT_HITRACE_ENABLE
-    HiTraceChain::Tracepoint(HITRACE_TP_SS, HiTraceChain::GetId(), "ffrt::CoStart");
-    HiTraceChain::Restore(currentId);
-#endif
+    return 0;
 }
 
 // called by thread work
@@ -455,11 +479,15 @@ void CoYield(void)
     CoRoutine* co = static_cast<CoRoutine*>(GetCoEnv()->runningCo);
     co->status.store(static_cast<int>(CoStatus::CO_NOT_FINISH));
     GetCoEnv()->runningCo = nullptr;
-    CoSwitchOutTrace(co->task);
+    CoSwitchOutTransaction(co->task);
+    if (co->task->type == ffrt_normal_task) {
+        co->task->UpdateState(ffrt::TaskState::BLOCKED);
+    }
     FFRT_BLOCK_MARKER(co->task->gid);
 #ifdef FFRT_TASK_LOCAL_ENABLE
     SwitchTsdToThread(co->task);
 #endif
+    CoStackCheck(co);
     CoSwitch(&co->ctx, &GetCoEnv()->schCtx);
     while (GetBboxEnableState() != 0) {
         if (GetBboxEnableState() != gettid()) {

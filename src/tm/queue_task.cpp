@@ -18,6 +18,9 @@
 #include "c/task.h"
 #include "util/slab.h"
 
+namespace {
+constexpr uint64_t MIN_SCHED_TIMEOUT = 100000; // 0.1s
+}
 namespace ffrt {
 QueueTask::QueueTask(QueueHandler* handler, const task_attr_private* attr, bool insertHead)
     : handler_(handler), insertHead_(insertHead)
@@ -32,17 +35,28 @@ QueueTask::QueueTask(QueueHandler* handler, const task_attr_private* attr, bool 
     }
 
     fq_we.task = reinterpret_cast<CPUEUTask*>(this);
-    uptime_ = std::chrono::duration_cast<std::chrono::microseconds>(
-        std::chrono::steady_clock::now().time_since_epoch()).count();
+    uptime_ = static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::microseconds>(
+        std::chrono::steady_clock::now().time_since_epoch()).count());
 
     if (attr) {
         delay_ = attr->delay_;
         qos_ = attr->qos_;
         uptime_ += delay_;
         prio_ = attr->prio_;
+        stack_size = std::max(attr->stackSize_, MIN_STACK_SIZE);
+        if (delay_ && attr->timeout_) {
+            FFRT_LOGW("task [gid=%llu] not support delay and timeout at the same time, timeout ignored", gid);
+        } else if (attr->timeout_) {
+            schedTimeout_ = std::max(attr->timeout_, MIN_SCHED_TIMEOUT); // min 0.1s
+        }
     }
 
-    FFRT_LOGD("ctor task [gid=%llu], delay=%lluus, type=%llu, prio=%u", gid, delay_, type, prio_);
+    FFRT_LOGD("ctor task [gid=%llu], delay=%lluus, type=%lu, prio=%d, timeout=%luus",
+              gid,
+              delay_,
+              type,
+              prio_,
+              schedTimeout_);
 }
 
 QueueTask::~QueueTask()
@@ -65,12 +79,13 @@ void QueueTask::Notify()
     std::unique_lock lock(mutex_);
     isFinished_.store(true);
     if (onWait_) {
-        cond_.notify_all();
+        waitCond_.notify_all();
     }
 }
 
 void QueueTask::Execute()
 {
+    FFRT_LOGD("Execute stask[%lu], name[%s]", gid, label.c_str());
     if (isFinished_.load()) {
         FFRT_LOGE("task [gid=%llu] is complete, no need to execute again", gid);
         return;
@@ -85,7 +100,7 @@ void QueueTask::Wait()
     std::unique_lock lock(mutex_);
     onWait_ = true;
     while (!isFinished_.load()) {
-        cond_.wait(lock);
+        waitCond_.wait(lock);
     }
 }
 

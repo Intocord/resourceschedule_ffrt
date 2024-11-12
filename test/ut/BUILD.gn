@@ -19,20 +19,17 @@ import("../../ffrt.gni")
 
 module_output_path = "ffrttest/"
 
-gtest_public_deps = [ "//third_party/googletest:gtest_main" ]
+gtest_public_external_deps = [ "googletest:gtest_main" ]
 
-ffrt_ut_base_deps = [
-  "../..:libffrt",
-  "//third_party/googletest:gtest",
-  "//third_party/jsoncpp:jsoncpp",
-]
+ffrt_ut_base_deps = [ "../..:libffrt" ]
 
 ffrt_ut_base_external_deps = [
   "c_utils:utils",
   "faultloggerd:libbacktrace_local",
   "faultloggerd:libdfx_dumpcatcher",
+  "googletest:gtest",
   "hilog:libhilog",
-  "hitrace:libhitracechain",
+  "hisysevent:libhisysevent",
 ]
 
 config("ffrt_test_config") {
@@ -40,6 +37,7 @@ config("ffrt_test_config") {
     "../../src",
     "../../src/dfx/log",
     "../../src/dfx/trace",
+    "../../src/dfx/trace_record",
     "../../src/sched",
   ]
 
@@ -66,6 +64,13 @@ config("ffrt_test_config") {
     "ATRACE_DURATION_LOG_ENABLE=0",
     "FFRT_RELEASE",
     "DISABLE_MONITOR",
+    "FFRT_GITEE",
+    "FFRT_PTHREAD_ENABLE",
+    "FFRT_OH_WATCHDOG_ENABLE",
+    "QOS_WORKER_FRAME_RTG",
+    "USE_OHOS_QOS",
+    "OHOS_STANDARD_SYSTEM",
+    "TASKSTAT_LOG_ENABLE=0",
   ]
   if (use_musl) {
     defines += [ "TDD_MUSL" ]
@@ -73,12 +78,16 @@ config("ffrt_test_config") {
   if (ffrt_async_stack_enable) {
     defines += [ "ASYNC_STACKTRACE" ]
   }
+  if (target_cpu == "arm") {
+    defines += [ "APP_USE_ARM" ]
+  }
 }
 
 ohos_unittest("frame_interval_test") {
   module_out_path = module_output_path
 
   configs = [ ":ffrt_test_config" ]
+  include_dirs = [ "../testfunc" ]
 
   cflags_cc = [
     "-frtti",
@@ -93,7 +102,7 @@ ohos_unittest("frame_interval_test") {
   external_deps = ffrt_ut_base_external_deps
 
   if (is_standard_system) {
-    public_deps = gtest_public_deps
+    public_external_deps = gtest_public_external_deps
   }
 
   install_enable = true
@@ -104,6 +113,7 @@ ohos_unittest("deadline_test") {
   module_out_path = module_output_path
 
   configs = [ ":ffrt_test_config" ]
+  include_dirs = [ "../testfunc" ]
 
   cflags_cc = [
     "-frtti",
@@ -118,7 +128,7 @@ ohos_unittest("deadline_test") {
   external_deps = ffrt_ut_base_external_deps
 
   if (is_standard_system) {
-    public_deps = gtest_public_deps
+    public_external_deps = gtest_public_external_deps
   }
 
   install_enable = true
@@ -129,6 +139,7 @@ ohos_unittest("task_ctx_test") {
   module_out_path = module_output_path
 
   configs = [ ":ffrt_test_config" ]
+  include_dirs = [ "../testfunc" ]
 
   cflags_cc = [
     "-frtti",
@@ -143,7 +154,7 @@ ohos_unittest("task_ctx_test") {
   external_deps = ffrt_ut_base_external_deps
 
   if (is_standard_system) {
-    public_deps = gtest_public_deps
+    public_external_deps = gtest_public_external_deps
   }
 
   install_enable = true
@@ -154,6 +165,7 @@ ohos_unittest("cpu_monitor_test") {
   module_out_path = module_output_path
 
   configs = [ ":ffrt_test_config" ]
+  include_dirs = [ "../testfunc" ]
 
   cflags_cc = [
     "-frtti",
@@ -168,7 +180,7 @@ ohos_unittest("cpu_monitor_test") {
   external_deps = ffrt_ut_base_external_deps
 
   if (is_standard_system) {
-    public_deps = gtest_public_deps
+    public_external_deps = gtest_public_external_deps
   }
 
   install_enable = true
@@ -179,6 +191,7 @@ ohos_unittest("cpuworker_manager_test") {
   module_out_path = module_output_path
 
   configs = [ ":ffrt_test_config" ]
+  include_dirs = [ "../testfunc" ]
 
   cflags_cc = [
     "-frtti",
@@ -193,7 +206,7 @@ ohos_unittest("cpuworker_manager_test") {
   external_deps = ffrt_ut_base_external_deps
 
   if (is_standard_system) {
-    public_deps = gtest_public_deps
+    public_external_deps = gtest_public_external_deps
   }
 
   install_enable = true
@@ -204,6 +217,7 @@ ohos_unittest("execute_unit_test") {
   module_out_path = module_output_path
 
   configs = [ ":ffrt_test_config" ]
+  include_dirs = [ "../testfunc" ]
 
   cflags_cc = [
     "-frtti",
@@ -218,7 +232,7 @@ ohos_unittest("execute_unit_test") {
   external_deps = ffrt_ut_base_external_deps
 
   if (is_standard_system) {
-    public_deps = gtest_public_deps
+    public_external_deps = gtest_public_external_deps
   }
 
   install_enable = true
@@ -229,6 +243,7 @@ ohos_unittest("worker_thread_test") {
   module_out_path = module_output_path
 
   configs = [ ":ffrt_test_config" ]
+  include_dirs = [ "../testfunc" ]
 
   cflags_cc = [
     "-frtti",
@@ -243,7 +258,113 @@ ohos_unittest("worker_thread_test") {
   external_deps = ffrt_ut_base_external_deps
 
   if (is_standard_system) {
-    public_deps = gtest_public_deps
+    public_external_deps = gtest_public_external_deps
+  }
+
+  install_enable = true
+  part_name = "ffrt"
+}
+
+ohos_unittest("ut_coroutine") {
+  module_out_path = module_output_path
+
+  configs = [ ":ffrt_test_config" ]
+  include_dirs = [ "../testfunc" ]
+
+  cflags_cc = [
+    "-frtti",
+    "-Xclang",
+    "-fcxx-exceptions",
+    "-std=c++11",
+    "-DFFRT_PERF_EVENT_ENABLE",
+  ]
+
+  sources = [ "testcase/ut_coroutine.cpp" ]
+  deps = ffrt_ut_base_deps
+  external_deps = ffrt_ut_base_external_deps
+
+  if (is_standard_system) {
+    public_external_deps = gtest_public_external_deps
+  }
+
+  install_enable = true
+  part_name = "ffrt"
+}
+
+ohos_unittest("ut_cpumonitor") {
+  module_out_path = module_output_path
+
+  configs = [ ":ffrt_test_config" ]
+  include_dirs = [ "../testfunc" ]
+
+  cflags_cc = [
+    "-frtti",
+    "-Xclang",
+    "-fcxx-exceptions",
+    "-std=c++11",
+    "-DFFRT_PERF_EVENT_ENABLE",
+  ]
+
+  sources = [ "testcase/ut_cpumonitor.cpp" ]
+  deps = ffrt_ut_base_deps
+  external_deps = []
+  external_deps += ffrt_ut_base_external_deps
+  external_deps += [ "googletest:gmock" ]
+
+  if (is_standard_system) {
+    public_external_deps = gtest_public_external_deps
+  }
+
+  install_enable = true
+  part_name = "ffrt"
+}
+
+ohos_unittest("inherit_test") {
+  module_out_path = module_output_path
+
+  configs = [ ":ffrt_test_config" ]
+  include_dirs = [ "../testfunc" ]
+
+  cflags_cc = [
+    "-frtti",
+    "-Xclang",
+    "-fcxx-exceptions",
+    "-std=c++11",
+    "-DFFRT_PERF_EVENT_ENABLE",
+  ]
+
+  sources = [ "testcase/inherit_test.cpp" ]
+  deps = ffrt_ut_base_deps
+  external_deps = ffrt_ut_base_external_deps
+
+  if (is_standard_system) {
+    public_external_deps = gtest_public_external_deps
+  }
+
+  install_enable = true
+  part_name = "ffrt"
+}
+
+ohos_unittest("multi_workgroup_test") {
+  module_out_path = module_output_path
+
+  configs = [ ":ffrt_test_config" ]
+  include_dirs = [ "../testfunc" ]
+
+  cflags_cc = [
+    "-frtti",
+    "-Xclang",
+    "-fcxx-exceptions",
+    "-std=c++11",
+    "-DFFRT_PERF_EVENT_ENABLE",
+  ]
+
+  sources = [ "multi_workgroup_test.cpp" ]
+  deps = ffrt_ut_base_deps
+  external_deps = ffrt_ut_base_external_deps
+
+  if (is_standard_system) {
+    public_external_deps = gtest_public_external_deps
   }
 
   install_enable = true
@@ -254,6 +375,7 @@ ohos_unittest("qos_convert_test") {
   module_out_path = module_output_path
 
   configs = [ ":ffrt_test_config" ]
+  include_dirs = [ "../testfunc" ]
 
   cflags_cc = [
     "-frtti",
@@ -268,17 +390,17 @@ ohos_unittest("qos_convert_test") {
   external_deps = ffrt_ut_base_external_deps
 
   if (is_standard_system) {
-    public_deps = gtest_public_deps
+    public_external_deps = gtest_public_external_deps
   }
 
-  install_enable = true
   part_name = "ffrt"
 }
 
-ohos_unittest("ut_coroutine_test") {
+ohos_unittest("qos_interface_test") {
   module_out_path = module_output_path
 
   configs = [ ":ffrt_test_config" ]
+  include_dirs = [ "../testfunc" ]
 
   cflags_cc = [
     "-frtti",
@@ -288,12 +410,512 @@ ohos_unittest("ut_coroutine_test") {
     "-DFFRT_PERF_EVENT_ENABLE",
   ]
 
-  sources = [ "ut_coroutine_test.cpp" ]
+  sources = [ "qos_interface_test.cpp" ]
   deps = ffrt_ut_base_deps
   external_deps = ffrt_ut_base_external_deps
 
   if (is_standard_system) {
-    public_deps = gtest_public_deps
+    public_external_deps = gtest_public_external_deps
+  }
+
+  install_enable = true
+  part_name = "ffrt"
+}
+
+ohos_unittest("ut_cgroup_qos") {
+  module_out_path = module_output_path
+
+  configs = [ ":ffrt_test_config" ]
+  include_dirs = [ "../testfunc" ]
+
+  cflags_cc = [
+    "-frtti",
+    "-Xclang",
+    "-fcxx-exceptions",
+    "-std=c++11",
+    "-DFFRT_PERF_EVENT_ENABLE",
+    "-DWITH_NO_MOCKER",
+  ]
+
+  sources = [ "testcase/ut_cgroup_qos.cpp" ]
+  deps = ffrt_ut_base_deps
+  external_deps = ffrt_ut_base_external_deps
+
+  if (is_standard_system) {
+    public_external_deps = gtest_public_external_deps
+  }
+
+  install_enable = true
+  part_name = "ffrt"
+}
+
+ohos_unittest("ut_condition") {
+  module_out_path = module_output_path
+
+  configs = [ ":ffrt_test_config" ]
+  include_dirs = [ "../testfunc" ]
+
+  cflags_cc = [
+    "-frtti",
+    "-Xclang",
+    "-fcxx-exceptions",
+    "-std=c++11",
+    "-DFFRT_PERF_EVENT_ENABLE",
+  ]
+
+  sources = [ "testcase/ut_condition.cpp" ]
+  deps = ffrt_ut_base_deps
+  external_deps = ffrt_ut_base_external_deps
+
+  if (is_standard_system) {
+    public_external_deps = gtest_public_external_deps
+  }
+
+  install_enable = true
+  part_name = "ffrt"
+}
+
+ohos_unittest("ut_core") {
+  module_out_path = module_output_path
+
+  configs = [ ":ffrt_test_config" ]
+  include_dirs = [ "../testfunc" ]
+
+  cflags_cc = [
+    "-frtti",
+    "-Xclang",
+    "-fcxx-exceptions",
+    "-std=c++11",
+    "-DFFRT_PERF_EVENT_ENABLE",
+  ]
+
+  sources = [ "testcase/ut_core.cpp" ]
+  deps = ffrt_ut_base_deps
+  external_deps = ffrt_ut_base_external_deps
+
+  if (is_standard_system) {
+    public_external_deps = gtest_public_external_deps
+  }
+
+  install_enable = true
+  part_name = "ffrt"
+}
+
+ohos_unittest("ut_csync") {
+  module_out_path = module_output_path
+
+  configs = [ ":ffrt_test_config" ]
+  include_dirs = [ "../testfunc" ]
+
+  cflags_cc = [
+    "-frtti",
+    "-Xclang",
+    "-fcxx-exceptions",
+    "-std=c++11",
+    "-DFFRT_PERF_EVENT_ENABLE",
+  ]
+
+  sources = [ "testcase/ut_csync.cpp" ]
+  deps = ffrt_ut_base_deps
+  external_deps = ffrt_ut_base_external_deps
+
+  if (is_standard_system) {
+    public_external_deps = gtest_public_external_deps
+  }
+
+  install_enable = true
+  part_name = "ffrt"
+}
+
+ohos_unittest("ut_deadline") {
+  module_out_path = module_output_path
+
+  configs = [ ":ffrt_test_config" ]
+  include_dirs = [ "../testfunc" ]
+
+  cflags_cc = [
+    "-frtti",
+    "-Xclang",
+    "-fcxx-exceptions",
+    "-std=c++11",
+    "-DFFRT_PERF_EVENT_ENABLE",
+  ]
+
+  sources = [ "testcase/ut_deadline.cpp" ]
+  deps = ffrt_ut_base_deps
+  external_deps = ffrt_ut_base_external_deps
+
+  if (is_standard_system) {
+    public_external_deps = gtest_public_external_deps
+  }
+
+  install_enable = true
+  part_name = "ffrt"
+}
+
+ohos_unittest("ut_dependency") {
+  module_out_path = module_output_path
+
+  configs = [ ":ffrt_test_config" ]
+  include_dirs = [ "../testfunc" ]
+
+  cflags_cc = [
+    "-frtti",
+    "-Xclang",
+    "-fcxx-exceptions",
+    "-std=c++11",
+    "-DFFRT_PERF_EVENT_ENABLE",
+  ]
+
+  sources = [ "testcase/ut_dependency.cpp" ]
+  deps = ffrt_ut_base_deps
+  external_deps = ffrt_ut_base_external_deps
+
+  if (is_standard_system) {
+    public_external_deps = gtest_public_external_deps
+  }
+
+  install_enable = true
+  part_name = "ffrt"
+}
+
+ohos_unittest("ut_execute_unit") {
+  module_out_path = module_output_path
+
+  configs = [ ":ffrt_test_config" ]
+  include_dirs = [ "../testfunc" ]
+
+  cflags_cc = [
+    "-frtti",
+    "-Xclang",
+    "-fcxx-exceptions",
+    "-std=c++11",
+    "-DFFRT_PERF_EVENT_ENABLE",
+  ]
+
+  sources = [ "testcase/ut_execute_unit.cpp" ]
+  deps = ffrt_ut_base_deps
+  external_deps = ffrt_ut_base_external_deps
+
+  if (is_standard_system) {
+    public_external_deps = gtest_public_external_deps
+  }
+
+  install_enable = true
+  part_name = "ffrt"
+}
+
+ohos_unittest("ut_ffrt_io") {
+  module_out_path = module_output_path
+
+  configs = [ ":ffrt_test_config" ]
+  include_dirs = [ "../testfunc" ]
+
+  cflags_cc = [
+    "-frtti",
+    "-Xclang",
+    "-fcxx-exceptions",
+    "-std=c++11",
+    "-DFFRT_PERF_EVENT_ENABLE",
+  ]
+
+  sources = [ "testcase/ut_ffrt_io.cpp" ]
+  deps = ffrt_ut_base_deps
+  external_deps = ffrt_ut_base_external_deps
+
+  if (is_standard_system) {
+    public_external_deps = gtest_public_external_deps
+  }
+
+  install_enable = true
+  part_name = "ffrt"
+}
+
+ohos_unittest("ut_graphCheck") {
+  module_out_path = module_output_path
+
+  configs = [ ":ffrt_test_config" ]
+  include_dirs = [ "../testfunc" ]
+
+  cflags_cc = [
+    "-frtti",
+    "-Xclang",
+    "-fcxx-exceptions",
+    "-std=c++11",
+    "-DFFRT_PERF_EVENT_ENABLE",
+  ]
+
+  sources = [ "testcase/ut_graphCheck.cpp" ]
+  deps = ffrt_ut_base_deps
+  external_deps = ffrt_ut_base_external_deps
+
+  if (is_standard_system) {
+    public_external_deps = gtest_public_external_deps
+  }
+
+  install_enable = true
+  part_name = "ffrt"
+}
+
+ohos_unittest("ut_interval") {
+  module_out_path = module_output_path
+
+  configs = [ ":ffrt_test_config" ]
+  include_dirs = [ "../testfunc" ]
+
+  cflags_cc = [
+    "-frtti",
+    "-Xclang",
+    "-fcxx-exceptions",
+    "-std=c++11",
+    "-DFFRT_PERF_EVENT_ENABLE",
+  ]
+
+  sources = [ "testcase/ut_interval.cpp" ]
+  deps = ffrt_ut_base_deps
+  external_deps = ffrt_ut_base_external_deps
+
+  if (is_standard_system) {
+    public_external_deps = gtest_public_external_deps
+  }
+
+  install_enable = true
+  part_name = "ffrt"
+}
+
+ohos_unittest("ut_loop") {
+  module_out_path = module_output_path
+
+  configs = [ ":ffrt_test_config" ]
+  include_dirs = [ "../testfunc" ]
+
+  cflags_cc = [
+    "-frtti",
+    "-Xclang",
+    "-fcxx-exceptions",
+    "-std=c++11",
+    "-DFFRT_PERF_EVENT_ENABLE",
+    "-DWITH_NO_MOCKER",
+  ]
+
+  sources = [ "testcase/ut_loop.cpp" ]
+  deps = ffrt_ut_base_deps
+  external_deps = ffrt_ut_base_external_deps
+
+  if (is_standard_system) {
+    public_external_deps = gtest_public_external_deps
+  }
+
+  install_enable = true
+  part_name = "ffrt"
+}
+
+ohos_unittest("ut_queue") {
+  module_out_path = module_output_path
+
+  configs = [ ":ffrt_test_config" ]
+  include_dirs = [ "../testfunc" ]
+
+  cflags_cc = [
+    "-frtti",
+    "-Xclang",
+    "-fcxx-exceptions",
+    "-std=c++11",
+    "-DFFRT_PERF_EVENT_ENABLE",
+  ]
+
+  sources = [ "testcase/ut_queue.cpp" ]
+  deps = ffrt_ut_base_deps
+  external_deps = ffrt_ut_base_external_deps
+
+  if (is_standard_system) {
+    public_external_deps = gtest_public_external_deps
+  }
+
+  install_enable = true
+  part_name = "ffrt"
+}
+
+ohos_unittest("ut_rtg") {
+  module_out_path = module_output_path
+
+  configs = [ ":ffrt_test_config" ]
+  include_dirs = [ "../testfunc" ]
+
+  cflags_cc = [
+    "-frtti",
+    "-Xclang",
+    "-fcxx-exceptions",
+    "-std=c++11",
+    "-DFFRT_PERF_EVENT_ENABLE",
+  ]
+
+  sources = [ "testcase/ut_rtg.cpp" ]
+  deps = ffrt_ut_base_deps
+  external_deps = ffrt_ut_base_external_deps
+
+  if (is_standard_system) {
+    public_external_deps = gtest_public_external_deps
+  }
+
+  install_enable = true
+  part_name = "ffrt"
+}
+
+ohos_unittest("ut_scheduler") {
+  module_out_path = module_output_path
+
+  configs = [ ":ffrt_test_config" ]
+  include_dirs = [ "../testfunc" ]
+
+  cflags_cc = [
+    "-frtti",
+    "-Xclang",
+    "-fcxx-exceptions",
+    "-std=c++11",
+    "-DFFRT_PERF_EVENT_ENABLE",
+  ]
+
+  sources = [ "testcase/ut_scheduler.cpp" ]
+  deps = ffrt_ut_base_deps
+  external_deps = ffrt_ut_base_external_deps
+
+  if (is_standard_system) {
+    public_external_deps = gtest_public_external_deps
+  }
+
+  install_enable = true
+  part_name = "ffrt"
+}
+
+ohos_unittest("ut_thread") {
+  module_out_path = module_output_path
+
+  configs = [ ":ffrt_test_config" ]
+  include_dirs = [ "../testfunc" ]
+
+  cflags_cc = [
+    "-frtti",
+    "-Xclang",
+    "-fcxx-exceptions",
+    "-std=c++11",
+    "-DFFRT_PERF_EVENT_ENABLE",
+  ]
+
+  sources = [ "testcase/ut_thread.cpp" ]
+  deps = ffrt_ut_base_deps
+  external_deps = ffrt_ut_base_external_deps
+
+  if (is_standard_system) {
+    public_external_deps = gtest_public_external_deps
+  }
+
+  install_enable = true
+  part_name = "ffrt"
+}
+
+ohos_unittest("ut_mem") {
+  module_out_path = module_output_path
+
+  configs = [ ":ffrt_test_config" ]
+  include_dirs = [ "../testfunc" ]
+
+  cflags_cc = [
+    "-frtti",
+    "-Xclang",
+    "-fcxx-exceptions",
+    "-std=c++11",
+    "-DFFRT_PERF_EVENT_ENABLE",
+  ]
+
+  sources = [
+    "../testfunc/func_pool.cpp",
+    "../testfunc/util.cpp",
+    "testcase/ut_mem.cpp",
+  ]
+  deps = ffrt_ut_base_deps
+  external_deps = ffrt_ut_base_external_deps
+
+  if (is_standard_system) {
+    public_external_deps = gtest_public_external_deps
+  }
+
+  install_enable = true
+  part_name = "ffrt"
+}
+
+ohos_unittest("worker_manager_test") {
+  module_out_path = module_output_path
+
+  configs = [ ":ffrt_test_config" ]
+  include_dirs = [ "../testfunc" ]
+
+  cflags_cc = [
+    "-frtti",
+    "-Xclang",
+    "-fcxx-exceptions",
+    "-std=c++11",
+    "-DFFRT_PERF_EVENT_ENABLE",
+  ]
+
+  sources = [ "worker_manager_test.cpp" ]
+  deps = ffrt_ut_base_deps
+  external_deps = ffrt_ut_base_external_deps
+
+  if (is_standard_system) {
+    public_external_deps = gtest_public_external_deps
+  }
+
+  install_enable = true
+  part_name = "ffrt"
+}
+
+ohos_unittest("ut_queue_dump") {
+  module_out_path = module_output_path
+
+  configs = [ ":ffrt_test_config" ]
+  include_dirs = [ "../testfunc" ]
+
+  cflags_cc = [
+    "-frtti",
+    "-Xclang",
+    "-fcxx-exceptions",
+    "-std=c++11",
+    "-DFFRT_PERF_EVENT_ENABLE",
+  ]
+
+  sources = [ "testcase/ut_queue_dump.cpp" ]
+  deps = ffrt_ut_base_deps
+  external_deps = ffrt_ut_base_external_deps
+
+  if (is_standard_system) {
+    public_external_deps = gtest_public_external_deps
+  }
+
+  install_enable = true
+  part_name = "ffrt"
+}
+
+ohos_unittest("ut_dump") {
+  module_out_path = module_output_path
+
+  configs = [ ":ffrt_test_config" ]
+  include_dirs = [ "../testfunc" ]
+
+  cflags_cc = [
+    "-frtti",
+    "-Xclang",
+    "-fcxx-exceptions",
+    "-std=c++11",
+    "-DFFRT_PERF_EVENT_ENABLE",
+  ]
+
+  sources = [ "testcase/ut_dump.cpp" ]
+  deps = ffrt_ut_base_deps
+  external_deps = ffrt_ut_base_external_deps
+
+  if (is_standard_system) {
+    public_external_deps = gtest_public_external_deps
   }
 
   install_enable = true
@@ -311,8 +933,32 @@ group("ffrt_unittest_ffrt") {
       ":deadline_test",
       ":execute_unit_test",
       ":frame_interval_test",
+      ":inherit_test",
+      ":multi_workgroup_test",
       ":qos_convert_test",
+      ":qos_interface_test",
       ":task_ctx_test",
+      ":ut_cgroup_qos",
+      ":ut_condition",
+      ":ut_core",
+      ":ut_coroutine",
+      ":ut_cpumonitor",
+      ":ut_csync",
+      ":ut_deadline",
+      ":ut_dependency",
+      ":ut_dump",
+      ":ut_execute_unit",
+      ":ut_ffrt_io",
+      ":ut_graphCheck",
+      ":ut_interval",
+      ":ut_loop",
+      ":ut_mem",
+      ":ut_queue",
+      ":ut_queue_dump",
+      ":ut_rtg",
+      ":ut_scheduler",
+      ":ut_thread",
+      ":worker_manager_test",
       ":worker_thread_test",
     ]
   }

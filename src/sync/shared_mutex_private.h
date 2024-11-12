@@ -16,7 +16,6 @@
 #ifndef _SHARED_MUTEX_PRIVATE_H_
 #define _SHARED_MUTEX_PRIVATE_H_
 
-#include "dfx/log/ffrt_log_api.h"
 #include "sched/execute_ctx.h"
 #include "sync.h"
 
@@ -45,8 +44,8 @@ private:
     static constexpr unsigned readersMax = ~writeEntered;
 
     void Wait(LinkedList& wList, SharedMutexWaitType wtType);
-    void NotiryOne(LinkedList& wList);
-    void NotiryAll(LinkedList& wList);
+    void NotifyOne(LinkedList& wList);
+    void NotifyAll(LinkedList& wList);
 };
 } // namespace ffrt
 #endif

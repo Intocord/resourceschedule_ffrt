@@ -23,6 +23,7 @@
  */
 #ifndef FFRT_API_CPP_TASK_H
 #define FFRT_API_CPP_TASK_H
+#include <string>
 #include <vector>
 #include <functional>
 #include "c/task.h"
@@ -30,10 +31,18 @@
 namespace ffrt {
 class task_attr : public ffrt_task_attr_t {
 public:
+#if __has_builtin(__builtin_FUNCTION)
+    task_attr(const char* func = __builtin_FUNCTION())
+    {
+        ffrt_task_attr_init(this);
+        ffrt_task_attr_set_name(this, func);
+    }
+#else
     task_attr()
     {
         ffrt_task_attr_init(this);
     }
+#endif
 
     ~task_attr()
     {
@@ -142,6 +151,56 @@ public:
     {
         return ffrt_task_attr_get_queue_priority(this);
     }
+
+    /**
+     * @brief Sets the stack size for this task.
+     *
+     * @param size Indicates the task stack size, unit is byte.
+     * @since 12
+     * @version 1.0
+     */
+    inline task_attr& stack_size(uint64_t size)
+    {
+        ffrt_task_attr_set_stack_size(this, size);
+        return *this;
+    }
+
+    /**
+     * @brief Obtains the stack size of this task.
+     *
+     * @return Returns task stack size, unit is byte.
+     * @since 12
+     * @version 1.0
+     */
+    inline uint64_t stack_size() const
+    {
+        return ffrt_task_attr_get_stack_size(this);
+    }
+
+    /**
+     * @brief Sets the task schedule timeout.
+     *
+     * @param timeou_us task scheduler timeout.
+     * @since 12
+     * @version 1.0
+     */
+    inline task_attr& timeout(uint64_t timeout_us)
+    {
+        ffrt_task_attr_set_timeout(this, timeout_us);
+        return *this;
+    }
+
+    /**
+     * @brief Obtains the task schedule timeout.
+     *
+     * @return Returns task scheduler timeout.
+     * @since 12
+     * @version 1.0
+     */
+    inline uint64_t timeout() const
+    {
+        return ffrt_task_attr_get_timeout(this);
+    }
 };
 
 class task_handle {
@@ -166,6 +225,18 @@ public:
     inline task_handle(task_handle&& h)
     {
         *this = std::move(h);
+    }
+
+    /**
+     * @brief get gid from task handle.
+     *
+     * @return Return gid.
+     * @since 10
+     * @version 1.0
+     */
+    inline uint64_t get_id() const
+    {
+        return ffrt_task_handle_get_id(p);
     }
 
     inline task_handle& operator=(task_handle&& h)
@@ -199,6 +270,46 @@ struct dependence : ffrt_dependence_t {
     {
         type = ffrt_dependence_task;
         ptr = h;
+        ffrt_task_handle_inc_ref(const_cast<ffrt_task_handle_t>(ptr));
+    }
+
+    dependence(const dependence& other)
+    {
+        (*this) = other;
+    }
+
+    dependence(dependence&& other)
+    {
+        (*this) = std::move(other);
+    }
+
+    dependence& operator=(const dependence& other)
+    {
+        if (this != &other) {
+            type = other.type;
+            ptr = other.ptr;
+            if (type == ffrt_dependence_task) {
+                ffrt_task_handle_inc_ref(const_cast<ffrt_task_handle_t>(ptr));
+            }
+        }
+        return *this;
+    }
+
+    dependence& operator=(dependence&& other)
+    {
+        if (this != &other) {
+            type = other.type;
+            ptr = other.ptr;
+            other.ptr = nullptr;
+        }
+        return *this;
+    }
+
+    ~dependence()
+    {
+        if (type == ffrt_dependence_task && ptr) {
+            ffrt_task_handle_dec_ref(const_cast<ffrt_task_handle_t>(ptr));
+        }
     }
 };
 
@@ -242,12 +353,13 @@ inline ffrt_function_header_t* create_function_wrapper(T&& func,
  * @brief Submits a task without input and output dependencies.
  *
  * @param func Indicates a task executor function closure.
+ * @param attr Indicates a task attribute.
  * @since 10
  * @version 1.0
  */
-static inline void submit(std::function<void()>&& func)
+static inline void submit(std::function<void()>&& func, const task_attr& attr = {})
 {
-    return ffrt_submit_base(create_function_wrapper(std::move(func)), nullptr, nullptr, nullptr);
+    return ffrt_submit_base(create_function_wrapper(std::move(func)), nullptr, nullptr, &attr);
 }
 
 /**
@@ -255,34 +367,19 @@ static inline void submit(std::function<void()>&& func)
  *
  * @param func Indicates a task executor function closure.
  * @param in_deps Indicates a pointer to the input dependencies.
- * @since 10
- * @version 1.0
- */
-static inline void submit(std::function<void()>&& func, std::initializer_list<dependence> in_deps)
-{
-    ffrt_deps_t in{static_cast<uint32_t>(in_deps.size()), in_deps.begin()};
-    return ffrt_submit_base(create_function_wrapper(std::move(func)), &in, nullptr, nullptr);
-}
-
-/**
- * @brief Submits a task with input and output dependencies.
- *
- * @param func Indicates a task executor function closure.
- * @param in_deps Indicates a pointer to the input dependencies.
- * @param out_deps Indicates a pointer to the output dependencies.
+ * @param attr Indicates a task attribute.
  * @since 10
  * @version 1.0
  */
 static inline void submit(std::function<void()>&& func, std::initializer_list<dependence> in_deps,
-    std::initializer_list<dependence> out_deps)
+    const task_attr& attr = {})
 {
     ffrt_deps_t in{static_cast<uint32_t>(in_deps.size()), in_deps.begin()};
-    ffrt_deps_t out{static_cast<uint32_t>(out_deps.size()), out_deps.begin()};
-    return ffrt_submit_base(create_function_wrapper(std::move(func)), &in, &out, nullptr);
+    return ffrt_submit_base(create_function_wrapper(std::move(func)), &in, nullptr, &attr);
 }
 
 /**
- * @brief Submits a task with a specified attribute and input and output dependencies.
+ * @brief Submits a task with input and output dependencies.
  *
  * @param func Indicates a task executor function closure.
  * @param in_deps Indicates a pointer to the input dependencies.
@@ -292,7 +389,7 @@ static inline void submit(std::function<void()>&& func, std::initializer_list<de
  * @version 1.0
  */
 static inline void submit(std::function<void()>&& func, std::initializer_list<dependence> in_deps,
-    std::initializer_list<dependence> out_deps, const task_attr& attr)
+    std::initializer_list<dependence> out_deps, const task_attr& attr = {})
 {
     ffrt_deps_t in{static_cast<uint32_t>(in_deps.size()), in_deps.begin()};
     ffrt_deps_t out{static_cast<uint32_t>(out_deps.size()), out_deps.begin()};
@@ -304,34 +401,19 @@ static inline void submit(std::function<void()>&& func, std::initializer_list<de
  *
  * @param func Indicates a task executor function closure.
  * @param in_deps Indicates a pointer to the input dependencies.
- * @since 10
- * @version 1.0
- */
-static inline void submit(std::function<void()>&& func, const std::vector<dependence>& in_deps)
-{
-    ffrt_deps_t in{static_cast<uint32_t>(in_deps.size()), in_deps.data()};
-    return ffrt_submit_base(create_function_wrapper(std::move(func)), &in, nullptr, nullptr);
-}
-
-/**
- * @brief Submits a task with input and output dependencies.
- *
- * @param func Indicates a task executor function closure.
- * @param in_deps Indicates a pointer to the input dependencies.
- * @param out_deps Indicates a pointer to the output dependencies.
+ * @param attr Indicates a task attribute.
  * @since 10
  * @version 1.0
  */
 static inline void submit(std::function<void()>&& func, const std::vector<dependence>& in_deps,
-    const std::vector<dependence>& out_deps)
+    const task_attr& attr = {})
 {
     ffrt_deps_t in{static_cast<uint32_t>(in_deps.size()), in_deps.data()};
-    ffrt_deps_t out{static_cast<uint32_t>(out_deps.size()), out_deps.data()};
-    return ffrt_submit_base(create_function_wrapper(std::move(func)), &in, &out, nullptr);
+    return ffrt_submit_base(create_function_wrapper(std::move(func)), &in, nullptr, &attr);
 }
 
 /**
- * @brief Submits a task with a specified attribute and input and output dependencies.
+ * @brief Submits a task with input and output dependencies.
  *
  * @param func Indicates a task executor function closure.
  * @param in_deps Indicates a pointer to the input dependencies.
@@ -341,7 +423,7 @@ static inline void submit(std::function<void()>&& func, const std::vector<depend
  * @version 1.0
  */
 static inline void submit(std::function<void()>&& func, const std::vector<dependence>& in_deps,
-    const std::vector<dependence>& out_deps, const task_attr& attr)
+    const std::vector<dependence>& out_deps, const task_attr& attr = {})
 {
     ffrt_deps_t in{static_cast<uint32_t>(in_deps.size()), in_deps.data()};
     ffrt_deps_t out{static_cast<uint32_t>(out_deps.size()), out_deps.data()};
@@ -352,12 +434,13 @@ static inline void submit(std::function<void()>&& func, const std::vector<depend
  * @brief Submits a task without input and output dependencies.
  *
  * @param func Indicates a task executor function closure.
+ * @param attr Indicates a task attribute.
  * @since 10
  * @version 1.0
  */
-static inline void submit(const std::function<void()>& func)
+static inline void submit(const std::function<void()>& func, const task_attr& attr = {})
 {
-    return ffrt_submit_base(create_function_wrapper(func), nullptr, nullptr, nullptr);
+    return ffrt_submit_base(create_function_wrapper(func), nullptr, nullptr, &attr);
 }
 
 /**
@@ -365,34 +448,19 @@ static inline void submit(const std::function<void()>& func)
  *
  * @param func Indicates a task executor function closure.
  * @param in_deps Indicates a pointer to the input dependencies.
- * @since 10
- * @version 1.0
- */
-static inline void submit(const std::function<void()>& func, std::initializer_list<dependence> in_deps)
-{
-    ffrt_deps_t in{static_cast<uint32_t>(in_deps.size()), in_deps.begin()};
-    return ffrt_submit_base(create_function_wrapper(func), &in, nullptr, nullptr);
-}
-
-/**
- * @brief Submits a task with input and output dependencies.
- *
- * @param func Indicates a task executor function closure.
- * @param in_deps Indicates a pointer to the input dependencies.
- * @param out_deps Indicates a pointer to the output dependencies.
+ * @param attr Indicates a task attribute.
  * @since 10
  * @version 1.0
  */
 static inline void submit(const std::function<void()>& func, std::initializer_list<dependence> in_deps,
-    std::initializer_list<dependence> out_deps)
+    const task_attr& attr = {})
 {
     ffrt_deps_t in{static_cast<uint32_t>(in_deps.size()), in_deps.begin()};
-    ffrt_deps_t out{static_cast<uint32_t>(out_deps.size()), out_deps.begin()};
-    return ffrt_submit_base(create_function_wrapper(func), &in, &out, nullptr);
+    return ffrt_submit_base(create_function_wrapper(func), &in, nullptr, &attr);
 }
 
 /**
- * @brief Submits a task with a specified attribute and input and output dependencies.
+ * @brief Submits a task with input and output dependencies.
  *
  * @param func Indicates a task executor function closure.
  * @param in_deps Indicates a pointer to the input dependencies.
@@ -402,7 +470,7 @@ static inline void submit(const std::function<void()>& func, std::initializer_li
  * @version 1.0
  */
 static inline void submit(const std::function<void()>& func, std::initializer_list<dependence> in_deps,
-    std::initializer_list<dependence> out_deps, const task_attr& attr)
+    std::initializer_list<dependence> out_deps, const task_attr& attr = {})
 {
     ffrt_deps_t in{static_cast<uint32_t>(in_deps.size()), in_deps.begin()};
     ffrt_deps_t out{static_cast<uint32_t>(out_deps.size()), out_deps.begin()};
@@ -414,34 +482,19 @@ static inline void submit(const std::function<void()>& func, std::initializer_li
  *
  * @param func Indicates a task executor function closure.
  * @param in_deps Indicates a pointer to the input dependencies.
- * @since 10
- * @version 1.0
- */
-static inline void submit(const std::function<void()>& func, const std::vector<dependence>& in_deps)
-{
-    ffrt_deps_t in{static_cast<uint32_t>(in_deps.size()), in_deps.data()};
-    return ffrt_submit_base(create_function_wrapper(func), &in, nullptr, nullptr);
-}
-
-/**
- * @brief Submits a task with input and output dependencies.
- *
- * @param func Indicates a task executor function closure.
- * @param in_deps Indicates a pointer to the input dependencies.
- * @param out_deps Indicates a pointer to the output dependencies.
+ * @param attr Indicates a task attribute.
  * @since 10
  * @version 1.0
  */
 static inline void submit(const std::function<void()>& func, const std::vector<dependence>& in_deps,
-    const std::vector<dependence>& out_deps)
+    const task_attr& attr = {})
 {
     ffrt_deps_t in{static_cast<uint32_t>(in_deps.size()), in_deps.data()};
-    ffrt_deps_t out{static_cast<uint32_t>(out_deps.size()), out_deps.data()};
-    return ffrt_submit_base(create_function_wrapper(func), &in, &out, nullptr);
+    return ffrt_submit_base(create_function_wrapper(func), &in, nullptr, &attr);
 }
 
 /**
- * @brief Submits a task with a specified attribute and input and output dependencies.
+ * @brief Submits a task with input and output dependencies.
  *
  * @param func Indicates a task executor function closure.
  * @param in_deps Indicates a pointer to the input dependencies.
@@ -451,7 +504,7 @@ static inline void submit(const std::function<void()>& func, const std::vector<d
  * @version 1.0
  */
 static inline void submit(const std::function<void()>& func, const std::vector<dependence>& in_deps,
-    const std::vector<dependence>& out_deps, const task_attr& attr)
+    const std::vector<dependence>& out_deps, const task_attr& attr = {})
 {
     ffrt_deps_t in{static_cast<uint32_t>(in_deps.size()), in_deps.data()};
     ffrt_deps_t out{static_cast<uint32_t>(out_deps.size()), out_deps.data()};
@@ -462,14 +515,15 @@ static inline void submit(const std::function<void()>& func, const std::vector<d
  * @brief Submits a task without input and output dependencies, and obtains a task handle.
  *
  * @param func Indicates a task executor function closure.
+ * @param attr Indicates a task attribute.
  * @return Returns a non-null task handle if the task is submitted;
            returns a null pointer otherwise.
  * @since 10
  * @version 1.0
  */
-static inline task_handle submit_h(std::function<void()>&& func)
+static inline task_handle submit_h(std::function<void()>&& func, const task_attr& attr = {})
 {
-    return ffrt_submit_h_base(create_function_wrapper(std::move(func)), nullptr, nullptr, nullptr);
+    return ffrt_submit_h_base(create_function_wrapper(std::move(func)), nullptr, nullptr, &attr);
 }
 
 /**
@@ -477,38 +531,21 @@ static inline task_handle submit_h(std::function<void()>&& func)
  *
  * @param func Indicates a task executor function closure.
  * @param in_deps Indicates a pointer to the input dependencies.
- * @return Returns a non-null task handle if the task is submitted;
-           returns a null pointer otherwise.
- * @since 10
- * @version 1.0
- */
-static inline task_handle submit_h(std::function<void()>&& func, std::initializer_list<dependence> in_deps)
-{
-    ffrt_deps_t in{static_cast<uint32_t>(in_deps.size()), in_deps.begin()};
-    return ffrt_submit_h_base(create_function_wrapper(std::move(func)), &in, nullptr, nullptr);
-}
-
-/**
- * @brief Submits a task with input and output dependencies, and obtains a task handle.
- *
- * @param func Indicates a task executor function closure.
- * @param in_deps Indicates a pointer to the input dependencies.
- * @param out_deps Indicates a pointer to the output dependencies.
+ * @param attr Indicates a task attribute.
  * @return Returns a non-null task handle if the task is submitted;
            returns a null pointer otherwise.
  * @since 10
  * @version 1.0
  */
 static inline task_handle submit_h(std::function<void()>&& func, std::initializer_list<dependence> in_deps,
-    std::initializer_list<dependence> out_deps)
+    const task_attr& attr = {})
 {
     ffrt_deps_t in{static_cast<uint32_t>(in_deps.size()), in_deps.begin()};
-    ffrt_deps_t out{static_cast<uint32_t>(out_deps.size()), out_deps.begin()};
-    return ffrt_submit_h_base(create_function_wrapper(std::move(func)), &in, &out, nullptr);
+    return ffrt_submit_h_base(create_function_wrapper(std::move(func)), &in, nullptr, &attr);
 }
 
 /**
- * @brief Submits a task with a specified attribute and input and output dependencies, and obtains a task handle.
+ * @brief Submits a task with input and output dependencies, and obtains a task handle.
  *
  * @param func Indicates a task executor function closure.
  * @param in_deps Indicates a pointer to the input dependencies.
@@ -520,7 +557,7 @@ static inline task_handle submit_h(std::function<void()>&& func, std::initialize
  * @version 1.0
  */
 static inline task_handle submit_h(std::function<void()>&& func, std::initializer_list<dependence> in_deps,
-    std::initializer_list<dependence> out_deps, const task_attr& attr)
+    std::initializer_list<dependence> out_deps, const task_attr& attr = {})
 {
     ffrt_deps_t in{static_cast<uint32_t>(in_deps.size()), in_deps.begin()};
     ffrt_deps_t out{static_cast<uint32_t>(out_deps.size()), out_deps.begin()};
@@ -532,38 +569,21 @@ static inline task_handle submit_h(std::function<void()>&& func, std::initialize
  *
  * @param func Indicates a task executor function closure.
  * @param in_deps Indicates a pointer to the input dependencies.
- * @return Returns a non-null task handle if the task is submitted;
-           returns a null pointer otherwise.
- * @since 10
- * @version 1.0
- */
-static inline task_handle submit_h(std::function<void()>&& func, const std::vector<dependence>& in_deps)
-{
-    ffrt_deps_t in{static_cast<uint32_t>(in_deps.size()), in_deps.data()};
-    return ffrt_submit_h_base(create_function_wrapper(std::move(func)), &in, nullptr, nullptr);
-}
-
-/**
- * @brief Submits a task with input and output dependencies, and obtains a task handle.
- *
- * @param func Indicates a task executor function closure.
- * @param in_deps Indicates a pointer to the input dependencies.
- * @param out_deps Indicates a pointer to the output dependencies.
+ * @param attr Indicates a task attribute.
  * @return Returns a non-null task handle if the task is submitted;
            returns a null pointer otherwise.
  * @since 10
  * @version 1.0
  */
 static inline task_handle submit_h(std::function<void()>&& func, const std::vector<dependence>& in_deps,
-    const std::vector<dependence>& out_deps)
+    const task_attr& attr = {})
 {
     ffrt_deps_t in{static_cast<uint32_t>(in_deps.size()), in_deps.data()};
-    ffrt_deps_t out{static_cast<uint32_t>(out_deps.size()), out_deps.data()};
-    return ffrt_submit_h_base(create_function_wrapper(std::move(func)), &in, &out, nullptr);
+    return ffrt_submit_h_base(create_function_wrapper(std::move(func)), &in, nullptr, &attr);
 }
 
 /**
- * @brief Submits a task with a specified attribute and input and output dependencies, and obtains a task handle.
+ * @brief Submits a task with input and output dependencies, and obtains a task handle.
  *
  * @param func Indicates a task executor function closure.
  * @param in_deps Indicates a pointer to the input dependencies.
@@ -575,7 +595,7 @@ static inline task_handle submit_h(std::function<void()>&& func, const std::vect
  * @version 1.0
  */
 static inline task_handle submit_h(std::function<void()>&& func, const std::vector<dependence>& in_deps,
-    const std::vector<dependence>& out_deps, const task_attr& attr)
+    const std::vector<dependence>& out_deps, const task_attr& attr = {})
 {
     ffrt_deps_t in{static_cast<uint32_t>(in_deps.size()), in_deps.data()};
     ffrt_deps_t out{static_cast<uint32_t>(out_deps.size()), out_deps.data()};
@@ -586,14 +606,15 @@ static inline task_handle submit_h(std::function<void()>&& func, const std::vect
  * @brief Submits a task without input and output dependencies, and obtains a task handle.
  *
  * @param func Indicates a task executor function closure.
+ * @param attr Indicates a task attribute.
  * @return Returns a non-null task handle if the task is submitted;
            returns a null pointer otherwise.
  * @since 10
  * @version 1.0
  */
-static inline task_handle submit_h(const std::function<void()>& func)
+static inline task_handle submit_h(const std::function<void()>& func, const task_attr& attr = {})
 {
-    return ffrt_submit_h_base(create_function_wrapper(func), nullptr, nullptr, nullptr);
+    return ffrt_submit_h_base(create_function_wrapper(func), nullptr, nullptr, &attr);
 }
 
 /**
@@ -601,38 +622,21 @@ static inline task_handle submit_h(const std::function<void()>& func)
  *
  * @param func Indicates a task executor function closure.
  * @param in_deps Indicates a pointer to the input dependencies.
- * @return Returns a non-null task handle if the task is submitted;
-           returns a null pointer otherwise.
- * @since 10
- * @version 1.0
- */
-static inline task_handle submit_h(const std::function<void()>& func, std::initializer_list<dependence> in_deps)
-{
-    ffrt_deps_t in{static_cast<uint32_t>(in_deps.size()), in_deps.begin()};
-    return ffrt_submit_h_base(create_function_wrapper(func), &in, nullptr, nullptr);
-}
-
-/**
- * @brief Submits a task with input and output dependencies, and obtains a task handle.
- *
- * @param func Indicates a task executor function closure.
- * @param in_deps Indicates a pointer to the input dependencies.
- * @param out_deps Indicates a pointer to the output dependencies.
+ * @param attr Indicates a task attribute.
  * @return Returns a non-null task handle if the task is submitted;
            returns a null pointer otherwise.
  * @since 10
  * @version 1.0
  */
 static inline task_handle submit_h(const std::function<void()>& func, std::initializer_list<dependence> in_deps,
-    std::initializer_list<dependence> out_deps)
+    const task_attr& attr = {})
 {
     ffrt_deps_t in{static_cast<uint32_t>(in_deps.size()), in_deps.begin()};
-    ffrt_deps_t out{static_cast<uint32_t>(out_deps.size()), out_deps.begin()};
-    return ffrt_submit_h_base(create_function_wrapper(func), &in, &out, nullptr);
+    return ffrt_submit_h_base(create_function_wrapper(func), &in, nullptr, &attr);
 }
 
 /**
- * @brief Submits a task with a specified attribute and input and output dependencies, and obtains a task handle.
+ * @brief Submits a task with input and output dependencies, and obtains a task handle.
  *
  * @param func Indicates a task executor function closure.
  * @param in_deps Indicates a pointer to the input dependencies.
@@ -644,7 +648,7 @@ static inline task_handle submit_h(const std::function<void()>& func, std::initi
  * @version 1.0
  */
 static inline task_handle submit_h(const std::function<void()>& func, std::initializer_list<dependence> in_deps,
-    std::initializer_list<dependence> out_deps,  const task_attr& attr)
+    std::initializer_list<dependence> out_deps, const task_attr& attr = {})
 {
     ffrt_deps_t in{static_cast<uint32_t>(in_deps.size()), in_deps.begin()};
     ffrt_deps_t out{static_cast<uint32_t>(out_deps.size()), out_deps.begin()};
@@ -656,38 +660,21 @@ static inline task_handle submit_h(const std::function<void()>& func, std::initi
  *
  * @param func Indicates a task executor function closure.
  * @param in_deps Indicates a pointer to the input dependencies.
- * @return Returns a non-null task handle if the task is submitted;
-           returns a null pointer otherwise.
- * @since 10
- * @version 1.0
- */
-static inline task_handle submit_h(const std::function<void()>& func, const std::vector<dependence>& in_deps)
-{
-    ffrt_deps_t in{static_cast<uint32_t>(in_deps.size()), in_deps.data()};
-    return ffrt_submit_h_base(create_function_wrapper(func), &in, nullptr, nullptr);
-}
-
-/**
- * @brief Submits a task with input and output dependencies, and obtains a task handle.
- *
- * @param func Indicates a task executor function closure.
- * @param in_deps Indicates a pointer to the input dependencies.
- * @param out_deps Indicates a pointer to the output dependencies.
+ * @param attr Indicates a task attribute.
  * @return Returns a non-null task handle if the task is submitted;
            returns a null pointer otherwise.
  * @since 10
  * @version 1.0
  */
 static inline task_handle submit_h(const std::function<void()>& func, const std::vector<dependence>& in_deps,
-    const std::vector<dependence>& out_deps)
+    const task_attr& attr = {})
 {
     ffrt_deps_t in{static_cast<uint32_t>(in_deps.size()), in_deps.data()};
-    ffrt_deps_t out{static_cast<uint32_t>(out_deps.size()), out_deps.data()};
-    return ffrt_submit_h_base(create_function_wrapper(func), &in, &out, nullptr);
+    return ffrt_submit_h_base(create_function_wrapper(func), &in, nullptr, &attr);
 }
 
 /**
- * @brief Submits a task with a specified attribute and input and output dependencies, and obtains a task handle.
+ * @brief Submits a task with input and output dependencies, and obtains a task handle.
  *
  * @param func Indicates a task executor function closure.
  * @param in_deps Indicates a pointer to the input dependencies.
@@ -699,7 +686,7 @@ static inline task_handle submit_h(const std::function<void()>& func, const std:
  * @version 1.0
  */
 static inline task_handle submit_h(const std::function<void()>& func, const std::vector<dependence>& in_deps,
-    const std::vector<dependence>& out_deps, const task_attr& attr)
+    const std::vector<dependence>& out_deps, const task_attr& attr = {})
 {
     ffrt_deps_t in{static_cast<uint32_t>(in_deps.size()), in_deps.data()};
     ffrt_deps_t out{static_cast<uint32_t>(out_deps.size()), out_deps.data()};

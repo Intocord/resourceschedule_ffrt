@@ -18,10 +18,13 @@
 #include <atomic>
 #include <memory>
 #include <string>
+#include <unordered_map>
 #include "c/queue.h"
 #include "c/queue_ext.h"
 #include "cpp/task.h"
 #include "base_queue.h"
+#include "sched/execute_ctx.h"
+#include "sched/execute_ctx.h"
 
 namespace ffrt {
 class QueueTask;
@@ -34,6 +37,7 @@ public:
     ~QueueHandler();
 
     void Cancel();
+    void CancelAndWait();
     int Cancel(const char* name);
     int Cancel(QueueTask* task);
     void Dispatch(QueueTask* inTask);
@@ -49,7 +53,8 @@ public:
 
     inline bool IsValidForLoop()
     {
-        return !isUsed_.load() && queue_->GetQueueType() == ffrt_queue_concurrent;
+        return !isUsed_.load() && (queue_->GetQueueType() == ffrt_queue_concurrent
+               || queue_->GetQueueType() == ffrt_queue_eventhandler_interactive);
     }
 
     inline std::string GetName()
@@ -59,13 +64,25 @@ public:
 
     inline uint32_t GetQueueId()
     {
-        return queueId_;
+        FFRT_COND_DO_ERR((queue_ == nullptr), return 0, "queue construct failed");
+        return queue_->GetQueueId();
+    }
+
+    inline uint32_t GetExecTaskId() const
+    {
+        return execTaskId_.load();
     }
 
     inline bool HasTask(const char* name)
     {
-        FFRT_COND_DO_ERR((queue_ == nullptr), return false, "[queueId=%u] constructed failed", queueId_);
+        FFRT_COND_DO_ERR((queue_ == nullptr), return false, "[queueId=%u] constructed failed", GetQueueId());
         return queue_->HasTask(name);
+    }
+
+    inline uint64_t GetTaskCnt()
+    {
+        FFRT_COND_DO_ERR((queue_ == nullptr), return false, "[queueID=%u] constructed failed", GetQueueId());
+        return queue_->GetMapSize();
     }
 
     bool IsIdle();
@@ -75,23 +92,40 @@ public:
     int Dump(const char* tag, char* buf, uint32_t len, bool historyInfo = true);
     int DumpSize(ffrt_inner_queue_priority_t priority);
 
+    inline const std::unique_ptr<BaseQueue>& GetQueue()
+    {
+        return queue_;
+    }
+
 private:
     void Deliver();
     void TransferInitTask();
     void SetTimeoutMonitor(QueueTask* task);
+    void RemoveTimeoutMonitor(QueueTask* task);
     void RunTimeOutCallback(QueueTask* task);
+
+    void CheckSchedDeadline();
+    void SendSchedTimer(TimePoint delay);
+    void AddSchedDeadline(QueueTask* task);
+    void RemoveSchedDeadline(QueueTask* task);
 
     // queue info
     std::string name_;
     int qos_ = qos_default;
-    const uint32_t queueId_;
     std::unique_ptr<BaseQueue> queue_ = nullptr;
     std::atomic_bool isUsed_ = false;
+    std::atomic_uint64_t execTaskId_ = 0;
 
     // for timeout watchdog
     uint64_t timeout_ = 0;
     std::atomic_int delayedCbCnt_ = {0};
     ffrt_function_header_t* timeoutCb_ = nullptr;
+    WaitUntilEntry* timeoutWe_ = nullptr;
+
+    std::mutex mutex_;
+    bool initSchedTimer_ = false;
+    WaitUntilEntry* we_ = nullptr;
+    std::unordered_map<QueueTask*, uint64_t> schedDeadline_;
 };
 } // namespace ffrt
 

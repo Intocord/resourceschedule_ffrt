@@ -203,6 +203,14 @@ void ffrt_queue_wait(ffrt_task_handle_t handle)
 }
 
 API_ATTRIBUTE((visibility("default")))
+uint64_t ffrt_queue_get_task_cnt(ffrt_queue_t queue)
+{
+    FFRT_COND_DO_ERR(unlikely(queue == nullptr), return 0, "input invalid, queue == nullptr");
+    QueueHandler* handler = static_cast<QueueHandler*>(queue);
+    return handler->GetTaskCnt();
+}
+
+API_ATTRIBUTE((visibility("default")))
 int ffrt_queue_cancel(ffrt_task_handle_t handle)
 {
     FFRT_COND_DO_ERR((handle == nullptr), return -1, "input invalid, handle is nullptr");
@@ -219,6 +227,14 @@ void ffrt_queue_cancel_all(ffrt_queue_t queue)
     FFRT_COND_DO_ERR(unlikely(queue == nullptr), return, "input invalid, queue is nullptr");
     QueueHandler* handler = static_cast<QueueHandler*>(queue);
     handler->Cancel();
+}
+
+API_ATTRIBUTE((visibility("default")))
+void ffrt_queue_cancel_and_wait(ffrt_queue_t queue)
+{
+    FFRT_COND_DO_ERR(unlikely(queue == nullptr), return, "input invalid, queue is nullptr");
+    QueueHandler* handler = static_cast<QueueHandler*>(queue);
+    handler->CancelAndWait();
 }
 
 API_ATTRIBUTE((visibility("default")))
@@ -265,13 +281,15 @@ void* ffrt_get_current_queue_eventhandler()
     }
 
     QueueHandler* handler = reinterpret_cast<QueueTask*>(curTask)->GetHandler();
-    FFRT_COND_DO_ERR(unlikely(handler == nullptr), return nullptr, "task handler is nullptr");
+    FFRT_COND_DO_ERR((handler == nullptr), return nullptr, "task handler is nullptr");
     return handler->GetEventHandler();
 }
 
 API_ATTRIBUTE((visibility("default")))
 ffrt_queue_t ffrt_get_main_queue()
 {
+    FFRT_COND_DO_ERR((EventHandlerAdapter::Instance()->GetMainEventHandler == nullptr),
+        return nullptr, "failed to load GetMainEventHandler Func.");
     void* mainHandler = EventHandlerAdapter::Instance()->GetMainEventHandler();
     FFRT_COND_DO_ERR((mainHandler == nullptr), return nullptr, "failed to get main queue.");
     QueueHandler *handler = new (std::nothrow) QueueHandler(
@@ -284,6 +302,8 @@ ffrt_queue_t ffrt_get_main_queue()
 API_ATTRIBUTE((visibility("default")))
 ffrt_queue_t ffrt_get_current_queue()
 {
+    FFRT_COND_DO_ERR((EventHandlerAdapter::Instance()->GetCurrentEventHandler == nullptr),
+        return nullptr, "failed to load GetCurrentEventHandler Func.");
     void* workerHandler = EventHandlerAdapter::Instance()->GetCurrentEventHandler();
     FFRT_COND_DO_ERR((workerHandler == nullptr), return nullptr, "failed to get ArkTs worker queue.");
     QueueHandler *handler = new (std::nothrow) QueueHandler(

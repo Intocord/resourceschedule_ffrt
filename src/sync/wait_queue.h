@@ -59,17 +59,17 @@ struct TaskWithNode : public TaskListNode {
 };
 
 class WaitQueue {
-public:
+private:
     spin_mutex wqlock;
     WaitUntilEntry* whead;
+
+public:
     using TimePoint = std::chrono::steady_clock::time_point;
     void SuspendAndWait(mutexPrivate* lk);
     bool SuspendAndWaitUntil(mutexPrivate* lk, const TimePoint& tp) noexcept;
-    bool WeNotifyProc(WaitUntilEntry* we);
-    void NotifyAll() noexcept;
-    void NotifyOne() noexcept;
-    void ThreadWait(WaitUntilEntry* wn, mutexPrivate* lk, bool legacyMode, CPUEUTask* task);
-    bool ThreadWaitUntil(WaitUntilEntry* wn, mutexPrivate* lk, const TimePoint& tp, bool legacyMode, CPUEUTask* task);
+    void NotifyAll() noexcept { Notify(false); }
+    void NotifyOne() noexcept { Notify(true); }
+
     WaitQueue()
     {
         whead = new WaitUntilEntry();
@@ -82,24 +82,39 @@ public:
     ~WaitQueue()
     {
         wqlock.lock();
-        while (!empty()) {
-            WaitUntilEntry *wue = pop_front();
-            (void)WeNotifyProc(wue);
-        }
-        wqlock.unlock();
+        ReleaseAll();
         delete whead;
+        whead = nullptr;
+        wqlock.unlock();
     }
 
 private:
+    bool WeNotifyProc(WaitUntilEntry* we);
+    void ThreadWait(WaitUntilEntry* wn, mutexPrivate* lk, bool legacyMode, CPUEUTask* task);
+    bool ThreadWaitUntil(WaitUntilEntry* wn, mutexPrivate* lk, const TimePoint& tp, bool legacyMode, CPUEUTask* task);
+    void Notify(bool one) noexcept;
+
     inline bool empty() const
     {
+        if (whead == nullptr) {
+            return true;
+        }
         return (whead->next == whead);
+    }
+
+    void ReleaseAll()
+    {
+        while (!empty()) {
+            FFRT_LOGE("There are still tasks in cv that have not been awakened");
+            WaitUntilEntry *wue = pop_front();
+            (void)WeNotifyProc(wue);
+        }
     }
 
     inline void push_back(WaitUntilEntry* we)
     {
-        if ((we == nullptr) || (whead->prev == nullptr)) {
-            FFRT_LOGE("we or whead->prev is nullptr");
+        if ((we == nullptr) || (whead == nullptr) || (whead->prev == nullptr)) {
+            FFRT_LOGE("we or whead or whead->prev is nullptr");
             return;
         }
         we->next = whead;

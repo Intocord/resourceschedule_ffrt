@@ -17,9 +17,11 @@
 #define FFRT_WORKER_THREAD_HPP
 
 #include <atomic>
+#include <unistd.h>
 #ifdef FFRT_PTHREAD_ENABLE
 #include <pthread.h>
 #endif
+#include <thread>
 #ifdef OHOS_THREAD_STACK_DUMP
 #include <sstream>
 #include "dfx_dump_catcher.h"
@@ -27,17 +29,26 @@
 
 #include "qos.h"
 #include "tm/cpu_task.h"
+#include "dfx/log/ffrt_log_api.h"
 
 namespace ffrt {
+constexpr int PTHREAD_CREATE_NO_MEM_CODE = 11;
+constexpr int FFRT_RETRY_MAX_COUNT = 12;
+
 class WorkerThread {
 public:
     CPUEUTask* curTask = nullptr;
+
+    uintptr_t curTaskType_ = ffrt_invalid_task;
+    std::string curTaskLabel_ = "";
+    uint64_t curTaskGid_ = UINT64_MAX; //仅当TaskType为normal task或者queue task时，label和gid才能正常读取
     explicit WorkerThread(const QoS& qos);
 
     virtual ~WorkerThread()
     {
         if (!exited) {
 #ifdef OHOS_THREAD_STACK_DUMP
+            FFRT_LOGW("WorkerThread enter destruction but not exited");
             OHOS::HiviewDFX::DfxDumpCatcher dumplog;
             std::string msg = "";
             bool result = dumplog.DumpCatch(getpid(), gettid(), msg);
@@ -54,6 +65,7 @@ public:
             }
 #endif
         }
+        FFRT_LOGW("WorkerThread enter destruction");
         Detach();
     }
 
@@ -88,7 +100,6 @@ public:
     {
         return qos;
     }
-
 #ifdef FFRT_WORKERS_DYNAMIC_SCALING
     unsigned int GetDomainId() const
     {
@@ -100,7 +111,17 @@ public:
     void Start(void*(*ThreadFunc)(void*), void* args)
     {
         int ret = pthread_create(&thread_, &attr_, ThreadFunc, args);
+        if (ret == PTHREAD_CREATE_NO_MEM_CODE) {
+            int count = 0;
+            while (ret == PTHREAD_CREATE_NO_MEM_CODE && count < FFRT_RETRY_MAX_COUNT) {
+                usleep(FFRT_RETRY_CYCLE_LIST[count]);
+                count++;
+                FFRT_LOGW("pthread_create failed due to shortage of system memory, FFRT retry %d times...", count);
+                ret = pthread_create(&thread_, &attr_, ThreadFunc, args);
+            }
+        }
         if (ret != 0) {
+            FFRT_LOGE("pthread_create failed, ret = %d", ret);
             exited = true;
         }
         pthread_attr_destroy(&attr_);
@@ -163,10 +184,6 @@ public:
     }
 #endif
 
-    virtual void SetWorkerBlocked(bool var)
-    {
-    }
-
     void WorkerSetup(WorkerThread* wthread);
     void NativeConfig();
 
@@ -177,6 +194,10 @@ private:
     std::atomic<pid_t> tid;
 
     QoS qos;
+
+    const std::vector<uint64_t> FFRT_RETRY_CYCLE_LIST = {
+    10 * 1000, 50 * 1000, 100 * 1000, 200 * 1000, 500 * 1000, 1000 * 1000, 2 * 1000 * 1000,
+    5 * 1000 * 1000, 10 * 1000 * 1000, 50 * 1000 * 1000, 100 * 1000 * 1000, 500 * 1000 * 1000};
 #ifdef FFRT_PTHREAD_ENABLE
     pthread_t thread_{0};
     pthread_attr_t attr_;

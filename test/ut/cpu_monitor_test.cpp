@@ -20,14 +20,25 @@
 #include "eu/cpu_worker.h"
 #include "eu/scpuworker_manager.h"
 #include "eu/scpu_monitor.h"
+#ifdef FFRT_GITEE
 #include "eu/cpu_manager_interface.h"
+#else
+#include "eu/cpu_manager_strategy.h"
+#endif
 #include "eu/worker_thread.h"
 #include "qos.h"
+#include "common.h"
+
 #undef private
 #undef protected
 
+namespace OHOS {
+namespace FFRT_TEST {
 using namespace testing;
+#ifdef HWTEST_TESTING_EXT_ENABLE
 using namespace testing::ext;
+#endif
+using namespace OHOS::FFRT_TEST;
 using namespace ffrt;
 using namespace std;
 
@@ -69,6 +80,7 @@ HWTEST_F(CpuMonitorTest, IntoSleep, TestSize.Level1)
     cpu.IntoSleep(QoS(5));
 }
 
+#ifdef FFRT_GITEE
 /**
  * @tc.name: WakeupCount
  * @tc.desc: Test whether the WakeupCount interface are normal.
@@ -86,6 +98,26 @@ HWTEST_F(CpuMonitorTest, WakeupCount, TestSize.Level1)
 
     cpu.WakeupCount(QoS(5));
 }
+#else
+/**
+ * @tc.name: WakeupSleep
+ * @tc.desc: Test whether the WakeupSleep interface are normal.
+ * @tc.type: FUNC
+ *
+ *
+ */
+HWTEST_F(CpuMonitorTest, WakeupSleep, TestSize.Level1)
+{
+    CPUWorkerManager *it = new SCPUWorkerManager();
+
+    SCPUMonitor cpu({
+        std::bind(&CPUWorkerManager::IncWorker, it, std::placeholders::_1),
+        std::bind(&CPUWorkerManager::WakeupWorkers, it, std::placeholders::_1),
+        std::bind(&CPUWorkerManager::GetTaskCount, it, std::placeholders::_1)});
+
+    cpu.WakeupSleep(QoS(5));
+}
+#endif
 
 /**
  * @tc.name: TimeoutCount
@@ -118,7 +150,78 @@ HWTEST_F(CpuMonitorTest, Notify, TestSize.Level1)
     SCPUMonitor cpu({
         std::bind(&CPUWorkerManager::IncWorker, it, std::placeholders::_1),
         std::bind(&CPUWorkerManager::WakeupWorkers, it, std::placeholders::_1),
-        std::bind(&CPUWorkerManager::GetTaskCount, it, std::placeholders::_1)});
+        std::bind(&CPUWorkerManager::GetTaskCount, it, std::placeholders::_1),
+        std::bind(&SCPUWorkerManager::GetWorkerCount, it, std::placeholders::_1),
+        CPUMonitor::HandleTaskNotifyDefault});
 
     cpu.Notify(QoS(5), TaskNotifyType(1));
+}
+
+/**
+ * @tc.name: IntoDeepSleep
+ * @tc.desc: Test whether the IntoDeepSleep interface are normal.
+ * @tc.type: FUNC
+ *
+ *
+ */
+HWTEST_F(CpuMonitorTest, IntoDeepSleep, TestSize.Level1)
+{
+    CPUWorkerManager *it = new SCPUWorkerManager();
+    SCPUMonitor cpu({
+        std::bind(&CPUWorkerManager::IncWorker, it, std::placeholders::_1),
+        std::bind(&CPUWorkerManager::WakeupWorkers, it, std::placeholders::_1),
+        std::bind(&CPUWorkerManager::GetTaskCount, it, std::placeholders::_1)});
+
+    cpu.IntoDeepSleep(QoS(5));
+}
+
+#ifdef FFRT_GITEE
+/**
+ * @tc.name: OutOfDeepSleep
+ * @tc.desc: Test whether the OutOfDeepSleep interface are normal.
+ * @tc.type: FUNC
+ *
+ *
+ */
+HWTEST_F(CpuMonitorTest, OutOfDeepSleep, TestSize.Level1)
+{
+    CPUWorkerManager *it = new SCPUWorkerManager();
+    SCPUMonitor cpu({
+        std::bind(&CPUWorkerManager::IncWorker, it, std::placeholders::_1),
+        std::bind(&CPUWorkerManager::WakeupWorkers, it, std::placeholders::_1),
+        std::bind(&CPUWorkerManager::GetTaskCount, it, std::placeholders::_1)});
+
+    cpu.OutOfDeepSleep(QoS(5));
+}
+#else
+HWTEST_F(CpuMonitorTest, WakeupDeepSleep, TestSize.Level1)
+{
+    CPUWorkerManager *it = new SCPUWorkerManager();
+    SCPUMonitor cpu({
+        std::bind(&CPUWorkerManager::IncWorker, it, std::placeholders::_1),
+        std::bind(&CPUWorkerManager::WakeupWorkers, it, std::placeholders::_1),
+        std::bind(&CPUWorkerManager::GetTaskCount, it, std::placeholders::_1)});
+
+    cpu.WakeupDeepSleep(QoS(5));
+}
+#endif
+
+/**
+ * @tc.name: IsExceedDeepSleepThreshold
+ * @tc.desc: Test whether the IsExceedDeepSleepThreshold interface are normal.
+ * @tc.type: FUNC
+ *
+ *
+ */
+HWTEST_F(CpuMonitorTest, IsExceedDeepSleepThreshold, TestSize.Level1)
+{
+    CPUWorkerManager *it = new SCPUWorkerManager();
+    SCPUMonitor cpu({
+        std::bind(&CPUWorkerManager::IncWorker, it, std::placeholders::_1),
+        std::bind(&CPUWorkerManager::WakeupWorkers, it, std::placeholders::_1),
+        std::bind(&CPUWorkerManager::GetTaskCount, it, std::placeholders::_1)});
+
+    bool ret = cpu.IsExceedDeepSleepThreshold();
+}
+}
 }

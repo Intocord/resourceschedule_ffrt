@@ -73,7 +73,7 @@ void SharedMutexPrivate::Unlock()
     mut.lock();
     if (state == writeEntered) {
         state = 0;
-        NotiryAll(wList1);
+        NotifyAll(wList1);
         mut.unlock();
         return;
     }
@@ -81,13 +81,13 @@ void SharedMutexPrivate::Unlock()
     --state;
     if (state & writeEntered) {
         if (state == writeEntered) {
-            NotiryOne(wList2);
+            NotifyOne(wList2);
         }
     } else {
         if (state == readersMax - 1) {
-            NotiryOne(wList1);
+            NotifyOne(wList1);
         } else if (!wList1.Empty()) {
-            NotiryAll(wList1);
+            NotifyAll(wList1);
         }
     }
     mut.unlock();
@@ -97,10 +97,9 @@ void SharedMutexPrivate::Wait(LinkedList& wList, SharedMutexWaitType wtType)
 {
     auto ctx = ExecuteCtx::Cur();
     auto task = ctx->task;
-    bool legacyMode = LegacyMode(task);
-    if (!USE_COROUTINE || task == nullptr || legacyMode) {
-        if (legacyMode) {
-            task->coRoutine->blockType = BlockType::BLOCK_THREAD;
+    if (ThreadWaitMode(task)) {
+        if (FFRT_UNLIKELY(LegacyMode(task))) {
+            task->blockType = BlockType::BLOCK_THREAD;
             ctx->wn.task = task;
         }
         ctx->wn.wtType = wtType;
@@ -110,6 +109,7 @@ void SharedMutexPrivate::Wait(LinkedList& wList, SharedMutexWaitType wtType)
         mut.unlock();
         ctx->wn.cv.wait(lk);
     } else {
+        FFRT_BLOCK_TRACER(task->gid, smx);
         CoWait([&](CPUEUTask* task) -> bool {
             task->fq_we.wtType = wtType;
             wList.PushBack(task->fq_we.node);
@@ -120,16 +120,15 @@ void SharedMutexPrivate::Wait(LinkedList& wList, SharedMutexWaitType wtType)
     mut.lock();
 }
 
-void SharedMutexPrivate::NotiryOne(LinkedList& wList)
+void SharedMutexPrivate::NotifyOne(LinkedList& wList)
 {
     WaitEntry* we = wList.PopFront(&WaitEntry::node);
 
     if (we != nullptr) {
         CPUEUTask* task = we->task;
-        bool blockThread = BlockThread(task);
-        if (!USE_COROUTINE || we->weType == 2 || blockThread) { // 2 is weType
-            if (blockThread) {
-                task->coRoutine->blockType = BlockType::BLOCK_COROUTINE;
+        if (ThreadNotifyMode(task) || we->weType == 2) { // 2 is weType
+            if (BlockThread(task)) {
+                task->blockType = BlockType::BLOCK_COROUTINE;
                 we->task = nullptr;
             }
 
@@ -137,21 +136,20 @@ void SharedMutexPrivate::NotiryOne(LinkedList& wList)
             std::unique_lock<std::mutex> lk(wue->wl);
             wue->cv.notify_one();
         } else {
-            CoWake(task, false);
+            CoRoutineFactory::CoWakeFunc(task, false);
         }
     }
 }
 
-void SharedMutexPrivate::NotiryAll(LinkedList& wList)
+void SharedMutexPrivate::NotifyAll(LinkedList& wList)
 {
     WaitEntry* we = wList.PopFront(&WaitEntry::node);
 
     while (we != nullptr) {
         CPUEUTask* task = we->task;
-        bool blockThread = BlockThread(task);
-        if (!USE_COROUTINE || we->weType == 2 || blockThread) { // 2 is weType
-            if (blockThread) {
-                task->coRoutine->blockType = BlockType::BLOCK_COROUTINE;
+        if (ThreadNotifyMode(task) || we->weType == 2) { // 2 is weType
+            if (BlockThread(task)) {
+                task->blockType = BlockType::BLOCK_COROUTINE;
                 we->task = nullptr;
             }
 
@@ -159,7 +157,7 @@ void SharedMutexPrivate::NotiryAll(LinkedList& wList)
             std::unique_lock<std::mutex> lk(wue->wl);
             wue->cv.notify_one();
         } else {
-            CoWake(task, false);
+            CoRoutineFactory::CoWakeFunc(task, false);
         }
 
         if (we->wtType == SharedMutexWaitType::READ) {

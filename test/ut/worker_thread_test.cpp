@@ -25,9 +25,12 @@
 #define private public
 #include "eu/worker_thread.h"
 #undef private
+#include "common.h"
 
 using namespace testing;
+#ifdef HWTEST_TESTING_EXT_ENABLE
 using namespace testing::ext;
+#endif
 using namespace ffrt;
 
 class WorkerThreadTest : public testing::Test {

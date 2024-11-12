@@ -30,7 +30,7 @@ namespace ffrt {
 class QueueTask : public CoTask {
 public:
     explicit QueueTask(QueueHandler* handler, const task_attr_private* attr = nullptr, bool insertHead = false);
-    ~QueueTask();
+    ~QueueTask() override;
 
     void Destroy();
     void Wait();
@@ -39,7 +39,7 @@ public:
 
     uint32_t GetQueueId() const;
 
-    inline int GetQos() const
+    inline int GetQos() const override
     {
         return qos_;
     }
@@ -100,16 +100,10 @@ public:
         return insertHead_;
     }
 
-    inline uint64_t GetSenderKernelThreadId()
+    inline uint64_t GetSchedTimeout() const
     {
-        return senderKernelThreadId_;
+        return schedTimeout_;
     }
-
-    inline void SetSenderKernelThreadId(uint64_t senderKernelThreadId)
-    {
-        senderKernelThreadId_ = senderKernelThreadId;
-    }
-
     uint8_t func_storage[ffrt_auto_managed_function_storage_size];
 
 private:
@@ -118,17 +112,14 @@ private:
     QueueHandler* handler_;
     bool insertHead_ = false;
     uint64_t delay_ = 0;
+    uint64_t schedTimeout_ = 0;
     int qos_ = qos_inherit;
 
     QueueTask* nextTask_ = nullptr;
     std::atomic_bool isFinished_ = {false};
     bool onWait_ = {false};
 
-    std::mutex mutex_;
-    std::condition_variable cond_;
-
     ffrt_queue_priority_t prio_ = ffrt_queue_priority_low;
-    uint64_t senderKernelThreadId_{0};
 };
 } // namespace ffrt
 

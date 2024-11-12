@@ -18,7 +18,6 @@ option(FFRT_BENCHMARKS "Enables ffrt Benchmarks" OFF)
 option(FFRT_TEST_ENABLE "Enables ffrt test" OFF)
 option(FFRT_CLANG_COMPILE "use clang/clang++ for compiling" OFF)
 option(FFRT_SANITIZE "enable address or thread sanitizer" OFF)
-option(FFRT_IO_TASK_SCHEDULER "enalbe io task scheduler" OFF)
 
 # set compiler clang or gcc, must before project(ffrt)
 if(FFRT_CLANG_COMPILE STREQUAL ON)
@@ -61,11 +60,13 @@ elseif(FFRT_SANITIZE STREQUAL thread)
   set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fsanitize=thread -fno-omit-frame-pointer")
 endif()
 
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fvisibility=hidden")
+if(FFRT_UT_ENABLE STREQUAL OFF AND FFRT_ST_ENABLE STREQUAL OFF)
+  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fvisibility=hidden")
+endif()
 if(CMAKE_BUILD_TYPE STREQUAL Release)
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++17 -g -O2 -fPIC")
+  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++17 -g -O2 -fPIC")
 else()
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++17 -g -O0 -fPIC")
+  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++17 -g -O0 -fPIC")
 endif()
 
 # add the binary tree to the search path for include files
@@ -83,7 +84,6 @@ message(STATUS "FFRT_TEST_ENABLE: " ${FFRT_TEST_ENABLE})
 message(STATUS "FFRT_CLANG_COMPILE: " ${FFRT_CLANG_COMPILE})
 message(STATUS "FFRT_SANITIZE: " ${FFRT_SANITIZE})
 
-add_definitions("-DFFRT_IO_TASK_SCHEDULER")
 add_definitions("-DFFRT_PTHREAD_ENABLE")
 
 # ffrt qos
@@ -94,10 +94,8 @@ if(FFRT_BBOX_ENABLE STREQUAL ON)
   add_definitions("-DFFRT_BBOX_ENABLE")
 endif()
 
-#ffrt io task scheduler
-if(FFRT_IO_TASK_SCHEDULER STREQUAL ON)
-  add_definitions(-DFFRT_IO_TASK_SCHEDULER)
-endif()
+# ffrt trace record level
+add_definitions("-DFFRT_TRACE_RECORD_LEVEL=1")
 
 # libffrt.so
 add_subdirectory(src)

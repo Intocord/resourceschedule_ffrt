@@ -15,8 +15,9 @@
 
 #ifndef FFRT_CO_ROUTINE_HPP
 #define FFRT_CO_ROUTINE_HPP
-#include <functional>
 #include <atomic>
+#include <functional>
+#include <thread>
 #include "co2_context.h"
 
 #if defined(__aarch64__)
@@ -27,6 +28,10 @@ constexpr size_t STACK_MAGIC = 0x7BCDABCD;
 constexpr size_t STACK_MAGIC = 0x7BCDABCDABCDABCD;
 #elif defined(__riscv) && __riscv_xlen == 64
 constexpr size_t STACK_MAGIC = 0x7BCDABCDABCDABCD;
+#endif
+
+#ifndef FFRT_STACK_SIZE
+#define FFRT_STACK_SIZE (1 << 20)
 #endif
 
 namespace ffrt {
@@ -51,20 +56,15 @@ enum class BlockType {
     BLOCK_THREAD
 };
 
-#if defined(__aarch64__)
-    constexpr uint64_t STACK_SIZE = 1 << 20; // 至少3*PAGE_SIZE
-#elif defined(__arm__)
-    constexpr uint64_t STACK_SIZE = 1 << 20;
-#else
-    constexpr uint64_t STACK_SIZE = 1 << 20;
-#endif
+constexpr uint64_t STACK_SIZE = FFRT_STACK_SIZE;
+constexpr uint64_t MIN_STACK_SIZE = 32 * 1024;
 
 using CoCtx = struct co2_context;
 
 struct CoRoutineEnv {
-    CoRoutine* runningCo;
+    CoRoutine* runningCo = nullptr;
     CoCtx schCtx;
-    const std::function<bool(ffrt::CPUEUTask*)>* pending;
+    const std::function<bool(ffrt::CPUEUTask*)>* pending = nullptr;
 };
 
 struct StackMem {
@@ -78,8 +78,7 @@ struct CoRoutine {
     CoRoutineEnv* thEnv;
     ffrt::CPUEUTask* task;
     CoCtx ctx;
-    bool legacyMode = false;
-    BlockType blockType = BlockType::BLOCK_COROUTINE;
+    uint64_t allocatedSize; // CoRoutine allocated size
     bool isTaskDone = false;
     StackMem stkMem;
 };
@@ -126,7 +125,7 @@ private:
 void CoStackFree(void);
 void CoWorkerExit(void);
 
-void CoStart(ffrt::CPUEUTask* task);
+int CoStart(ffrt::CPUEUTask* task);
 void CoYield(void);
 
 void CoWait(const std::function<bool(ffrt::CPUEUTask*)>& pred);

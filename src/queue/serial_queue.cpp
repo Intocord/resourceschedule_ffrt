@@ -33,9 +33,16 @@ int SerialQueue::Push(QueueTask* task)
         return INACTIVE;
     }
 
-    whenMap_.insert({task->GetUptime(), task});
+    if (task->InsertHead() && !whenMap_.empty()) {
+        FFRT_LOGD("head insert task=%u in [queueId=%u]", task->gid, queueId_);
+        uint64_t headTime = (whenMap_.begin()->first > 0) ? whenMap_.begin()->first - 1 : 0;
+        whenMap_.insert({headTime, task});
+    } else {
+        whenMap_.insert({task->GetUptime(), task});
+    }
+
     if (task == whenMap_.begin()->second) {
-        cond_.notify_one();
+        cond_.NotifyOne();
     }
 
     return SUCC;
@@ -43,13 +50,13 @@ int SerialQueue::Push(QueueTask* task)
 
 QueueTask* SerialQueue::Pull()
 {
-    std::unique_lock<ffrt::mutex>* lock = new std::unique_lock(mutex_);
+    std::unique_lock lock(mutex_);
     // wait for delay task
     uint64_t now = GetNow();
     while (!whenMap_.empty() && now < whenMap_.begin()->first && !isExit_) {
         uint64_t diff = whenMap_.begin()->first - now;
         FFRT_LOGD("[queueId=%u] stuck in %llu us wait", queueId_, diff);
-        cond_.wait_for(*lock, std::chrono::microseconds(diff));
+        cond_.WaitFor(lock, std::chrono::microseconds(diff));
         FFRT_LOGD("[queueId=%u] wakeup from wait", queueId_);
         now = GetNow();
     }
@@ -57,26 +64,18 @@ QueueTask* SerialQueue::Pull()
     // abort dequeue in abnormal scenarios
     if (whenMap_.empty()) {
         FFRT_LOGD("[queueId=%u] switch into inactive", queueId_);
-        delete lock;
         isActiveState_.store(false);
         return nullptr;
     }
-
-    if (isExit_) {
-        FFRT_LOGE("cannot pull task, [queueId=%u] is exiting", queueId_);
-        delete lock;
-        return nullptr;
-    }
+    FFRT_COND_DO_ERR(isExit_, return nullptr, "cannot pull task, [queueId=%u] is exiting", queueId_);
 
     // dequeue due tasks in batch
-    QueueTask* taskBatch = dequeFunc_(queueId_, now, whenMap_, nullptr);
-    delete lock;
-    return taskBatch;
+    return dequeFunc_(queueId_, now, whenMap_, nullptr);
 }
 
-std::unique_ptr<BaseQueue> CreateSerialQueue(uint32_t queueId, const ffrt_queue_attr_t* attr)
+std::unique_ptr<BaseQueue> CreateSerialQueue(const ffrt_queue_attr_t* attr)
 {
     (void)attr;
-    return std::make_unique<SerialQueue>(queueId);
+    return std::make_unique<SerialQueue>();
 }
 } // namespace ffrt

@@ -18,7 +18,6 @@
 #include "eu/co_routine.h"
 #include "dfx/log/ffrt_log_api.h"
 #include "ffrt_trace.h"
-#include "internal_inc/types.h"
 #include "sync/mutex_private.h"
 #include "tm/cpu_task.h"
 
@@ -33,7 +32,7 @@ void WaitQueue::ThreadWait(WaitUntilEntry* wn, mutexPrivate* lk, bool legacyMode
 {
     wqlock.lock();
     if (legacyMode) {
-        task->coRoutine->blockType = BlockType::BLOCK_THREAD;
+        task->blockType = BlockType::BLOCK_THREAD;
         wn->task = task;
     }
     push_back(wn);
@@ -43,18 +42,17 @@ void WaitQueue::ThreadWait(WaitUntilEntry* wn, mutexPrivate* lk, bool legacyMode
         lk->unlock();
         wn->cv.wait(nl);
     }
-    wqlock.lock();
-    remove(wn);
-    wqlock.unlock();
     lk->lock();
 }
+
 bool WaitQueue::ThreadWaitUntil(WaitUntilEntry* wn, mutexPrivate* lk,
     const TimePoint& tp, bool legacyMode, CPUEUTask* task)
 {
     bool ret = false;
     wqlock.lock();
+    wn->status.store(we_status::INIT, std::memory_order_release);
     if (legacyMode) {
-        task->coRoutine->blockType = BlockType::BLOCK_THREAD;
+        task->blockType = BlockType::BLOCK_THREAD;
         wn->task = task;
     }
     push_back(wn);
@@ -66,9 +64,15 @@ bool WaitQueue::ThreadWaitUntil(WaitUntilEntry* wn, mutexPrivate* lk,
             ret = true;
         }
     }
-    wqlock.lock();
-    remove(wn);
-    wqlock.unlock();
+
+    // notify scenarios wn is already pooped
+    // in addition, condition variables may be spurious woken up
+    // in this case, wn needs to be removed from the linked list
+    if (ret || wn->status.load(std::memory_order_acquire) != we_status::NOTIFING) {
+        wqlock.lock();
+        remove(wn);
+        wqlock.unlock();
+    }
     lk->lock();
     return ret;
 }
@@ -77,18 +81,19 @@ void WaitQueue::SuspendAndWait(mutexPrivate* lk)
 {
     ExecuteCtx* ctx = ExecuteCtx::Cur();
     CPUEUTask* task = ctx->task;
-    bool legacyMode = LegacyMode(task);
-    if (!USE_COROUTINE || task == nullptr || legacyMode) {
-        ThreadWait(&ctx->wn, lk, legacyMode, task);
+    if (ThreadWaitMode(task)) {
+        ThreadWait(&ctx->wn, lk, LegacyMode(task), task);
         return;
     }
-    task->wue = new WaitUntilEntry(task);
+    task->wue = new (std::nothrow) WaitUntilEntry(task);
+    FFRT_COND_RETURN_VOID(task->wue == nullptr, "new WaitUntilEntry failed");
     FFRT_BLOCK_TRACER(task->gid, cnd);
     CoWait([&](CPUEUTask* task) -> bool {
         wqlock.lock();
         push_back(task->wue);
         lk->unlock(); // Unlock needs to be in wqlock protection, guaranteed to be executed before lk.lock after CoWake
         wqlock.unlock();
+        // The ownership of the task belongs to WaitQueue list, and the task cannot be accessed any more.
         return true;
     });
     delete task->wue;
@@ -98,24 +103,21 @@ void WaitQueue::SuspendAndWait(mutexPrivate* lk)
 
 bool WeTimeoutProc(WaitQueue* wq, WaitUntilEntry* wue)
 {
-    int expected = we_status::INIT;
-    if (!atomic_compare_exchange_strong_explicit(
-        &wue->status, &expected, we_status::TIMEOUT, std::memory_order_seq_cst, std::memory_order_seq_cst)) {
-        // The critical point wue->status has been written, notify will no longer access wue, it can be deleted
-        delete wue;
-        return false;
-    }
+    bool toWake = true;
 
-    wq->wqlock.lock();
-    if (wue->status.load(std::memory_order_acquire) == we_status::TIMEOUT) {
+    // two kinds: 1) notify was not called, timeout grabbed the lock first;
+    if (wue->status.load(std::memory_order_acquire) == we_status::INIT) {
+        // timeout processes wue first, cv will not be processed again. timeout is responsible for destroying wue.
         wq->remove(wue);
         delete wue;
         wue = nullptr;
     } else {
-        wue->status.store(we_status::HANDOVER, std::memory_order_release);
+        // 2) notify enters the critical section, first writes the notify status, and then releases the lock
+        // notify is responsible for destroying wue.
+        wue->status.store(we_status::TIMEOUT_DONE, std::memory_order_release);
+        toWake = false;
     }
-    wq->wqlock.unlock();
-    return true;
+    return toWake;
 }
 
 bool WaitQueue::SuspendAndWaitUntil(mutexPrivate* lk, const TimePoint& tp) noexcept
@@ -123,9 +125,8 @@ bool WaitQueue::SuspendAndWaitUntil(mutexPrivate* lk, const TimePoint& tp) noexc
     bool ret = false;
     ExecuteCtx* ctx = ExecuteCtx::Cur();
     CPUEUTask* task = ctx->task;
-    bool legacyMode = LegacyMode(task);
-    if (!USE_COROUTINE || task == nullptr || legacyMode) {
-        return ThreadWaitUntil(&ctx->wn, lk, tp, legacyMode, task);
+    if (ThreadWaitMode(task)) {
+        return ThreadWaitUntil(&ctx->wn, lk, tp, LegacyMode(task), task);
     }
     task->wue = new WaitUntilEntry(task);
     task->wue->hasWaitTime = true;
@@ -133,10 +134,13 @@ bool WaitQueue::SuspendAndWaitUntil(mutexPrivate* lk, const TimePoint& tp) noexc
     task->wue->cb = ([&](WaitEntry* we) {
         WaitUntilEntry* wue = static_cast<WaitUntilEntry*>(we);
         ffrt::CPUEUTask* task = wue->task;
+        wqlock.lock();
         if (!WeTimeoutProc(this, wue)) {
+            wqlock.unlock();
             return;
         }
-        FFRT_LOGD("task(%d) timeout out", task->gid);
+        wqlock.unlock();
+        FFRT_LOGD("task(%d) time is up", task->gid);
         CoRoutineFactory::CoWakeFunc(task, true);
     });
     FFRT_BLOCK_TRACER(task->gid, cnt);
@@ -145,14 +149,19 @@ bool WaitQueue::SuspendAndWaitUntil(mutexPrivate* lk, const TimePoint& tp) noexc
         wqlock.lock();
         push_back(we);
         lk->unlock(); // Unlock needs to be in wqlock protection, guaranteed to be executed before lk.lock after CoWake
-        wqlock.unlock();
         if (DelayedWakeup(we->tp, we, we->cb)) {
+            wqlock.unlock();
+            // The ownership of the task belongs to WaitQueue list, and the task cannot be accessed any more.
             return true;
         } else {
             if (!WeTimeoutProc(this, we)) {
+                wqlock.unlock();
+                // The ownership of the task belongs to WaitQueue list, and the task cannot be accessed any more.
                 return true;
             }
             task->wakeupTimeOut = true;
+            wqlock.unlock();
+            // The ownership of the task belongs to WaitQueue list, and the task cannot be accessed any more.
             return false;
         }
     });
@@ -166,36 +175,50 @@ bool WaitQueue::SuspendAndWaitUntil(mutexPrivate* lk, const TimePoint& tp) noexc
 bool WaitQueue::WeNotifyProc(WaitUntilEntry* we)
 {
     if (!we->hasWaitTime) {
+        // For wait task without timeout, we will be deleted after the wait task wakes up.
         return true;
     }
 
-    auto expected = we_status::INIT;
-    if (!atomic_compare_exchange_strong_explicit(
-        &we->status, &expected, we_status::NOTIFIED, std::memory_order_seq_cst, std::memory_order_seq_cst)) {
-        // The critical point we->status has been written, notify will no longer access we, it can be deleted
-        we->status.store(we_status::NOTIFIED, std::memory_order_release);
+    WaitEntry* dwe = static_cast<WaitEntry*>(we);
+    if (!DelayedRemove(we->tp, dwe)) {
+        // Deletion of timer failed during the notify process, indicating that timer cb has been executed at this time
+        // waiting for cb execution to complete, and marking notify as being processed.
+        we->status.store(we_status::NOTIFING, std::memory_order_release);
         wqlock.unlock();
-        while (we->status.load(std::memory_order_acquire) != we_status::HANDOVER) {
+        while (we->status.load(std::memory_order_acquire) != we_status::TIMEOUT_DONE) {
         }
-        delete we;
         wqlock.lock();
-        return false;
     }
 
+    delete we;
     return true;
 }
 
-void WaitQueue::NotifyOne() noexcept
+void WaitQueue::Notify(bool one) noexcept
 {
+    // the caller should assure the WaitQueue life time.
+    // this function should assure the WaitQueue do not be access after the wqlock is empty(),
+    // that mean the last wait thread/co may destory the WaitQueue.
+    // all the break out should assure the wqlock is in unlock state.
+    // the continue should assure the wqlock is in lock state.
     wqlock.lock();
-    while (!empty()) {
+    for (; ;) {
+        if (empty()) {
+            wqlock.unlock();
+            break;
+        }
         WaitUntilEntry* we = pop_front();
+        if (we == nullptr) {
+            wqlock.unlock();
+            break;
+        }
+        bool isEmpty = empty();
         CPUEUTask* task = we->task;
-        bool blockThread = BlockThread(task);
-        if (!USE_COROUTINE || we->weType == 2 || blockThread) {
+        if (ThreadNotifyMode(task) || we->weType == 2) {
             std::unique_lock<std::mutex> lk(we->wl);
-            if (blockThread) {
-                task->coRoutine->blockType = BlockType::BLOCK_COROUTINE;
+            we->status.store(we_status::NOTIFING, std::memory_order_release);
+            if (BlockThread(task)) {
+                task->blockType = BlockType::BLOCK_COROUTINE;
                 we->task = nullptr;
             }
             wqlock.unlock();
@@ -207,35 +230,11 @@ void WaitQueue::NotifyOne() noexcept
             wqlock.unlock();
             CoRoutineFactory::CoWakeFunc(task, false);
         }
-        return;
-    }
-    wqlock.unlock();
-}
-
-void WaitQueue::NotifyAll() noexcept
-{
-    wqlock.lock();
-    while (!empty()) {
-        WaitUntilEntry* we = pop_front();
-        CPUEUTask* task = we->task;
-        bool blockThread = BlockThread(task);
-        if (!USE_COROUTINE || we->weType == 2 || blockThread) {
-            std::unique_lock<std::mutex> lk(we->wl);
-            if (blockThread) {
-                task->coRoutine->blockType = BlockType::BLOCK_COROUTINE;
-                we->task = nullptr;
-            }
-            wqlock.unlock();
-            we->cv.notify_one();
-        } else {
-            if (!WeNotifyProc(we)) {
-                continue;
-            }
-            wqlock.unlock();
-            CoRoutineFactory::CoWakeFunc(task, false);
+        if (isEmpty || one) {
+            break;
         }
         wqlock.lock();
     }
-    wqlock.unlock();
 }
+
 } // namespace ffrt

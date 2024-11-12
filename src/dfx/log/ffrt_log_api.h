@@ -18,11 +18,12 @@
 
 #ifdef OHOS_STANDARD_SYSTEM
 #include <array>
+#ifdef FFRT_ENG_DEBUG
+#include <info/fatal_message.h>
+#endif
 #include <string_view>
 #include "hilog/log.h"
-#include <atomic>
-#include <unistd.h>
-#include <cstdint>
+#include "internal_inc/osal.h"
 #include "dfx/bbox/fault_logger_fd_manager.h"
 #else
 #include "log_base.h"
@@ -35,6 +36,8 @@
 #define FFRT_LOG_LEVEL_MAX (FFRT_LOG_DEBUG + 1)
 
 unsigned int GetLogId(void);
+bool IsInWhitelist(void);
+void InitWhiteListFlag(void);
 
 #ifdef OHOS_STANDARD_SYSTEM
 template<size_t N>
@@ -78,8 +81,10 @@ constexpr auto convertFmtToPublic(const char(&str)[N])
 #if (FFRT_LOG_LEVEL >= FFRT_LOG_DEBUG)
 #define FFRT_LOGD(format, ...) \
     do { \
-        constexpr auto fmtPub = convertFmtToPublic("%u:%s:%d " format); \
-        HILOG_IMPL_STD_ARRAY(LOG_CORE, LOG_DEBUG, fmtPub, GetLogId(), __func__, __LINE__, ##__VA_ARGS__); \
+        if (unlikely(IsInWhitelist())) { \
+            constexpr auto fmtPub = convertFmtToPublic("%u:%s:%d " format); \
+            HILOG_IMPL_STD_ARRAY(LOG_CORE, LOG_DEBUG, fmtPub, GetLogId(), __func__, __LINE__, ##__VA_ARGS__); \
+        } \
     } while (0)
 #else
 #define FFRT_LOGD(format, ...)
@@ -132,6 +137,7 @@ constexpr auto convertFmtToPublic(const char(&str)[N])
 #define FFRT_LOGE(format, ...) FFRT_LOG(FFRT_LOG_ERROR, format, ##__VA_ARGS__)
 #endif
 
+
 #ifdef OHOS_STANDARD_SYSTEM
 #define FFRT_BBOX_LOG(format, ...) \
     do { \
@@ -182,4 +188,24 @@ constexpr auto convertFmtToPublic(const char(&str)[N])
         (void)(expr); \
     } while (0)
 
+#ifdef FFRT_ENG_DEBUG
+#define FFRT_UNLIKELY_COND_DO_ABORT(cond, fmt, ...) \
+    do { \
+        if (unlikely(cond)) { \
+            char fatal_msg[256]; \
+            snprintf_s(fatal_msg, sizeof(fatal_msg), sizeof(fatal_msg) - 1, fmt, ##__VA_ARGS__); \
+            FFRT_LOGE(fmt, ##__VA_ARGS__); \
+            set_fatal_message(fatal_msg); \
+            abort(); \
+        } \
+    } while (0)
+
+#else
+#define FFRT_UNLIKELY_COND_DO_ABORT(cond, fmt, ...) \
+    do { \
+        if (unlikely(cond)) { \
+            FFRT_LOGE(fmt, ##__VA_ARGS__); \
+        } \
+    } while (0)
+#endif // FFRT_ENG_DEBUG
 #endif // __FFRT_LOG_API_H__

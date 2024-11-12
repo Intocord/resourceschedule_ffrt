@@ -38,22 +38,21 @@ CPUEUTask* ExecuteCtxTask()
     return ctx->task;
 }
 
-void sleep_until_impl(const time_point_t& to)
+void SleepUntilImpl(const TimePoint& to)
 {
     auto task = ExecuteCtxTask();
-    bool legacyMode = LegacyMode(task);
-    if (!USE_COROUTINE || task == nullptr || legacyMode) {
-        if (legacyMode) {
-            task->coRoutine->blockType = BlockType::BLOCK_THREAD;
+    if (ThreadWaitMode(task)) {
+        if (FFRT_UNLIKELY(LegacyMode(task))) {
+            task->blockType = BlockType::BLOCK_THREAD;
         }
         std::this_thread::sleep_until(to);
-        if (legacyMode) {
-            task->coRoutine->blockType = BlockType::BLOCK_COROUTINE;
+        if (BlockThread(task)) {
+            task->blockType = BlockType::BLOCK_COROUTINE;
         }
         return;
     }
     // be careful about local-var use-after-free here
-    std::function<void(WaitEntry*)> cb([](WaitEntry* we) { CoRoutineFactory::CoWakeFunc(we->task, false); });
+    static std::function<void(WaitEntry*)> cb([](WaitEntry* we) { CoRoutineFactory::CoWakeFunc(we->task, false); });
     FFRT_BLOCK_TRACER(ExecuteCtxTask()->gid, slp);
     CoWait([&](CPUEUTask* task) -> bool { return DelayedWakeup(to, &task->fq_we, cb); });
 }
@@ -68,14 +67,13 @@ API_ATTRIBUTE((visibility("default")))
 void ffrt_yield()
 {
     auto curTask = ffrt::this_task::ExecuteCtxTask();
-    bool legacyMode = LegacyMode(curTask);
-    if (!ffrt::USE_COROUTINE || curTask == nullptr || legacyMode) {
-        if (legacyMode) {
-            curTask->coRoutine->blockType = BlockType::BLOCK_THREAD;
+    if (ThreadWaitMode(curTask)) {
+        if (FFRT_UNLIKELY(LegacyMode(curTask))) {
+            curTask->blockType = BlockType::BLOCK_THREAD;
         }
         std::this_thread::yield();
-        if (legacyMode) {
-            curTask->coRoutine->blockType = BlockType::BLOCK_COROUTINE;
+        if (BlockThread(curTask)) {
+            curTask->blockType = BlockType::BLOCK_COROUTINE;
         }
         return;
     }
@@ -92,7 +90,7 @@ int ffrt_usleep(uint64_t usec)
     auto duration = std::chrono::microseconds{usec};
     auto to = std::chrono::steady_clock::now() + duration;
 
-    ffrt::this_task::sleep_until_impl(to);
+    ffrt::this_task::SleepUntilImpl(to);
     return ffrt_success;
 }
 

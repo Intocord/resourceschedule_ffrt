@@ -14,69 +14,80 @@
  */
 
 #include "sdependence_manager.h"
+#include "dfx/trace_record/ffrt_trace_record.h"
 #include "util/worker_monitor.h"
+#include "util/ffrt_facade.h"
+#include "util/slab.h"
+#include "tm/queue_task.h"
 
-#ifdef ASYNC_STACKTRACE
+#ifdef FFRT_ASYNC_STACKTRACE
 #include "dfx/async_stack/ffrt_async_stack.h"
 #endif
-using namespace OHOS::HiviewDFX;
 
 namespace ffrt {
 
 SDependenceManager::SDependenceManager() : criticalMutex_(Entity::Instance()->criticalMutex_)
 {
+    // control construct sequences of singletons
 #ifdef FFRT_OH_TRACE_ENABLE
     TraceAdapter::Instance();
 #endif
-    // control construct sequences of singletons
-    SimpleAllocator<CPUEUTask>::instance();
-    SimpleAllocator<VersionCtx>::instance();
-#ifdef FFRT_IO_TASK_SCHEDULER
+    SimpleAllocator<CPUEUTask>::Instance();
+    SimpleAllocator<SCPUEUTask>::Instance();
+    SimpleAllocator<QueueTask>::Instance();
+    SimpleAllocator<VersionCtx>::Instance();
+    SimpleAllocator<WaitUntilEntry>::Instance();
+    CoStackAttr::Instance();
     PollerProxy::Instance();
-#endif
     FFRTScheduler::Instance();
     ExecuteUnit::Instance();
     TaskState::RegisterOps(TaskState::EXITED,
         [this](CPUEUTask* task) { return this->onTaskDone(static_cast<SCPUEUTask*>(task)), true; });
 
 #ifdef FFRT_WORKER_MONITOR
-    static WorkerMonitor workerMonitor;
+    WorkerMonitor::GetInstance();
 #endif
 #ifdef FFRT_OH_TRACE_ENABLE
     _StartTrace(HITRACE_TAG_FFRT, "dm_init", -1); // init g_tagsProperty for ohos ffrt trace
     _FinishTrace(HITRACE_TAG_FFRT);
 #endif
+    QueueMonitor::GetInstance();
+    GetIOPoller();
+    DelayedWorker::GetInstance();
 }
 
 SDependenceManager::~SDependenceManager()
 {
 }
 
-void SDependenceManager::onSubmit(bool has_handle, ffrt_task_handle_t &handle, ffrt_function_header_t *f,
-    const ffrt_deps_t *ins, const ffrt_deps_t *outs, const task_attr_private *attr)
+void SDependenceManager::RemoveRepeatedDeps(std::vector<CPUEUTask*>& in_handles, const ffrt_deps_t* ins, const ffrt_deps_t* outs,
+    std::vector<const void *>& insNoDup, std::vector<const void *>& outsNoDup)
 {
-    // 1 Init eu and scheduler
-    auto ctx = ExecuteCtx::Cur();
-    auto en = Entity::Instance();
-
-    // 2 Get current task's parent
-    auto parent = (ctx->task && ctx->task->type == ffrt_normal_task) ? ctx->task : DependenceManager::Root();
-
-    std::vector<const void*> insNoDup;
-    std::vector<const void*> outsNoDup;
-    std::vector<CPUEUTask*> in_handles;
     // signature去重：1）outs去重
     if (outs) {
-        if (!outsDeDup(outsNoDup, outs)) {
-            FFRT_LOGE("onSubmit outsDeDup error");
-            return;
-        }
+        OutsDedup(outsNoDup, outs);
     }
 
     // signature去重：2）ins去重（不影响功能，skip）；3）ins不和outs重复（当前不支持weak signature）
     if (ins) {
-        insDeDup(in_handles, insNoDup, outsNoDup, ins);
+        InsDedup(in_handles, insNoDup, outsNoDup, ins);
     }
+}
+
+void SDependenceManager::onSubmit(bool has_handle, ffrt_task_handle_t &handle, ffrt_function_header_t *f,
+    const ffrt_deps_t *ins, const ffrt_deps_t *outs, const task_attr_private *attr)
+{
+    // 0 check outs handle
+    if (!CheckOutsHandle(outs)) {
+        FFRT_LOGE("outs contain handles error");
+        return;
+    }
+
+    // 1 Init eu and scheduler
+    auto ctx = ExecuteCtx::Cur();
+
+    // 2 Get current task's parent
+    auto parent = (ctx->task && ctx->task->type == ffrt_normal_task) ? ctx->task : DependenceManager::Root();
 
     // 2.1 Create task ctx
     SCPUEUTask* task = nullptr;
@@ -87,22 +98,19 @@ void SDependenceManager::onSubmit(bool has_handle, ffrt_task_handle_t &handle, f
     }
     FFRT_TRACE_BEGIN(("submit|" + std::to_string(task->gid)).c_str());
     FFRT_LOGD("submit task[%lu], name[%s]", task->gid, task->label.c_str());
-#ifdef ASYNC_STACKTRACE
+#ifdef FFRT_ASYNC_STACKTRACE
     {
         task->stackId = FFRTCollectAsyncStack();
     }
 #endif
 
-#ifdef FFRT_HITRACE_ENABLE
-    if (HiTraceChain::GetId().IsValid() && task != nullptr) {
-        task->traceId_ = std::make_unique<HiTraceId>(HiTraceChain::CreateSpan());
-        HiTraceChain::Tracepoint(HITRACE_TP_CS, *(task->traceId_), "ffrt::SDependenceManager::onSubmit");
-    }
-#endif
+    QoS qos = (attr == nullptr ? QoS() : QoS(attr->qos_));
+    FFRTTraceRecord::TaskSubmit<ffrt_normal_task>(qos, &(task->createTime), &(task->fromTid));
 
-#ifdef FFRT_BBOX_ENABLE
-    TaskSubmitCounterInc();
-#endif
+    std::vector<const void*> insNoDup;
+    std::vector<const void*> outsNoDup;
+    RemoveRepeatedDeps(task->in_handles, ins, outs, insNoDup, outsNoDup);
+
 #ifdef FFRT_OH_WATCHDOG_ENABLE
     if (attr != nullptr && IsValidTimeout(task->gid, attr->timeout_)) {
         task->isWatchdogEnable = true;
@@ -115,17 +123,15 @@ void SDependenceManager::onSubmit(bool has_handle, ffrt_task_handle_t &handle, f
         handle = static_cast<ffrt_task_handle_t>(task);
         outsNoDup.push_back(handle); // handle作为任务的输出signature
     }
-    QoS qos = (attr == nullptr ? QoS() : QoS(attr->qos_));
     task->SetQos(qos);
     /* The parent's number of subtasks to be completed increases by one,
         * and decreases by one after the subtask is completed
         */
     task->IncChildRef();
 
-    std::vector<std::pair<VersionCtx*, NestType>> inDatas;
-    std::vector<std::pair<VersionCtx*, NestType>> outDatas;
-
     if (!(insNoDup.empty() && outsNoDup.empty())) {
+        std::vector<std::pair<VersionCtx*, NestType>> inDatas;
+        std::vector<std::pair<VersionCtx*, NestType>> outDatas;
         // 3 Put the submitted task into Entity
         std::lock_guard<decltype(criticalMutex_)> lg(criticalMutex_);
 
@@ -144,55 +150,44 @@ void SDependenceManager::onSubmit(bool has_handle, ffrt_task_handle_t &handle, f
                 o.first->AddProducer(task);
             }
         }
-        task->in_handles.swap(in_handles);
-        if (task->depRefCnt != 0) {
+        if (task->dataRefCnt.submitDep != 0) {
             FFRT_BLOCK_TRACER(task->gid, dep);
-
-#ifdef FFRT_HITRACE_ENABLE
-            if (task != nullptr && task->traceId_ != nullptr) {
-                HiTraceChain::Tracepoint(HITRACE_TP_CR, *(task->traceId_), "ffrt::SDependenceManager::onSubmit");
-            }
-#endif
             FFRT_TRACE_END();
             return;
         }
     }
-
-#ifdef FFRT_HITRACE_ENABLE
-    if (task != nullptr && task->traceId_ != nullptr) {
-        HiTraceChain::Tracepoint(HITRACE_TP_CR, *(task->traceId_), "ffrt::SDependenceManager::onSubmit");
+    
+    if (attr != nullptr) {
+        task->notifyWorker_ = attr->notifyWorker_;
     }
-#endif
 
     FFRT_LOGD("Submit completed, enter ready queue, task[%lu], name[%s]", task->gid, task->label.c_str());
     task->UpdateState(TaskState::READY);
-#ifdef FFRT_BBOX_ENABLE
-    TaskEnQueuCounterInc();
-#endif
+    FFRTTraceRecord::TaskEnqueue<ffrt_normal_task>(qos);
     FFRT_TRACE_END();
 }
 
 void SDependenceManager::onWait()
 {
     auto ctx = ExecuteCtx::Cur();
-    auto baseTask = ctx->task ? ctx->task : DependenceManager::Root();
+    auto baseTask = (ctx->task && ctx->task->type == ffrt_normal_task) ? ctx->task : DependenceManager::Root();
     auto task = static_cast<SCPUEUTask*>(baseTask);
-    bool legacyMode = LegacyMode(task);
-    if (!USE_COROUTINE || task->parent == nullptr || legacyMode) {
-        std::unique_lock<std::mutex> lck(task->lock);
+
+    if (ThreadWaitMode(task)) {
+        std::unique_lock<std::mutex> lck(task->mutex_);
         task->MultiDepenceAdd(Denpence::CALL_DEPENCE);
         FFRT_LOGD("onWait name:%s gid=%lu", task->label.c_str(), task->gid);
-        if (legacyMode) {
-            task->coRoutine->blockType = BlockType::BLOCK_THREAD;
+        if (FFRT_UNLIKELY(LegacyMode(task))) {
+            task->blockType = BlockType::BLOCK_THREAD;
         }
-        task->childWaitCond_.wait(lck, [task] { return task->childWaitRefCnt == 0; });
+        task->waitCond_.wait(lck, [task] { return task->childRefCnt == 0; });
         return;
     }
 
     auto childDepFun = [&](ffrt::CPUEUTask* task) -> bool {
         auto sTask = static_cast<SCPUEUTask*>(task);
-        std::unique_lock<std::mutex> lck(sTask->lock);
-        if (sTask->childWaitRefCnt == 0) {
+        std::unique_lock<std::mutex> lck(sTask->mutex_);
+        if (sTask->childRefCnt == 0) {
             return false;
         }
         sTask->MultiDepenceAdd(Denpence::CALL_DEPENCE);
@@ -212,6 +207,7 @@ void SDependenceManager::onWait(const ffrt_deps_t* deps)
     auto ctx = ExecuteCtx::Cur();
     auto baseTask = (ctx->task && ctx->task->type == ffrt_normal_task) ? ctx->task : DependenceManager::Root();
     auto task = static_cast<SCPUEUTask*>(baseTask);
+    task->dataRefCnt.waitDep = 0;
 
     auto dataDepFun = [&]() {
         std::vector<VersionCtx*> waitDatas;
@@ -243,16 +239,15 @@ void SDependenceManager::onWait(const ffrt_deps_t* deps)
         }
     };
 
-    bool legacyMode = LegacyMode(task);
-    if (!USE_COROUTINE || task->parent == nullptr || legacyMode) {
+    if (ThreadWaitMode(task)) {
         dataDepFun();
-        std::unique_lock<std::mutex> lck(task->lock);
+        std::unique_lock<std::mutex> lck(task->mutex_);
         task->MultiDepenceAdd(Denpence::DATA_DEPENCE);
         FFRT_LOGD("onWait name:%s gid=%lu", task->label.c_str(), task->gid);
-        if (legacyMode) {
-            task->coRoutine->blockType = BlockType::BLOCK_THREAD;
+        if (FFRT_UNLIKELY(LegacyMode(task))) {
+            task->blockType = BlockType::BLOCK_THREAD;
         }
-        task->dataWaitCond_.wait(lck, [task] { return task->dataWaitRefCnt == 0; });
+        task->waitCond_.wait(lck, [task] { return task->dataRefCnt.waitDep == 0; });
         return;
     }
 
@@ -260,8 +255,8 @@ void SDependenceManager::onWait(const ffrt_deps_t* deps)
         auto sTask = static_cast<SCPUEUTask*>(task);
         dataDepFun();
         FFRT_LOGD("onWait name:%s gid=%lu", sTask->label.c_str(), sTask->gid);
-        std::unique_lock<std::mutex> lck(sTask->lock);
-        if (sTask->dataWaitRefCnt == 0) {
+        std::unique_lock<std::mutex> lck(sTask->mutex_);
+        if (sTask->dataRefCnt.waitDep == 0) {
             return false;
         }
         sTask->MultiDepenceAdd(Denpence::DATA_DEPENCE);
@@ -272,12 +267,16 @@ void SDependenceManager::onWait(const ffrt_deps_t* deps)
     CoWait(pendDataDepFun);
 }
 
+int SDependenceManager::onExecResults(ffrt_task_handle_t handle)
+{
+    return 0;
+}
+
 void SDependenceManager::onTaskDone(CPUEUTask* task)
 {
     auto sTask = static_cast<SCPUEUTask*>(task);
-#ifdef FFRT_BBOX_ENABLE
-    TaskDoneCounterInc();
-#endif
+    FFRTTraceRecord::TaskDone<ffrt_normal_task>(task->GetQos());
+    FFRTTraceRecord::TaskDone<ffrt_normal_task>(task->GetQos(),  task);
     FFRT_TRACE_SCOPE(1, ontaskDone);
     sTask->DecChildRef();
     if (!(sTask->ins.empty() && sTask->outs.empty())) {
@@ -359,5 +358,20 @@ void SDependenceManager::MapSignature2Deps(SCPUEUTask* task, const std::vector<c
     add_outversion:
         outVersions.push_back({version, type});
     }
+}
+
+int SDependenceManager::onSkip(ffrt_task_handle_t handle)
+{
+    FFRT_COND_DO_ERR((handle == nullptr), return ffrt_error_inval, "input ffrt task handle is invalid.");
+
+    ffrt::CPUEUTask *task = static_cast<ffrt::CPUEUTask*>(handle);
+    auto exp = ffrt::SkipStatus::SUBMITTED;
+    if (__atomic_compare_exchange_n(&task->skipped, &exp, ffrt::SkipStatus::SKIPPED, 0, __ATOMIC_ACQUIRE,
+        __ATOMIC_RELAXED)) {
+        return ffrt_success;
+    }
+
+    FFRT_LOGE("skip task [%lu] failed", task->gid);
+    return ffrt_error;
 }
 } // namespace ffrt

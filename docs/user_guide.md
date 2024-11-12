@@ -744,9 +744,9 @@ void queue::submit(std::function<void()>&& func, const task_attr& attr);
 
 * 参数：
 
-  `func`：可被std::function接收的一切CPU可执行体，可以为C++定义的Lambda函数闭包，函数指针，甚至时函数对象
+  `func`：可被std::function接收的一切CPU可执行体，可以为C++定义的Lambda函数闭包，函数指针，甚至是函数对象
 
-  `attr`：该参数时可选的，用于描述task的属性，如qos、delay、timeout等，详见[task_attr](#task_attr)章节
+  `attr`：该参数是可选的，用于描述task的属性，如qos、delay、timeout等，详见[task_attr](#task_attr)章节
 
 * 返回值：不涉及
 
@@ -765,7 +765,7 @@ task_handle queue::submit_h(std::function<void()>&& func, const task_attr& attr)
 
 * 参数：
 
-  `func`：可被std::function接收的一切CPU可执行体，可以为C++定义的Lambda函数闭包，函数指针，甚至时函数对象
+  `func`：可被std::function接收的一切CPU可执行体，可以为C++定义的Lambda函数闭包，函数指针，甚至是函数对象
 
   `attr`：该参数时可选的，用于描述task的属性，如qos、delay、timeout等，详见[task_attr](#task_attr)章节
 
@@ -823,10 +823,10 @@ int main(int narg, char** argv)
     q.submit([&x] { x += 10; });
 
     // 提交串行任务，并返回任务句柄
-    task_handle t1 = q.submit_h([&x] { x += 10; });
+    ffrt::task_handle t1 = q.submit_h([&x] { x += 10; });
 
     // 提交串行任务，设置延时时间1000us，并返回任务句柄
-    task_handle t2 = q.submit_h([&x] { x += 10; }, ffrt::task_attr().delay(1000));
+    ffrt::task_handle t2 = q.submit_h([&x] { x += 10; }, ffrt::task_attr().delay(1000));
 
     // 等待指定任务执行完成
     q.wait(t1);
@@ -848,9 +848,9 @@ int main(int narg, char** argv)
 
 * 生命周期，进程结束前需要释放FFRT资源。
 
-  例如SA业务，会在全局变量中管理串行队列。由于进程会先卸载libffrt.so再释放全局变量，如果进程结束时，SA未显式释放持有的队列，队列将随全局变量析构，析构时会访问已释放的ffrt资源，导致Fuzz用例出现use-after-free问题。
+  例如SA业务，会在全局变量中管理串行队列。由于进程会先卸载libffrt.so再释放全局变量，如果进程结束时，SA未显示释放持有的串行队列，队列将随全局变量析构，析构时会访问已释放的ffrt资源，导致Fuzz用例出现use-after-free问题。
 
-* 不允许再串行任务中调用ffrt::submit和ffrt::wait，其行为是未定义的
+* 不允许在串行任务中调用ffrt::submit和ffrt::wait，其行为是未定义的
 
 * 不允许使用ffrt::wait等待一个串行任务
 
@@ -960,7 +960,7 @@ queue_attr& callback(std::function<void()>& func);
 
 * 参数：
 
-  `func`：可被std::function接收的一切CPU可执行体，可以为C++定义的Lambda函数闭包，函数指针，甚至时函数对象
+  `func`：可被std::function接收的一切CPU可执行体，可以为C++定义的Lambda函数闭包，函数指针，甚至是函数对象
 
 * 返回值：
 
@@ -989,8 +989,9 @@ ffrt_function_header_t* callback() const;
 
 int main(int narg, char** argv)
 {
+    int x = 0;
     std::function<void()> callbackFunc = [&x]() {
-        ...
+        x++;
     };
 
     // 创建队列，可设置队列优先级，默认为default等级
@@ -1618,9 +1619,6 @@ static inline void ffrt_submit_c(ffrt_function_t func, const ffrt_function_t aft
     ffrt_submit_base(ffrt_create_function_wrapper(func, after_func, arg), in_deps, out_deps, attr);
 }
 
-#define ffrt_deps_define(name, dep1, ...) const void* __v_##name[] = {dep1, ##__VA_ARGS__}; \
-    ffrt_deps_t name = {sizeof(__v_##name) / sizeof(void*), __v_##name}
-
 void fib_ffrt(void* arg)
 {
     fib_ffrt_s* p = (fib_ffrt_s*)arg;
@@ -1633,10 +1631,14 @@ void fib_ffrt(void* arg)
         int y1, y2;
         fib_ffrt_s s1 = {x - 1, &y1};
         fib_ffrt_s s2 = {x - 2, &y2};
-        ffrt_deps_define(dx, &x);
-        ffrt_deps_define(dy1, &y1);
-        ffrt_deps_define(dy2, &y2);
-        ffrt_deps_define(dy12, &y1, &y2);
+        const std::vector<ffrt_dependence_t> dx_deps = {{ffrt_dependence_data, &x}};
+        ffrt_deps_t dx{static_cast<uint32_t>(dx_deps.size()), dx_deps.data()};
+        const std::vector<ffrt_dependence_t> dy1_deps = {{ffrt_dependence_data, &y1}};
+        ffrt_deps_t dy1{static_cast<uint32_t>(dy1_deps.size()), dy1_deps.data()};
+        const std::vector<ffrt_dependence_t> dy2_deps = {{ffrt_dependence_data, &y2}};
+        ffrt_deps_t dy2{static_cast<uint32_t>(dy2_deps.size()), dy2_deps.data()};
+        const std::vector<ffrt_dependence_t> dy12_deps = {{ffrt_dependence_data, &y1}, {ffrt_dependence_data, &y2}};
+        ffrt_deps_t dy12{static_cast<uint32_t>(dy12_deps.size()), dy12_deps.data()};
         ffrt_submit_c(fib_ffrt, NULL, &s1, &dx, &dy1, NULL);
         ffrt_submit_c(fib_ffrt, NULL, &s2, &dx, &dy2, NULL);
         ffrt_wait_deps(&dy12);
@@ -1648,7 +1650,8 @@ int main(int narg, char** argv)
 {
     int r;
     fib_ffrt_s s = {10, &r};
-    ffrt_deps_define(dr, &r);
+    const std::vector<ffrt_dependence_t> dr_deps = {{ffrt_dependence_data, &r}};
+    ffrt_deps_t dr{static_cast<uint32_t>(dr_deps.size()), dr_deps.data()};
     ffrt_submit_c(fib_ffrt, NULL, &s, NULL, &dr, NULL);
     ffrt_wait_deps(&dr);
     printf("fibonacci 10: %d\n", r);
@@ -1677,7 +1680,7 @@ int main(int narg, char** argv)
 ```{.cpp}
 typedef struct {
     uint32_t len;
-    const void* const * items;
+    const ffrt_dependence_t* items;
 } ffrt_deps_t;
 ```
 
@@ -1711,8 +1714,8 @@ int main(int narg, char** argv)
     int x1 = 1;
     int x2 = 2;
     
-    void *t[] = {&x1, &x2};
-    ffrt_deps_t deps = {2, (const void* const *)&t};
+    const std::vector<ffrt_dependence_t> t_deps = {{ffrt_dependence_data, &x1}, {ffrt_dependence_data, &x2}};
+    ffrt_deps_t deps{static_cast<uint32_t>(t_deps.size()), t_deps.data()};
     // some code use deps
     return 0;
 }
@@ -1729,13 +1732,12 @@ int main(int narg, char** argv)
     int x1 = 1;
     int x2 = 2;
     
-    void** t = (void**)malloc(sizeof(void*) * 2);
-    t[0]= &x1;
-    t[1]= &x2;
+    ffrt_dependence_t* t = new ffrt_dependence_t[2];
+    t[0]= {ffrt_dependence_data, &x1};
+    t[1]= {ffrt_dependence_data, &x2};
     ffrt_deps_t deps = {2, t};
     
     // some code use deps
-    free(t);
     return 0;
 }
 ```
@@ -1985,23 +1987,23 @@ static inline void ffrt_submit_c(ffrt_function_t func, const ffrt_function_t aft
     ffrt_submit_base(ffrt_create_function_wrapper(func, after_func, arg), in_deps, out_deps, attr);
 }
 
-#define ffrt_deps_define(name, dep1, ...) const void* __v_##name[] = {dep1, ##__VA_ARGS__}; \
-    ffrt_deps_t name = {sizeof(__v_##name) / sizeof(void*), __v_##name}
-
 int main(int narg, char** argv)
 {  
     // handle work with submit
     ffrt_task_handle_t h = ffrt_submit_h_c(func0, NULL, NULL, NULL, NULL, NULL); // not need some data in this task
     int x = 1;
-    ffrt_deps_define(d1, &x);
-    ffrt_deps_define(d2, &x, h);
+    const std::vector<ffrt_dependence_t> d1_deps = {{ffrt_dependence_data, &x}};
+    ffrt_deps_t d1{static_cast<uint32_t>(d1_deps.size()), d1_deps.data()};
+    const std::vector<ffrt_dependence_t> d2_deps = {{ffrt_dependence_data, &x}, {ffrt_dependence_data, h}};
+    ffrt_deps_t d2{static_cast<uint32_t>(d2_deps.size()), d2_deps.data()};
     ffrt_submit_c(func1, NULL, &x, NULL, &d1, NULL);
     ffrt_submit_c(func2, NULL, &x, &d2, NULL, NULL); // this task depend x and h
     ffrt_task_handle_destroy(h);
     
     // handle work with wait
     ffrt_task_handle_t h2 = ffrt_submit_h_c(func3, NULL, &x, NULL, NULL, NULL);
-    ffrt_deps_define(d3, h2);
+    const std::vector<ffrt_dependence_t> d3_deps = {{ffrt_dependence_data, h2}};
+    ffrt_deps_t d3{static_cast<uint32_t>(d3_deps.size()), d3_deps.data()};
     ffrt_wait_deps(&d3);
     ffrt_task_handle_destroy(h2);
     printf("x = %d", x);
@@ -2235,7 +2237,7 @@ int main(int narg, char** argv)
     // 3、提交串行任务
     ffrt_queue_submit(queue_handle, create_function_wrapper(basicFunc, ffrt_function_kind_queue), nullptr);
 
-    // 4、提交出啊逆行任务，并返回任务句柄
+    // 4、提交串行任务，并返回任务句柄
     ffrt_task_handle_t t1 = ffrt_queue_submit_h(queue_handle, create_function_wrapper(basicFunc, ffrt_function_kind_queue), nullptr);
     // 5、等待指定任务执行完成
     ffrt_queue_wait(t1);
@@ -2276,7 +2278,7 @@ ffrt_qos_t ffrt_queue_attr_get_qos(const ffrt_queue_attr_t* attr);
 void ffrt_queue_attr_set_timeout(ffrt_queue_attr_t* attr, uint64_t timeout_us);
 uint64_t ffrt_queue_attr_get_timeout(const ffrt_queue_attr_t* attr);
 
-void ffrt_queue_attr_set_callback(ffrt_queue_attr_t* f);
+void ffrt_queue_attr_set_callback(ffrt_queue_attr_t* attr, ffrt_function_header_t* f);
 ffrt_function_header_t* ffrt_queue_attr_get_callback(const ffrt_queue_attr_t* attr);
 ```
 
@@ -2360,7 +2362,7 @@ void ffrt_queue_attr_set_timeout(ffrt_queue_attr_t* attr, uint64_t timeout_us);
 uint64_t ffrt_queue_attr_get_timeout(const ffrt_queue_attr_t* attr);
 ```
 
-* 描述：获取串行队列任务执行超时时间
+* 描述：获取所设置的串行队列任务执行超时时间
 
 * 参数：
 
@@ -2370,7 +2372,7 @@ uint64_t ffrt_queue_attr_get_timeout(const ffrt_queue_attr_t* attr);
 
 ##### ffrt_queue_attr_set_callback
 ```{.cpp}
-void ffrt_queue_attr_set_callback(ffrt_queue_attr_t* f);
+void ffrt_queue_attr_set_callback(ffrt_queue_attr_t* attr, ffrt_function_header_t* f);
 ```
 
 * 描述：设置串行队列超时回调函数
@@ -2394,10 +2396,10 @@ ffrt_function_header_t* ffrt_queue_attr_get_callback(const ffrt_queue_attr_t* at
 
   `attr`：所创建的串行队列属性
 
-* 返回值：串行队列超时回调函数
+* 返回值：串行队列任务超时回调函数
 
 #### 样例
-```
+```{.cpp}
 #include <stdio.h>
 #include "ffrt.h"
 
@@ -2430,6 +2432,236 @@ int main(int narg, char** argv)
 }
 ```
 
+### ffrt_loop_t
+<hr/>
+
+* 为满足美团生态对接的要求，扩展了FFRT基本功能。新增了支持定时器、线程间通信、N并发队列、并提供Loop机制（在用户创建的线程内循环执行用户提交的任务）等功能
+
+#### 声明
+
+```{.c}
+typedef void* ffrt_loop_t
+
+ffrt_loop_t ffrt_loop_create(ffrt_queue_t queue);
+int ffrt_loop_destroy(ffrt_loop_t loop);
+int ffrt_loop_run(ffrt_loop_t loop);
+void ffrt_loop_stop(ffrt_loop_t loop);
+int ffrt_loop_epoll_ctl(ffrt_loop_t loop, int op, int fd, uint32_t events, void *data, ffrt_poller_cb cb);
+ffrt_timer_t ffrt_loop_timer_start(
+    ffrt_loop_t loop, uint64_t timeout, void* data, ffrt_timer_cb cb, bool repeat);
+int ffrt_loop_timer_stop(ffrt_loop_t loop, ffrt_timer_t handle);
+```
+
+#### 参数
+
+`queue`: 表示一个队列句柄
+
+`loop`: 表示一个loop句柄
+
+`op`: 表示目标文件描述符的操作
+
+`fd`: 表示执行操作的目标文件描述符
+
+`events`: 表示跟目标文件描述符相关联的事件类型
+
+`data`: 表示回调函数中被用户使用的数据
+
+`cb`: 表示一个回调函数，当目标文件描述符被获取时执行
+
+`timeout`: 表示函数调用中阻塞时间的上限，单位为毫秒
+
+`repeat`: 表示是否重复这个定时器
+
+#### 返回值
+* ffrt_loop_create接口：当loop成功创建后返回一个非空的loop句柄，否则返回一个空指针
+* ffrt_loop_destroy接口：当loop成功被销毁返回0，否则返回-1
+* ffrt_loop_run接口：当loop成功运行返回0，否则返回-1
+* ffrt_loop_epoll_ctl接口：如果成功在loop里添加/删除fd，返回0，否则返回-1
+* ffrt_loop_timer_start接口：在loop里开启一个定时器，返回该定时器的句柄
+* ffrt_loop_timer_stop接口：在loop里停止一个目标定时器，停止成功：返回0，如果停止失败：返回-1
+
+#### 描述
+* FFRT提供loop的编程机制，loop支持任务提交，提交的任务直接在用户线程中执行
+* FFRT loop基于FFRT queue构建任务队列，基于FFRT Poller实现事件监听，loop内部自动遍历任务队列执行任务，当没有任务时进入Poller的epoll_wait监听事件，线程进入休眠状态
+* 支持用户通过接口创建loop，返回给用户loop句柄，创建loop时需要传入一个已创建的FFRT queue作为该loop的任务队列
+* loop创建后支持向queue中提交任务，并支持在loop run的过程中向queue中提交任务
+* 提供ffrt_loop_create接口创建loop，用户传入queue，创建时将loop和queue相互绑定
+* **注意：这里对传入的queue要求从未提交过任务，即：不支持queue的任务既在worker上执行又在用户线程上执行**
+* **注意：传入的queue类型仅支持N并发队列，不支持其它类型的队列**
+* 提供ffrt_loop_run接口，运行loop，loop启动后遍历queue中的任务执行
+* 提供ffrt_loop_stop接口，停止运行loop，停止后loop不能再运行
+* 提供ffrt_loop_destroy接口，将loop销毁，同时解除queue和loop间的绑定关系，意味着loop销毁后不能再向该queue提交任务
+* 提供ffrt_loop_epoll_ctl接口，使用户可以监听/删除一个fd，当fd被调用时，执行用户的回调函数
+* 提供ffrt_loop_timer_start接口，在loop中开始一个定时器
+* 提供ffrt_loop_timer_stop接口，在loop中停止一个目标定时器
+
+#### 样例
+```{.c}
+#include <stdio.h>
+#include "ffrt.h"
+
+using namespace ffrt;
+using namespace std;
+
+int main(int narg, char** argv)
+{
+    // step1: 创建queue
+    ffrt_queue_attr_t queue_attr;
+    (void)ffrt_queue_attr_init(&queue_attr);
+    ffrt_queue_t queue_handle = ffrt_queue_create(ffrt_queue_concurrent, "test_queue", &queue_attr);
+
+    // step2: 创建loop
+    auto loop = ffrt_loop_create(queue_handle);
+
+    // step3: 此时可以向loop提交任务
+    int result1 = 0;
+    std::function<void()>&& basicFunc1 = [&result1]() { result1 += 10; };
+    ffrt_task_handle_t task1 = ffrt_queue_submit_h(queue_handle,
+        create_function_wrapper(basicFunc1, ffrt_function_kind_queue), nullptr);
+    
+    // step4: 在进程中执行loop run
+    pthread_t thread;
+    pthread_create(&thread, 0, ThreadFunc, loop);
+
+    static int x = 0;
+    int* xf = &x;
+    void* data = xf;
+    uint64_t timeout1 = 20;
+    uint64_t timeout2 = 10;
+    uint64_t expected = 0xabacadae;
+    int testFd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
+
+    struct TestData testData {.fd = testFd, .expected = expected};
+    EXPECT_EQ(0, ffrt_loop_timer_start(loop, timeout1, data, cb, false));
+    EXPECT_EQ(1, ffrt_loop_timer_start(loop, timeout2, data, cb, false));
+
+    ffrt_loop_epoll_ctl(loop, EPOLL_CTL_ADD, testFd, EPOLLIN, (void*)(&testData), testCallBack);
+    ssize_t n = write(testFd, &expected, sizeof(uint64_t));
+    EXPECT_EQ(n, sizeof(uint64_t));
+    usleep(25000);
+    ffrt_loop_epoll_ctl(loop, EPOLL_CTL_DEL, testFd, 0, nullptr, nullptr);
+
+    EXPECT_EQ(2, x);
+
+    // step5: 继续向loop上提交任务
+    int result2 = 0;
+    std::function<void()>&& basicFunc2 = [&result2]() { result2 += 20; };
+    ffrt_task_handle_t task2 = ffrt_queue_submit_h(queue_handle,
+        create_function_wrapper(basicFunc2, ffrt_function_kind_queue), nullptr);
+    
+    ffrt_queue_wait(task1);
+    ffrt_queue_wait(task2);
+    EXPECT_EQ(result1, 10);
+    EXPECT_EQ(result2, 20);
+
+    // step6: 停止loop
+    ffrt_loop_stop(loop);
+    pthread_join(thread, nullptr);
+
+    // step7: loop销毁
+    ffrt_loop_destroy(loop);
+
+    // step8: 队列销毁
+    ffrt_queue_attr_destroy(&queue_attr);
+    ffrt_queue_destroy(queue_handle);
+}
+
+```
+
+### ffrt_timer_t
+<hr/>
+
+* FFRT timer基于epoll实现定时功能，epoll是一种I/O事件监听、通知机制。在定期执行PollOnce时会根据所设的timeout时间执行其中的epoll_wait阻塞等待注册的事件发生。epoll_wait的参数timeout是函数调用中阻塞时间的上限，单位是ms，若timeout > 0，则在期间有检测到对象变为ready状态或者捕获到信号然后返回，否则直到超时。Timeout = -1则会一直在阻塞。
+
+#### 声明
+```{.c}
+ffrt_timer_t ffrt_timer_start(ffrt_qos_t qos, uint64_t timeout, void* data, ffrt_timer_cb cb, bool repeat);
+int ffrt_timer_stop(ffrt_qos_t qos, ffrt_timer_t handle);
+```
+
+#### 参数
+
+`qos`
+
+* 表示运行定时器work的优先级
+
+`timeout`
+
+* 表示函数调用中阻塞时长的上限，单位为毫秒
+
+`data`
+
+* 表示回调函数中使用的用户数据
+
+`cb`
+
+* 表示在超时之后被执行的用户回调函数
+
+`repeat`
+
+* 表示是否重复这个定时器
+
+`handle`
+
+* 表示目标定时器的句柄
+
+
+#### 返回值
+
+* ffrt_timer_start接口：返回一个定时器句柄
+* ffrt_timer_stop接口：成功停止一个目标定时器，返回0；否则返回-1
+
+
+#### 描述
+
+* 提供接口ffrt_timer_start设定超时的绝对时间，用于设定epoll_wait阻塞时间，若调用PollOnce时已超时，则执行入参所设的回调函数cb
+* 提供接口ffrt_timer_stop用于根据任务handle取消定时任务
+* 当timer超时回调被执行时，ffrt会记录并保存handle的执行状态（执行中、执行完成），该记录会在ffrt_timer_stop被调用后删除。因此建议ffrt_timer_start和ffrt_timer_stop接口成对使用，否则可能造成记录数据的无限膨胀
+
+
+#### 样例
+
+```{.c}
+#include <stdio.h>
+#include "ffrt.h"
+
+using namespace ffrt
+using namespace std
+
+struct TestData {
+    int fd;
+    uint64_t expected;
+};
+
+int main(int narg, char** argv)
+{
+    static int x = 0;
+    int* xf = &x;
+    void* data = xf;
+    uint64_t timeout = 20;
+    uint64_t expected = 0xabacadae;
+    int testFd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
+
+    struct TestData testData {.fd = testFd, .expected = expected};
+    ffrt::submit([=]() {
+        ffrt_qos_t taskQos = ffrt_this_task_get_qos();
+        int handle = ffrt_timer_start(taskQos, timeout, data, cb, false);
+
+        ffrt_epoll_ctl(taskQos, EPOLL_CTL_ADD, testFd, EPOLLIN, (void*)(&testData), testCallBack);
+        ffrt_usleep(19000);
+        ffrt_timer_stop(taskQos, handle);
+        ssize_t n = write(testFd, &expected, sizeof(uint64_t));
+        stall_us(200);
+
+        ffrt_epoll_ctl(taskQos, EPOLL_CTL_DEL, testFd, 0, nullptr, nullptr);
+    }, {}, {});
+    ffrt::wait();
+}
+
+```
+
+
+
 
 ## 同步原语
 
@@ -2451,6 +2683,18 @@ typedef enum {
 
 struct ffrt_mutex_t;
 
+struct ffrt_mutexattr_t;
+
+typedef enum {
+    ffrt_mutex_normal = 0,
+    ffrt_mutex_recursive = 2,
+    ffrt_mutex_default = ffrt_mutex_normal
+} ffrt_mutex_type;
+
+int ffrt_mutexattr_init(ffrt_mutexattr_t* attr);
+int ffrt_mutexattr_settype(ffrt_mutexattr_t* attr, int type);
+int ffrt_mutexattr_gettype(ffrt_mutexattr_t* attr, int* type);
+int ffrt_mutexattr_destroy(ffrt_mutexattr_t* attr);
 int ffrt_mutex_init(ffrt_mutex_t* mutex, const ffrt_mutexattr_t* attr);
 int ffrt_mutex_lock(ffrt_mutex_t* mutex);
 int ffrt_mutex_unlock(ffrt_mutex_t* mutex);
@@ -2459,25 +2703,31 @@ int ffrt_mutex_destroy(ffrt_mutex_t* mutex);
 ```
 
 #### 参数
+`type`
+
+* FFRT锁类型，当前仅支持互斥锁ffrt_mutex_normal和递归锁ffrt_mutex_recursive
 
 `attr`
 
-* 当前FFRT只支持基础类型的mutex，因此attr必须为空指针
+* FFRT锁属性，attr如果为空指针代表互斥锁mutex
 
 `mutex`
 
-* 指向所操作的互斥锁的指针
+* 指向所操作的锁指针
 
 #### 返回值
 
 * 若成功则为 ffrt_success ，否则发生错误
 
 #### 描述
-* 该接口只能在FFRT task 内部调用，在FFRT task 外部调用存在未定义的行为
+* 该接口支持在FFRT task 内部调用，也支持在FFRT task 外部调用
 * 该功能能够避免pthread传统的pthread_mutex_t 在抢不到锁时陷入内核的问题，在使用得当的条件下将会有更好的性能
-* **注意：目前暂不支持递归和定时功能**
+* **注意：目前暂不支持定时功能**
+* **注意：C API中的ffrt_mutexattr_t需要用户调用`ffrt_mutexattr_init`和`ffrt_mutexattr_destroy`显示创建和销毁，而C++ API无需该操作**
 * **注意：C API中的ffrt_mutex_t需要用户调用`ffrt_mutex_init`和`ffrt_mutex_destroy`显式创建和销毁，而C++ API无需该操作**
 * **注意：C API中的ffrt_mutex_t对象的置空和销毁由用户完成，对同一个ffrt_mutex_t仅能调用一次`ffrt_mutex_destroy`，重复对同一个ffrt_mutex_t调用`ffrt_mutex_destroy`，其行为是未定义的**
+* **注意：C API中的同一个ffrt_mutexattr_t只能调用一次`ffrt_mutexattr_init`和`ffrt_mutexattr_destroy`，重复调用其行为是未定义的**
+* **注意：用户需要在调用`ffrt_mutex_init`之后和调用`ffrt_mutex_destroy`之前显示调用`ffrt_mutexattr_destroy`**
 * **注意：在`ffrt_mutex_destroy`之后再对ffrt_mutex_t进行访问，其行为是未定义的**
 
 #### 样例
@@ -2550,7 +2800,7 @@ static inline void ffrt_submit_c(ffrt_function_t func, const ffrt_function_t aft
     ffrt_submit_base(ffrt_create_function_wrapper(func, after_func, arg), in_deps, out_deps, attr);
 }
 
-void ffrt_mutex_task()
+void ffrt_mutex_task(void *)
 {
     int sum = 0;
     ffrt_mutex_t mtx;
@@ -2567,10 +2817,33 @@ void ffrt_mutex_task()
     printf("sum = %d", sum);
 }
 
+void ffrt_recursive_mutex_task(void *)
+{
+    int sum = 0;
+    int ret = 0;
+    ffrt_mutexattr_t attr;
+    ffrt_mutex_t mtx;
+    tuple t = {&sum, &mtx};
+    ret = ffrt_recursive_mutex_init(&mtx, &attr);
+    if (ret != ffrt_success) {
+        printf("error\n");
+    }
+    for (int i = 0; i < 10; i++) {
+        ffrt_submit_c(func, NULL, &t, NULL, NULL, NULL);
+    }
+    ffrt_recursive_mutex_destroy(&mtx);
+    ffrt_wait();
+    printf("sum = %d", sum);
+}
+
 int main(int narg, char** argv)
 {
     int r;
+    /* mutex */
     ffrt_submit_c(ffrt_mutex_task, NULL, NULL, NULL, NULL, NULL);
+    ffrt_wait();
+    /* recursive mutex */
+    ffrt_submit_c(ffrt_recursive_mutex_task, NULL, NULL, NULL, NULL, NULL);
     ffrt_wait();
     return 0;
 }
@@ -2750,7 +3023,18 @@ int main(int narg, char** argv)
 预期输出为
 
 ```
-sum=10
+sum is 1
+sum is 2
+sum is 3
+sum is 4
+sum is 5
+sum is 6
+sum is 7
+sum is 8
+sum is 9
+sum is 10
+每种各5次
+
 ```
 
 * 该例子为功能示例，实际中并不鼓励这样使用
@@ -2773,16 +3057,9 @@ typedef enum {
     ffrt_error_inval = EINVAL
 } ffrt_error_t;
 
-struct ffrt_cond_t;
-typedef enum {
-    ffrt_clock_realtime = CLOCK_REALTIME,
-    ffrt_clock_monotonic = CLOCK_MONOTONIC
-} ffrt_clockid_t;
-
-int ffrt_condattr_init(ffrt_condattr_t* attr);
-int ffrt_condattr_destroy(ffrt_condattr_t* attr);
-int ffrt_condattr_setclock(ffrt_condattr_t* attr, ffrt_clockid_t clock);
-int ffrt_condattr_getclock(const ffrt_condattr_t* attr, ffrt_clockid_t* clock);
+typedef struct {
+    uint32_t storage[(ffrt_cond_storage_size + sizeof(uint32_t) - 1) / sizeof(uint32_t)];
+} ffrt_cond_t;
 
 int ffrt_cond_init(ffrt_cond_t* cond, const ffrt_condattr_t* attr);
 int ffrt_cond_signal(ffrt_cond_t* cond);
@@ -2816,7 +3093,7 @@ int ffrt_cond_destroy(ffrt_cond_t* cond);
 * 若成功则为 ffrt_success，若在锁定互斥前抵达时限则为 ffrt_error_timedout
 
 #### 描述
-* 该接口只能在FFRT task 内部调用，在FFRT task 外部调用存在未定义的行为
+* 该接口支持在FFRT task 内部调用，也支持在FFRT task 外部调用
 * 该功能能够避免传统的pthread_cond_t在条件不满足时陷入内核的问题，在使用得当的条件下将会有更好的性能
 * **注意：C API中的ffrt_cond_t需要用户调用`ffrt_cond_init`和`ffrt_cond_destroy`显式创建和销毁，而C++ API中依赖构造和析构自动完成**
 * **注意：C API中的ffrt_cond_t对象的置空和销毁由用户完成，对同一个ffrt_cond_t仅能调用一次`ffrt_cond_destroy`，重复对同一个ffrt_cond_t调用`ffrt_cond_destroy`，其行为是未定义的**
@@ -2916,7 +3193,7 @@ static inline void ffrt_submit_c(ffrt_function_t func, const ffrt_function_t aft
     ffrt_submit_base(ffrt_create_function_wrapper(func, after_func, arg), in_deps, out_deps, attr);
 }
 
-void ffrt_cv_task()
+void ffrt_cv_task(void*)
 {
     ffrt_cond_t cond;
     int ret = ffrt_cond_init(&cond, NULL);
@@ -2984,15 +3261,16 @@ int ffrt_usleep(uint64_t usec);
 #### 样例
 
 ```{.c}
-#include <time.h>
 #include <stdio.h>
 #include "ffrt.h"
 
 void func(void* arg)
 {
-    printf("Time: %s", ctime(&(time_t){time(NULL)}));
+    time_t current_time = time(NULL);
+    printf("Time: %s", ctime(&current_time));
     ffrt_usleep(2000000); // 睡眠 2 秒
-    printf("Time: %s", ctime(&(time_t){time(NULL)}));
+    current_time = time(NULL);
+    printf("Time: %s", ctime(&current_time));
 }
 
 typedef struct {
@@ -3045,6 +3323,13 @@ int main(int narg, char** argv)
     ffrt_wait();
     return 0;
 }
+```
+
+预期输出为
+
+```
+Time: Tue Aug 13 11:34:40 2024
+Time: Tue Aug 13 11:34:42 2024
 ```
 
 ### ffrt_yield
@@ -3551,21 +3836,25 @@ void fib_ffrt(int x, int* y)
 
 # 已知限制
 
-## 不支持thread_local变量
+## thread local使用约束
+* FFRT Task中使用thread local存在风险，说明如下：
+* thread local变量包括C/C++语言提供的thread_local定义的变量，使用pthread_key_create创建的变量
+* FFRT支持Task调度，Task调度到哪个线程是随机的，使用thread local是有风险的，这一点和所有支持Task并发调度的框架一样
+* FFRT的Task默认以协程的方式运行，Task执行过程中可能发生协程退出，恢复执行时，执行该任务的线程可能发生变更
 
-* Task内部创建或Task间传递的thread_local变量的行为都是不确定的
+## thread绑定类使用约束
+* FFRT支持Task调度，Task调度到哪个线程是随机的，thread_idx/线程优先级/线程亲和性等与thread绑定的行为禁止在task中使用
 
-* 原因在于FFRT在编程模型中已经没有thread的概念，只有task的概念
-* 在C++的语义下，thread_local可以被正常编译，但是使用该thread_local变量的task在哪一个线程上执行时不确定的
-* 对于使用了FFRT进程中的non-worker，thread_local的行为不受FFRT影响
+## recursive mutex使用约束
+* FFRT Task中使用标准库的recursive mutex可能发生死锁，需要更换为FFRT提供的recursive mutex，说明如下：
+* recursive mutex在lock()成功时记录调用者"执行栈"作为锁的owner，在后续lock()时会判断调用者是否为当前执行栈，如果是则返回成功，以支持在同一个执行栈中嵌套获取锁。在标准库的实现中，"执行栈"以线程标识表示。
+* 在FFRT Task中使用标准库的recursive mutex，如果在外层和内层lock()之间，发生Task（协程）退出，Task恢复执行时在不同于首次调用lock()的FFRT Worker上，则判断当前线程不是owner，lock()失败，FFRT Worker挂起，后面的unlock()不会被执行，从而出现死锁。
 
-> 类似的，与thread绑定的thread_idx/pthread_specific/递归锁/线程优先级/线程亲和性/递归锁具有相似的问题
+## FFRT对使用fork()场景的支持说明
 
-`建议`
-
-* 避免使用这些特性，如必须使用，使用FFRT的task local来替代
-
-## 不支持用户在fork出的子进程内使用ffrt
+* 在未使用FFRT的进程中，创建子进程，支持在该子进程中使用FFRT。
+* 在已经使用FFRT的进程中，以fork()（无exec()）方式创建子进程，不支持在该子进程中使用FFRT。
+* 在已经使用FFRT的进程中，以fork()+exec()方式创建子进程，支持在子进程中使用FFRT。
 
 ## 以动态库方式部署FFRT
 

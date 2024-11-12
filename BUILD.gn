@@ -23,10 +23,6 @@ config("ffrt_config") {
   ]
 
   ffrt_defaults_cflags = [
-    "-g",
-    "-D_FORTIFY_SOURCE=2",
-    "-O2",
-    "-fPIC",
     "-Wno-unused-variable",
     "-Wno-unused-function",
     "-Wno-unused-value",
@@ -35,19 +31,12 @@ config("ffrt_config") {
     "-Wno-shadow",
     "-Wno-float-equal",
     "-Wno-unused-parameter",
-    "-DOHOS_STANDARD_SYSTEM",
-    "-DTASKSTAT_LOG_ENABLE=0",
-    "-DIDLE_WORKER_DESTRUCT",
-    "-DOHOS_THREAD_STACK_DUMP",
-    "-DUSE_OHOS_QOS",
-    "-DFFRT_IO_TASK_SCHEDULER",
-    "-DFFRT_PTHREAD_ENABLE",
-    "-DFFRT_OH_WATCHDOG_ENABLE",
+    "-fno-common",
   ]
 
   cflags = ffrt_defaults_cflags
+  cflags_c = [ "-fno-common" ]
   cflags_cc = ffrt_defaults_cflags
-  cflags_cc += [ "-std=c++17" ]
 
   ffrt_debug_defines = [
     "FFRT_LOG_LEVEL=3",
@@ -56,7 +45,10 @@ config("ffrt_config") {
     "FFRT_CO_BACKTRACE_OH_ENABLE",
     "FFRT_OH_TRACE_ENABLE",
     "FFRT_TRACE_LEVEL=1",
-    "QOS_FRAME_RTG",
+    "FFRT_TRACE_RECORD_LEVEL=1",
+    "FFRT_SEND_EVENT",
+    "FFRT_ALLOCATOR_MMAP_SIZE=${ffrt_allocator_mmap_size}",
+    "FFRT_STACK_SIZE=${ffrt_stack_size}",
   ]
 
   #ffrt_release_defines = [
@@ -66,20 +58,20 @@ config("ffrt_config") {
 
   defines += ffrt_debug_defines
 
-  if (is_asan) {
-    defines += [ "ASAN_MODE" ]
-  }
-
   if (target_cpu == "arm") {
     defines += [ "APP_USE_ARM" ]
   }
 
-  if (is_ohos) {
+  if (is_ohos && !ffrt_task_local_enable) {
     defines += [ "FFRT_TASK_LOCAL_ENABLE" ]
   }
 
+  #build_variant is root/user, default user
+  if (build_variant == "root") {
+    defines += [ "FFRT_ENG_DEBUG" ]
+  }
+
   #defines += ffrt_release_defines
-  defines += [ "FFRT_HITRACE_ENABLE" ]
 }
 
 config("ffrt_inner_config") {
@@ -87,6 +79,7 @@ config("ffrt_inner_config") {
     "src",
     "src/dfx/log",
     "src/dfx/trace",
+    "src/dfx/trace_record",
     "src/sched",
   ]
 
@@ -96,10 +89,27 @@ config("ffrt_inner_config") {
       "-fsplit-lto-unit",
     ]
   }
+
+  ffrt_inner_cflags = [
+    "-std=c++17",
+    "-g",
+    "-D_FORTIFY_SOURCE=2",
+    "-O2",
+    "-fPIC",
+    "-DFFRT_PTHREAD_ENABLE",
+    "-DFFRT_OH_WATCHDOG_ENABLE",
+    "-DQOS_WORKER_FRAME_RTG",
+    "-DUSE_OHOS_QOS",
+    "-DOHOS_STANDARD_SYSTEM",
+    "-DTASKSTAT_LOG_ENABLE=0",
+  ]
+
+  cflags_cc = ffrt_inner_cflags
 }
 
 ohos_shared_library("libffrt") {
   if (ffrt_support_enable) {
+    branch_protector_ret = "pac_ret"
     public_configs = [ ":ffrt_config" ]
     configs = [ ":ffrt_inner_config" ]
     ldflags = [ "-Wl,-z,nodelete" ]
@@ -113,7 +123,9 @@ ohos_shared_library("libffrt") {
       "src/dfx/bbox/fault_logger_fd_manager.cpp",
       "src/dfx/dump/dump.cpp",
       "src/dfx/log/ffrt_log.cpp",
+      "src/dfx/sysevent/sysevent.cpp",
       "src/dfx/trace/ffrt_trace.cpp",
+      "src/dfx/trace_record/ffrt_trace_record.cpp",
       "src/dfx/watchdog/watchdog_util.cpp",
       "src/dm/dependence_manager.cpp",
       "src/dm/sdependence_manager.cpp",
@@ -163,6 +175,7 @@ ohos_shared_library("libffrt") {
       "src/sync/perf_counter.cpp",
       "src/sync/poller.cpp",
       "src/sync/poller_api.cpp",
+      "src/sync/record_mutex.cpp",
       "src/sync/shared_mutex.cpp",
       "src/sync/sleep.cpp",
       "src/sync/sync.cpp",
@@ -173,6 +186,8 @@ ohos_shared_library("libffrt") {
       "src/tm/queue_task.cpp",
       "src/tm/scpu_task.cpp",
       "src/tm/task_factory.cpp",
+      "src/util/ffrt_cpu_boost.cpp",
+      "src/util/ffrt_facade.cpp",
       "src/util/graph_check.cpp",
       "src/util/init.cpp",
       "src/util/spmc_queue.cpp",
@@ -188,17 +203,9 @@ ohos_shared_library("libffrt") {
       "faultloggerd:libunwinder",
       "hilog:libhilog",
       "hisysevent:libhisysevent",
-      "hitrace:libhitracechain",
     ]
 
     defines = []
-    if (ffrt_profiler_enable && !is_emulator) {
-      external_deps += [
-        "hiprofiler:libffrt_profiler",
-        "init:libbegetutil",
-      ]
-      defines += [ "FFRT_PROFILER" ]
-    }
 
     if (ffrt_async_stack_enable) {
       defines += [ "ASYNC_STACKTRACE" ]
@@ -221,6 +228,34 @@ ohos_shared_library("libffrt") {
   }
 }
 
+ohos_prebuilt_etc("blacklist_cfg") {
+  relative_install_dir = "ffrt"
+  source = "worker_monitor.conf"
+  part_name = "ffrt"
+  subsystem_name = "resourceschedule"
+  install_enable = true
+  install_images = [
+    "system",
+    "updater",
+  ]
+}
+
+ohos_prebuilt_etc("log_ctr_whitelist_cfg") {
+  relative_install_dir = "ffrt"
+  source = "log_ctr_whitelist.conf"
+  part_name = "ffrt"
+  subsystem_name = "resourceschedule"
+  install_enable = true
+  install_images = [
+    "system",
+    "updater",
+  ]
+}
+
 group("ffrt_ndk") {
-  deps = [ ":libffrt" ]
+  deps = [
+    ":blacklist_cfg",
+    ":libffrt",
+    ":log_ctr_whitelist_cfg",
+  ]
 }

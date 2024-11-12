@@ -13,18 +13,19 @@
  * limitations under the License.
  */
 
-#ifndef FFRT_EVENT_HANDLER_ADAPTER_H
-#define FFRT_EVENT_HANDLER_ADAPTER_H
+#ifndef __FFRT_EVENT_HANDLER_ADAPTER_H__
+#define __FFRT_EVENT_HANDLER_ADAPTER_H__
 #include <dlfcn.h>
 #include <string>
 #include <mutex>
 #include "dfx/log/ffrt_log_api.h"
+#include "c/type_def.h"
 
 namespace ffrt {
 #if (defined(__aarch64__) || defined(__x86_64__))
-static const std::string EVENTHANDLER_LIB_PATH = "/system/lib64/chipset-pub-sdk/libeventhandler.z.so";
+constexpr const char* EVENTHANDLER_LIB_PATH = "/system/lib64/chipset-pub-sdk/libeventhandler.z.so";
 #else
-static const std::string EVENTHANDLER_LIB_PATH = "/system/lib/chipset-pub-sdk/libeventhandler.z.so";
+constexpr const char* EVENTHANDLER_LIB_PATH = "/system/lib/chipset-pub-sdk/libeventhandler.z.so";
 #endif
 
 enum class Priority : uint32_t {
@@ -34,7 +35,7 @@ enum class Priority : uint32_t {
     IMMEDIATE,
     // High priority event, sorted by handle time, should be distributed before low priority event.
     HIGH,
-    // Normal event, sorted by handle time
+    // Normal event, sorted by handle time.
     LOW,
     // Event that should be distributed only if no other event right now.
     IDLE,
@@ -48,15 +49,20 @@ struct TaskOptions {
     TaskOptions(std::string dfxName, int64_t delayTime, Priority priority, uintptr_t taskId)
         : dfxName_(dfxName), delayTime_(delayTime), priority_(priority), taskId_(taskId) {}
 };
+
 void* GetMainEventHandlerForFFRT();
 void* GetCurrentEventHandlerForFFRT();
 bool PostTaskByFFRT(void* handler, const std::function<void()>& callback, const TaskOptions& task);
 int RemoveTaskForFFRT(void* handler, const uintptr_t taskId);
+int AddFdListenerByFFRT(void* handler, uint32_t fd, uint32_t event, void* data, ffrt_poller_cb cb);
+int RemoveFdListenerByFFRT(void* handler, uint32_t fd);
 
 using GetMainEventHandlerType = decltype(GetMainEventHandlerForFFRT)*;
 using GetCurrentEventHandlerType = decltype(GetCurrentEventHandlerForFFRT)*;
 using PostTaskType = decltype(PostTaskByFFRT)*;
 using RemoveTaskType = decltype(RemoveTaskForFFRT)*;
+using AddFdListenerType = decltype(AddFdListenerByFFRT)*;
+using RemoveFdListenerType = decltype(RemoveFdListenerByFFRT)*;
 
 class EventHandlerAdapter {
 public:
@@ -85,6 +91,8 @@ public:
     GetCurrentEventHandlerType GetCurrentEventHandler = nullptr;
     PostTaskType PostTask = nullptr;
     RemoveTaskType RemoveTask = nullptr;
+    AddFdListenerType AddFdListener = nullptr;
+    RemoveFdListenerType RemoveFdListener = nullptr;
 
 private:
     void Load()
@@ -93,7 +101,7 @@ private:
             return;
         }
 
-        handle_ = dlopen(EVENTHANDLER_LIB_PATH.c_str(), RTLD_NOW | RTLD_LOCAL);
+        handle_ = dlopen(EVENTHANDLER_LIB_PATH, RTLD_NOW | RTLD_LOCAL);
         if (handle_ == nullptr) {
             FFRT_LOGE("eventhandler lib handle is null.");
             return;
@@ -126,10 +134,24 @@ private:
             FFRT_LOGE("get RemoveTaskForFFRT symbol fail.");
             return;
         }
+
+        AddFdListener = reinterpret_cast<AddFdListenerType>(
+            dlsym(handle_, "AddFdListenerByFFRT"));
+        if (AddFdListener == nullptr) {
+            FFRT_LOGE("get AddFdListenerByFFRT symbol fail.");
+            return;
+        }
+         
+        RemoveFdListener = reinterpret_cast<RemoveFdListenerType>(
+            dlsym(handle_, "RemoveFdListenerByFFRT"));
+        if (RemoveFdListener == nullptr) {
+            FFRT_LOGE("get RemoveFdListenerByFFRT symbol fail.");
+            return;
+        }
     }
 
     void* handle_ = nullptr;
     std::mutex mutex_;
 };
-} // namespace ffrt
-#endif // FFRT_EVENT_HANDLER_ADAPTER_H
+}  // namespace ffrt
+#endif // __FFRT_EVENT_HANDLER_ADAPTER_H__

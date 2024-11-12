@@ -19,14 +19,13 @@
 #include "dfx/log/ffrt_log_api.h"
 #include "util/ffrt_facade.h"
 
-#ifdef FFRT_IO_TASK_SCHEDULER
 static bool QosConvert(ffrt_qos_t qos, ffrt::QoS& mappedQos)
 {
     if (ffrt::GetFuncQosMap() == nullptr) {
         FFRT_LOGE("FuncQosMap has not regist");
         return false;
     }
-    mappedQos = ffrt::QoS(ffrt::GetFuncQosMap()(qos));
+    mappedQos = ffrt::GetFuncQosMap()(qos);
     if (mappedQos == ffrt::qos_inherit) {
         mappedQos = ffrt::ExecuteCtx::Cur()->qos();
     }
@@ -42,11 +41,11 @@ ffrt_timer_t ffrt_timer_start(ffrt_qos_t qos, uint64_t timeout, void* data, ffrt
     }
 
     if (cb == nullptr) {
-        FFRT_LOGE("cb cannot be null");
+        FFRT_LOGE("[Poller] cb cannot be null");
         return -1;
     }
 
-    int handle = ffrt::PollerProxy::Instance()->GetPoller(pollerQos).RegisterTimer(timeout, data, cb, repeat);
+    int handle = ffrt::FFRTFacade::GetPPInstance().GetPoller(pollerQos).RegisterTimer(timeout, data, cb, repeat);
     if (handle >= 0) {
         ffrt::FFRTFacade::GetEUInstance().NotifyLocalTaskAdded(pollerQos);
     }
@@ -60,7 +59,8 @@ int ffrt_timer_stop(ffrt_qos_t qos, int handle)
     if (!QosConvert(qos, pollerQos)) {
         return -1;
     }
-    return ffrt::PollerProxy::Instance()->GetPoller(pollerQos).UnregisterTimer(handle);
+
+    return ffrt::FFRTFacade::GetPPInstance().GetPoller(pollerQos).UnregisterTimer(handle);
 }
 
 API_ATTRIBUTE((visibility("default")))
@@ -70,6 +70,6 @@ ffrt_timer_query_t ffrt_timer_query(ffrt_qos_t qos, int handle)
     if (!QosConvert(qos, pollerQos)) {
         return ffrt_timer_notfound;
     }
-    return ffrt::PollerProxy::Instance()->GetPoller(pollerQos).GetTimerStatus(handle);
+
+    return ffrt::FFRTFacade::GetPPInstance().GetPoller(pollerQos).GetTimerStatus(handle);
 }
-#endif

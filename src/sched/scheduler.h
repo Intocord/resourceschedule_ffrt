@@ -20,7 +20,6 @@
 #include <string>
 #include <map>
 #include <mutex>
-#include <atomic>
 #include <array>
 #include "internal_inc/types.h"
 #include "core/entity.h"
@@ -59,7 +58,7 @@ public:
                 }
                 FFRT_LOGD("wait task=%p deadline=%ld", waitVersion->myProducer, deadline);
                 updateTask(waitVersion->myProducer, deadline);
-                updateVersion(waitVersion->preVersion, deadline);
+                UpdateVersion(waitVersion->preVersion, deadline);
             }
         }
     }
@@ -70,10 +69,6 @@ public:
         return *fifoQue[static_cast<unsigned short>(qos)];
     }
 
-#ifdef FFRT_IO_TASK_SCHEDULER
-    virtual void PushTask(CPUEUTask* task);
-#endif
-
     virtual bool InsertNode(LinkedList* node, const QoS qos);
 
     virtual bool RemoveNode(LinkedList* node, const QoS qos);
@@ -83,7 +78,7 @@ public:
 protected:
     FFRTScheduler()
     {
-        TaskState::RegisterOps(TaskState::READY, std::bind(&FFRTScheduler::WakeupTask, this, std::placeholders::_1));
+        TaskState::RegisterOps(TaskState::READY, ([this] (CPUEUTask* task) { return this->WakeupTask(task); }));
         for (int i = 0; i < QoS::Max(); i++) {
             fifoQue[i] = SchedulerFactory::Alloc();
             fifoQue[i]->qos = i;
@@ -93,7 +88,7 @@ protected:
 private:
     std::array<TaskScheduler*, QoS::MaxNum()> fifoQue;
 #ifdef QOS_DEPENDENCY
-    void resetDeadline(CPUEUTask* task, int64_t deadline)
+    void ResetDeadline(CPUEUTask* task, int64_t deadline)
     {
         auto it = std::find_if(readyTasks.begin(), readyTasks.end(), [task](auto& p) { return p.second == task; });
         if (it == readyTasks.end()) {
@@ -109,19 +104,19 @@ private:
         if (task == nullptr) {
             return;
         }
-        resetDeadline(task, deadline);
+        ResetDeadline(task, deadline);
         onWait(task->ins, deadline);
         for (auto data : task->outs) {
-            updateVersion(data, deadline);
+            UpdateVersion(data, deadline);
         }
-        updateChildTask(task, deadline);
+        UpdateChildTask(task, deadline);
     }
-    void updateChildTask(CPUEUTask* task, int64_t deadline)
+    void UpdateChildTask(CPUEUTask* task, int64_t deadline)
     {
         (void)task;
         (void)deadline;
     }
-    void updateVersion(VersionCtx* data, int64_t deadline)
+    void UpdateVersion(VersionCtx* data, int64_t deadline)
     {
         if (data == nullptr) {
             return;
@@ -130,7 +125,7 @@ private:
         for (auto task : data->consumers) {
             updateTask(task, deadline);
         }
-        updateVersion(data->preVersion, deadline);
+        UpdateVersion(data->preVersion, deadline);
     }
 #endif
 };

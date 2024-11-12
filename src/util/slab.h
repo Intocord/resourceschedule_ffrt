@@ -23,13 +23,18 @@
 #include <unordered_set>
 #endif
 #include <sys/mman.h>
-#include "sync/sync.h"
 #include "dfx/log/ffrt_log_api.h"
+#include "spmc_queue.h"
+#include "sync/sync.h"
 
 namespace ffrt {
-const std::size_t BatchAllocSize = 128 * 1024;
+const std::size_t BatchAllocSize = 32 * 1024;
 #ifdef FFRT_BBOX_ENABLE
 constexpr uint32_t ALLOCATOR_DESTRUCT_TIMESOUT = 1000;
+#endif
+
+#ifndef FFRT_ALLOCATOR_MMAP_SIZE
+#define FFRT_ALLOCATOR_MMAP_SIZE (8 * 1024 * 1024)
 #endif
 
 template <typename T, size_t MmapSz = BatchAllocSize>
@@ -39,17 +44,18 @@ public:
     SimpleAllocator(SimpleAllocator&&) = delete;
     SimpleAllocator& operator=(const SimpleAllocator&) = delete;
     SimpleAllocator& operator=(SimpleAllocator&&) = delete;
+    fast_mutex lock;
 
-    static SimpleAllocator<T>* instance(std::size_t size = sizeof(T))
+    static SimpleAllocator<T>* Instance(std::size_t size = sizeof(T))
     {
         static SimpleAllocator<T> ins(size);
         return &ins;
     }
 
-    // NOTE: call constructor after allocMem
-    static T* allocMem()
+    // NOTE: call constructor after AllocMem
+    static T* AllocMem()
     {
-        return instance()->alloc();
+        return Instance()->Alloc();
     }
 
     // NOTE: call destructor before FreeMem
@@ -58,17 +64,26 @@ public:
         t->~T();
         // unlock()内部lck记录锁的状态为非持有状态，析构时访问状态变量为非持有状态，则不访问实际持有的mutex
         // return之前的lck析构不产生UAF问题，因为return之前随着root析构，锁的内存被释放
-        instance()->free(t);
+        Instance()->free(t);
     }
 
     // only used for BBOX
     static std::vector<void *> getUnfreedMem()
     {
-        return instance()->getUnfreed();
+        return Instance()->getUnfreed();
+    }
+
+    static void LockMem()
+    {
+        return Instance()->SimpleAllocatorLock();
+    }
+
+    static void UnlockMem()
+    {
+        return Instance()->SimpleAllocatorUnLock();
     }
 private:
-    fast_mutex lock;
-    std::vector<T*> primaryCache;
+    SpmcQueue primaryCache;
 #ifdef FFRT_BBOX_ENABLE
     std::unordered_set<T*> secondaryCache;
 #endif
@@ -78,15 +93,13 @@ private:
 
     std::vector<void *> getUnfreed()
     {
-        lock.lock();
         std::vector<void *> ret;
 #ifdef FFRT_BBOX_ENABLE
         ret.reserve(MmapSz / TSize + secondaryCache.size());
         char* p = reinterpret_cast<char*>(basePtr);
         for (std::size_t i = 0; i + TSize <= MmapSz; i += TSize) {
             if (basePtr != nullptr &&
-                std::find(primaryCache.begin(), primaryCache.end(),
-                    reinterpret_cast<T*>(p + i)) == primaryCache.end()) {
+                primaryCache.FindElement(reinterpret_cast<void *>(p + i)) == false) {
                 ret.push_back(reinterpret_cast<void *>(p + i));
             }
         }
@@ -94,59 +107,71 @@ private:
             ret.push_back(reinterpret_cast<void *>(*ite));
         }
 #endif
-        lock.unlock();
         return ret;
+    }
+
+    void SimpleAllocatorLock()
+    {
+        lock.lock();
+    }
+
+    void SimpleAllocatorUnLock()
+    {
+        lock.unlock();
     }
 
     void init()
     {
+        lock.lock();
+        if (basePtr) {
+            lock.unlock();
+            return;
+        }
+
         char* p = reinterpret_cast<char*>(operator new(MmapSz));
         count = MmapSz / TSize;
-        primaryCache.reserve(count);
+        primaryCache.Init(count);
         for (std::size_t i = 0; i + TSize <= MmapSz; i += TSize) {
-            primaryCache.push_back(reinterpret_cast<T*>(p + i));
+            primaryCache.PushTail(p + i);
         }
         basePtr = reinterpret_cast<T*>(p);
+        lock.unlock();
     }
 
-    T* alloc()
+    T* Alloc()
     {
-        lock.lock();
-        T* t = nullptr;
-        if (count == 0) {
-            if (basePtr != nullptr) {
-                t = reinterpret_cast<T*>(::operator new(TSize));
-#ifdef FFRT_BBOX_ENABLE
-                secondaryCache.insert(t);
-#endif
-                lock.unlock();
-                return t;
-            }
+        // 未初始化
+        if (primaryCache.GetCapacity() == 0) {
             init();
         }
-        t = primaryCache.back();
-        primaryCache.pop_back();
-        count--;
-        lock.unlock();
-        return t;
+        // 一级cache已耗尽
+        if (primaryCache.GetLength()) {
+            T* t = reinterpret_cast<T*>(::operator new(TSize));
+#ifdef FFRT_BBOX_ENABLE
+            lock.lock();
+            secondaryCache.insert(t);
+            lock.unlock();
+#endif
+            return t;
+        }
+        return static_cast<T*>(primaryCache.PopHead());
     }
 
     void free(T* t)
     {
-        lock.lock();
-        if (basePtr != nullptr &&
-            basePtr <= t &&
+        if (basePtr && basePtr <= t &&
             static_cast<size_t>(reinterpret_cast<uintptr_t>(t)) <
             static_cast<size_t>(reinterpret_cast<uintptr_t>(basePtr)) + MmapSz) {
-            primaryCache.push_back(t);
-            count++;
-        } else {
-            ::operator delete(t);
-#ifdef FFRT_BBOX_ENABLE
-            secondaryCache.erase(t);
-#endif
+            primaryCache.PushTail(t);
+            return;
         }
+
+#ifdef FFRT_BBOX_ENABLE
+        lock.lock();
+        secondaryCache.erase(t);
         lock.unlock();
+#endif
+        ::operator delete(t);
     }
 
     SimpleAllocator(std::size_t size = sizeof(T)) : TSize(size)
@@ -162,7 +187,7 @@ private:
         uint32_t try_cnt = ALLOCATOR_DESTRUCT_TIMESOUT;
         std::size_t reserved = MmapSz / TSize;
         while (try_cnt > 0) {
-            if (primaryCache.size() == reserved && secondaryCache.size() == 0) {
+            if (primaryCache.GetLength() == reserved && secondaryCache.size() == 0) {
                 break;
             }
             lck.unlock();
@@ -178,13 +203,15 @@ private:
         }
 #endif
         ::operator delete(basePtr);
+        FFRT_LOGI("destruct SimpleAllocator");
     }
 };
 
-constexpr uint32_t RESERVED_COROUTINE_COUNT = 0;
-template <typename T, std::size_t MmapSz = 16 * 1024 * 1024>
+template <typename T, std::size_t MmapSz = FFRT_ALLOCATOR_MMAP_SIZE>
 class QSimpleAllocator {
     std::size_t TSize;
+    std::size_t curAllocated;
+    std::size_t maxAllocated;
     std::mutex lock;
     std::vector<T*> cache;
     uint32_t flags = MAP_ANONYMOUS | MAP_PRIVATE;
@@ -209,7 +236,7 @@ class QSimpleAllocator {
         return true;
     }
 
-    T* alloc()
+    T* Alloc()
     {
         T* p = nullptr;
         lock.lock();
@@ -220,6 +247,8 @@ class QSimpleAllocator {
             }
         }
         p = cache.back();
+        ++curAllocated;
+        maxAllocated = std::max(curAllocated, maxAllocated);
         cache.pop_back();
         lock.unlock();
         return p;
@@ -228,6 +257,7 @@ class QSimpleAllocator {
     void free(T* p)
     {
         lock.lock();
+        --curAllocated;
         cache.push_back(p);
         lock.unlock();
     }
@@ -236,7 +266,11 @@ class QSimpleAllocator {
     {
         T* p = nullptr;
         lock.lock();
-        while (cache.size() > RESERVED_COROUTINE_COUNT) {
+        FFRT_LOGD("coroutine release with waterline %d, cur occupied %d, cached size %d",
+            maxAllocated, curAllocated, cache.size());
+        size_t reservedCnt = maxAllocated - curAllocated + 1; // reserve additional one for robustness
+        maxAllocated = curAllocated;
+        while (cache.size() > reservedCnt) {
             p = cache.back();
             cache.pop_back();
             int ret = munmap(p, TSize);
@@ -252,7 +286,7 @@ class QSimpleAllocator {
     }
 
 public:
-    explicit QSimpleAllocator(std::size_t size = sizeof(T))
+    explicit QSimpleAllocator(std::size_t size = sizeof(T)) : curAllocated(0), maxAllocated(0)
     {
         std::size_t p_size = static_cast<std::size_t>(getpagesize());
         // manually align the size to the page size
@@ -264,25 +298,25 @@ public:
     QSimpleAllocator(QSimpleAllocator const&) = delete;
     void operator=(QSimpleAllocator const&) = delete;
 
-    static QSimpleAllocator<T, MmapSz>* instance(std::size_t size)
+    static QSimpleAllocator<T, MmapSz>* Instance(std::size_t size)
     {
         static QSimpleAllocator<T, MmapSz> ins(size);
         return &ins;
     }
 
-    static T* allocMem(std::size_t size = sizeof(T))
+    static T* AllocMem(std::size_t size = sizeof(T))
     {
-        return instance(size)->alloc();
+        return Instance(size)->Alloc();
     }
 
     static void FreeMem(T* p, std::size_t size = sizeof(T))
     {
-        instance(size)->free(p);
+        Instance(size)->free(p);
     }
 
     static void releaseMem(std::size_t size = sizeof(T))
     {
-        instance(size)->release();
+        Instance(size)->release();
     }
 };
 } // namespace ffrt
