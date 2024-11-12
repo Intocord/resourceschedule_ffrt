@@ -266,7 +266,7 @@ void CPUMonitor::Poke(const QoS& qos, uint32_t taskCount, TaskNotifyType notifyT
         workerCtrl.lock.unlock();
         return;
     }
-    if (static_cast<uint32_t>(workerCtrl.sleepingWorkerNum) > 0) {
+    if ((static_cast<uint32_t>(workerCtrl.sleepingWorkerNum) > 0) && (runningNum < workerCtrl.maxConcurrency)) {
         workerCtrl.lock.unlock();
         ops.WakeupWorkers(qos);
     } else if (((runningNum < workerCtrl.maxConcurrency) && (totalNum < workerCtrl.hardLimit)) || (runningNum == 0)) {
@@ -275,11 +275,11 @@ void CPUMonitor::Poke(const QoS& qos, uint32_t taskCount, TaskNotifyType notifyT
         workerCtrl.lock.unlock();
         ops.IncWorker(qos);
 #ifdef FFRT_SEND_EVENT
-        constexpr int processNameLen = 1024;
-        static std::once_flag flag;
-        static char processName[processNameLen];
-        std::call_once(flag, []() { GetProcessName(processName, processNameLen); });
         if (!((runningNum < workerCtrl.maxConcurrency) && (totalNum < workerCtrl.hardLimit))) {
+            constexpr int processNameLen = 1024;
+            static std::once_flag flag;
+            static char processName[processNameLen];
+            std::call_once(flag, []() { GetProcessName(processName, processNameLen); });
             WorkerEscapeReport(processName, static_cast<int>(qos), totalNum);
         }
 #endif
