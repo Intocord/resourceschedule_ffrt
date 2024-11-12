@@ -65,7 +65,7 @@ public:
             }
 #endif
         }
-        FFRT_LOGW("WorkerThread enter destruction");
+        FFRT_LOGW("to exit, qos[%d]", qos());
         Detach();
     }
 

@@ -74,6 +74,7 @@ bool CPUWorkerManager::IncWorker(const QoS& qos)
 #ifdef FFRT_WORKER_MONITOR
     FFRTFFacade::GetWMInstance().SubmitTask();
 #endif
+    FFRT_LOGI("qos[%d]", workerQos);
     return true;
 }
 

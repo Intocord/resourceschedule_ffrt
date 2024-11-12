@@ -29,10 +29,24 @@
 namespace {
     const int FFRT_DELAY_WORKER_IDLE_TIMEOUT_SECONDS = 3 * 60;
     const int NS_PER_SEC = 1000 * 1000 * 1000;
+    const int FAKE_WAKE_UP_ERROR = 4;
     const int WAIT_EVENT_SIZE = 5;
     const int64_t EXECUTION_TIMEOUT_MILISECONDS = 500;
+    constexpr int PROCESS_NAME_BUFFER_LENGTH = 1024;
 }
 namespace ffrt {
+bool IsDelayWorkerPreserved()
+{
+    static std::unordered_set<std::string> whitelist = { "foundation", "com.ohos.sceneboard" };
+    char processName[PROCESS_NAME_BUFFER_LENGTH];
+    GetProcessName(processName, PROCESS_NAME_BUFFER_LENGTH);
+    if (whitelist.find(processName) != whitelist.end()) {
+        return true;
+    }
+
+    return false;
+}
+
 void DelayedWorker::ThreadInit()
 {
     if (delayWorker != nullptr && delayWorker->joinable()) {
@@ -45,39 +59,49 @@ void DelayedWorker::ThreadInit()
         if (ret != 0) {
             FFRT_LOGW("[%d] set priority warn ret[%d] eno[%d]\n", pthread_self(), ret, errno);
         } else {
-            FFRT_LOGI("thread init");
+            FFRT_LOGW("delayWorker init");
         }
         prctl(PR_SET_NAME, DELAYED_WORKER_NAME);
         std::array<epoll_event, WAIT_EVENT_SIZE> waitedEvents;
+        static bool preserved = IsDelayWorkerPreserved();
         for (;;) {
             std::unique_lock lk(lock);
             if (toExit) {
                 exited_ = true;
-                FFRT_LOGI("thread exit");
+                FFRT_LOGW("delayedWorker exit");
                 break;
             }
             int result = HandleWork();
             if (toExit) {
                 exited_ = true;
-                FFRT_LOGI("thread exit");
+                FFRT_LOGW("delayedWorker exit");
                 break;
             }
             if (result == 0) {
                 uint64_t ns = map.begin()->first.time_since_epoch().count();
                 itimerspec its = { {0, 0}, {static_cast<long>(ns / NS_PER_SEC), static_cast<long>(ns % NS_PER_SEC)} };
-                timerfd_settime(timerfd_, TFD_TIMER_ABSTIME, &its, nullptr);
-            } else if (result == 1) {
+                int ret = timerfd_settime(timerfd_, TFD_TIMER_ABSTIME, &its, nullptr);
+                if (ret != 0) {
+                    FFRT_LOGE("timerfd_settime error, ret= %d.", ret);
+                }
+            } else if ((result == 1) && (!preserved)) {
                 if (++noTaskDelayCount_ > 1) {
                     exited_ = true;
-                    FFRT_LOGI("thread exit");
+                    FFRT_LOGW("delayedWorker exit");
                     break;
                 }
                 itimerspec its = { {0, 0}, {FFRT_DELAY_WORKER_IDLE_TIMEOUT_SECONDS, 0} };
-                timerfd_settime(timerfd_, 0, &its, nullptr);
+                int ret = timerfd_settime(timerfd_, 0, &its, nullptr);
+                if (ret != 0) {
+                    FFRT_LOGE("timerfd_settime error, ret= %d.", ret);
+                }
             }
             lk.unlock();
             int nfds = epoll_wait(epollfd_, waitedEvents.data(), waitedEvents.size(), -1);
             if (nfds < 0) {
+                if (errno != FAKE_WAKE_UP_ERROR) {
+                    FFRT_LOGW("epoll_wait error, errorno= %d.", errno);
+                }
                 FFRT_LOGE("epoll_wait error, errorno= %d.", errno);
                 continue;
             }
