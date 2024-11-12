@@ -78,7 +78,9 @@ void DelayedWorker::ThreadInit()
             lk.unlock();
             int nfds = epoll_wait(epollfd_, waitedEvents.data(), waitedEvents.size(), -1);
             if (nfds < 0) {
-                FFRT_LOGE("epoll_wait error, errorno= %d.", errno);
+                if (errno != EINTR) {
+                    FFRT_LOGE("epoll_wait error, errorno= %d.", errno);
+                }
                 continue;
             }
 #ifdef FFRT_WORKERS_DYNAMIC_SCALING
