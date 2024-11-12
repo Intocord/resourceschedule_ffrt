@@ -17,7 +17,6 @@
 #include <sstream>
 #include "backtrace_local.h"
 #endif
-#include "dfx/trace_record/ffrt_trace_record.h"
 #include "dm/dependence_manager.h"
 #include "util/slab.h"
 #include "internal_inc/osal.h"
@@ -44,23 +43,24 @@ SCPUEUTask::SCPUEUTask(const task_attr_private *attr, CPUEUTask *parent, const u
 
 void SCPUEUTask::DecDepRef()
 {
-    if (--dataRefCnt.submitDep == 0) {
+    if (--depRefCnt == 0) {
         FFRT_LOGD("Undependency completed, enter ready queue, task[%lu], name[%s]", gid, label.c_str());
         FFRT_WAKE_TRACER(this->gid);
-        FFRTTraceRecord::TaskEnqueue<ffrt_normal_task>(GetQos());
         this->UpdateState(TaskState::READY);
+#ifdef FFRT_BBOX_ENABLE
+        TaskEnQueuCounterInc();
+#endif
     }
 }
 
 void SCPUEUTask::DecChildRef()
 {
     SCPUEUTask* parent = reinterpret_cast<SCPUEUTask*>(this->parent);
-    FFRT_LOGD("DecChildRef parent task:%s, childRefCnt=%u, task[%lu], name[%s]",
-        parent->label.c_str(), parent->childRefCnt.load(), gid, label.c_str());
+    FFRT_LOGD("DecChildRef parent task:%s, childWaitRefCnt=%u", parent->label.c_str(), parent->childWaitRefCnt.load());
     FFRT_TRACE_SCOPE(2, taskDecChildRef);
-    std::unique_lock<decltype(parent->mutex_)> lck(parent->mutex_);
-    parent->childRefCnt--;
-    if (parent->childRefCnt != 0) {
+    std::unique_lock<decltype(parent->lock)> lck(parent->lock);
+    parent->childWaitRefCnt--;
+    if (parent->childWaitRefCnt != 0) {
         return;
     }
     if (FFRT_UNLIKELY(parent->IsRoot())) {
@@ -72,7 +72,7 @@ void SCPUEUTask::DecChildRef()
         }
     }
 
-    if (!parent->IsRoot() && parent->status == TaskStatus::RELEASED && parent->childRefCnt == 0) {
+    if (!parent->IsRoot() && parent->status == TaskStatus::RELEASED && parent->childWaitRefCnt == 0) {
         FFRT_LOGD("free CPUEUTask:%s gid=%lu", parent->label.c_str(), parent->gid);
         lck.unlock();
         parent->DecDeleteRef();
@@ -83,11 +83,12 @@ void SCPUEUTask::DecChildRef()
     }
     parent->denpenceStatus = Denpence::DEPENCE_INIT;
 
-    if (ThreadNotifyMode(parent) || parent->IsRoot()) {
-        if (BlockThread(parent)) {
-            parent->blockType = BlockType::BLOCK_COROUTINE;
+    bool blockThread = parent->coRoutine ? parent->coRoutine->blockType == BlockType::BLOCK_THREAD : false;
+    if (!USE_COROUTINE || parent->parent == nullptr || blockThread) {
+        if (blockThread) {
+            parent->coRoutine->blockType = BlockType::BLOCK_COROUTINE;
         }
-        parent->waitCond_.notify_all();
+        parent->childWaitCond_.notify_all();
     } else {
         FFRT_WAKE_TRACER(parent->gid);
         parent->UpdateState(TaskState::READY);
@@ -98,8 +99,9 @@ void SCPUEUTask::DecWaitDataRef()
 {
     FFRT_TRACE_SCOPE(2, taskDecWaitData);
     {
-        std::lock_guard<decltype(mutex_)> lck(mutex_);
-        if (--dataRefCnt.waitDep != 0) {
+        std::lock_guard<decltype(lock)> lck(lock);
+        dataWaitRefCnt--;
+        if (dataWaitRefCnt != 0) {
             return;
         }
         if (denpenceStatus != Denpence::DATA_DEPENCE) {
@@ -108,22 +110,26 @@ void SCPUEUTask::DecWaitDataRef()
         denpenceStatus = Denpence::DEPENCE_INIT;
     }
 
-    if (ThreadNotifyMode(this) || IsRoot()) {
-        if (BlockThread(this)) {
-            blockType = BlockType::BLOCK_COROUTINE;
+    bool blockThread =
+        (parent && parent->coRoutine) ? parent->coRoutine->blockType == BlockType::BLOCK_THREAD : false;
+    if (!USE_COROUTINE || parent == nullptr || blockThread) {
+        if (blockThread) {
+            parent->coRoutine->blockType = BlockType::BLOCK_COROUTINE;
         }
-        waitCond_.notify_all();
+        dataWaitCond_.notify_all();
     } else {
         FFRT_WAKE_TRACER(this->gid);
-        FFRTTraceRecord::TaskEnqueue<ffrt_normal_task>(GetQos());
         this->UpdateState(TaskState::READY);
+#ifdef FFRT_BBOX_ENABLE
+        TaskEnQueuCounterInc();
+#endif
     }
 }
 
 void SCPUEUTask::RecycleTask()
 {
-    std::unique_lock<decltype(mutex_)> lck(mutex_);
-    if (childRefCnt == 0) {
+    std::unique_lock<decltype(lock)> lck(lock);
+    if (childWaitRefCnt == 0) {
         FFRT_LOGD("free SCPUEUTask:%s gid=%lu", label.c_str(), gid);
         lck.unlock();
         DecDeleteRef();

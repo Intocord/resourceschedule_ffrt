@@ -31,14 +31,14 @@ static int __perf_write = 0;
 static std::atomic<int> __perf_init = 0;
 
 static pthread_mutex_t __g_stat_mutex = PTHREAD_MUTEX_INITIALIZER;
-static std::vector<struct PerfStat*>g_perfstat;
+static std::vector<struct perf_stat_t*> __g_perfstat;
 
 static int n_event = 5;
 static int even_type = PERF_TYPE_SOFTWARE;
 static int pmu_event[MAX_COUNTERS] = {PERF_COUNT_SW_CPU_CLOCK, PERF_COUNT_SW_TASK_CLOCK, PERF_COUNT_SW_PAGE_FAULTS,
     PERF_COUNT_SW_CONTEXT_SWITCHES, PERF_COUNT_SW_CPU_MIGRATIONS};
 
-static __thread struct PerfStat* t_perfStat = NULL;
+static __thread struct perf_stat_t* t_perfStat = NULL;
 
 static inline pid_t __gettid(void)
 {
@@ -50,7 +50,7 @@ static inline int perf_event_open(struct perf_event_attr* attr, pid_t pid, int c
     return syscall(__NR_perf_event_open, attr, pid, cpu, group_fd, flags);
 }
 
-static void perf_open(struct PerfStat* pf, int event)
+static void perf_open(struct perf_stat_t* pf, int event)
 {
     struct perf_event_attr attr = {0};
 
@@ -91,15 +91,15 @@ static void perf_open(struct PerfStat* pf, int event)
               This setting is invalid and will return an error.
 
     *********************************************************************************************************/
-    int ret = perf_event_open(&attr, pf->pid, -1, pf->perfFD, 0);
+    int ret = perf_event_open(&attr, pf->pid, -1, pf->perf_fd, 0);
     if (ret < 0) {
         return;
     }
 
-    if (pf->perfFD == -1) {
-        pf->perfFD = ret;
+    if (pf->perf_fd == -1) {
+        pf->perf_fd = ret;
     }
-    pf->nCounters++;
+    pf->n_counters++;
 }
 
 static void perf_init(void)
@@ -137,6 +137,89 @@ static void perf_init(void)
     file.close();
 }
 
+static void perf_thread_env_init(void)
+{
+    pthread_mutex_lock(&__pw_mutex);
+    if (__perf_init == 0) {
+        perf_init();
+        __perf_init = 1;
+    }
+    pthread_mutex_unlock(&__pw_mutex);
+    t_perfStat = reinterpret_cast<struct perf_stat_t*>(malloc(sizeof(struct perf_stat_t)));
+    if (!t_perfStat) {
+        abort();
+    }
+    pthread_mutex_lock(&__g_stat_mutex);
+    __g_perfstat.push_back(t_perfStat);
+    pthread_mutex_unlock(&__g_stat_mutex);
+
+    std::fill(t_perfStat, t_perfStat + sizeof(struct perf_stat_t), perf_stat_t {0});
+    pid_t pid = __gettid();
+
+    t_perfStat->pid = pid;
+    t_perfStat->perf_fd = -1;
+
+    for (int i = 0; i < n_event; i++) {
+        perf_open(t_perfStat, pmu_event[i]);
+    }
+
+    ioctl(t_perfStat->perf_fd, PERF_EVENT_IOC_ENABLE, PERF_IOC_FLAG_GROUP);
+}
+
+void perf_counter_clear(void)
+{
+    pthread_mutex_lock(&__g_stat_mutex);
+    for (unsigned int j = 0; j < __g_perfstat.size(); j++) {
+        struct perf_stat_t* pstat = __g_perfstat[j];
+        for (int i = 0; i < TASK_NUM; i++) {
+            pstat->perf_task[i].rd = 0;
+        }
+    }
+
+    pthread_mutex_unlock(&__g_stat_mutex);
+}
+
+unsigned long perf_begin(const char* name, int id)
+{
+    unsigned long rd;
+    if (unlikely(!t_perfStat)) {
+        perf_thread_env_init();
+    }
+    struct perf_task_t* task = &t_perfStat->perf_task[id % TASK_NUM];
+
+    rd = task->rd;
+    struct perf_record_t* record = &task->perf_record[rd % RECORD_NUM];
+    record->begin_flag = false;
+    record->end_flag = false;
+    ssize_t rc =
+        read(t_perfStat->perf_fd, &record->counters_begin, sizeof(unsigned long) * (t_perfStat->n_counters + 1));
+    if (unlikely(rc < 0))
+        perror("perf_begin: read");
+
+    if (likely(name)) {
+        std::copy_n(name, NAME_LEN - 1, record->name);
+    }
+    task->rd++;
+    record->begin_flag = true;
+    return rd;
+}
+
+void perf_end(int id, unsigned long rd)
+{
+    if (unlikely(!t_perfStat)) {
+        return;
+    }
+
+    struct perf_task_t* task = &t_perfStat->perf_task[id % TASK_NUM];
+
+    struct perf_record_t* record = &task->perf_record[rd % RECORD_NUM];
+
+    ssize_t rc = read(t_perfStat->perf_fd, &record->counters_end, sizeof(unsigned long) * (t_perfStat->n_counters + 1));
+    if (unlikely(rc < 0))
+        perror("perf_end: read");
+
+    record->end_flag = true;
+}
 struct perf_ignore {
     const char* ig_task;
     int ignore_count;
@@ -147,7 +230,7 @@ static struct perf_ignore __g_ignore[] = {
     {"task_build", 2},
 };
 
-static struct perf_ignore* find_ignore(struct PerfRecord* record)
+static struct perf_ignore* find_ignore(struct perf_record_t* record)
 {
     int i;
     int size = sizeof(__g_ignore) / sizeof(struct perf_ignore);
@@ -160,7 +243,7 @@ static struct perf_ignore* find_ignore(struct PerfRecord* record)
     return nullptr;
 }
 
-static bool perf_ignore(struct PerfRecord* record)
+static bool perf_ignore(struct perf_record_t* record)
 {
     struct perf_ignore* p = find_ignore(record);
     if ((!p) || (!p->ignore_count)) {
@@ -170,13 +253,13 @@ static bool perf_ignore(struct PerfRecord* record)
     return true;
 }
 
-static void perf_counter_output(struct PerfStat* stat)
+static void perf_counter_output(struct perf_stat_t* stat)
 {
     if (!stat) {
         printf("no perf stat,tid:%d\n", __gettid());
         return;
     }
-    std::map<std::string, Counters> m_counters;
+    std::map<std::string, counters_t> m_counters;
 
     pthread_mutex_lock(&__pw_mutex);
 
@@ -187,29 +270,29 @@ static void perf_counter_output(struct PerfStat* stat)
         return;
     }
 
-    auto doRecord = [&](struct PerfRecord* record) {
+    auto doRecord = [&](struct perf_record_t* record) {
         auto it = m_counters.find(record->name);
         if (it != m_counters.end()) {
             it->second.nr++;
             for (int k = 0; k < MAX_COUNTERS; k++) {
-                it->second.vals[k] += (record->countersEnd.vals[k] - record->countersBegin.vals[k]);
+                it->second.vals[k] += (record->counters_end.vals[k] - record->counters_begin.vals[k]);
             }
         } else {
-            Counters new_;
+            counters_t new_;
             new_.nr = 1;
             for (int k = 0; k < MAX_COUNTERS; k++) {
-                new_.vals[k] = (record->countersEnd.vals[k] - record->countersBegin.vals[k]);
+                new_.vals[k] = (record->counters_end.vals[k] - record->counters_begin.vals[k]);
             }
-            m_counters.insert(std::pair<std::string, Counters>(record->name, new_));
+            m_counters.insert(std::pair<std::string, counters_t>(record->name, new_));
         }
     };
 
     for (int i = 0; i < TASK_NUM; i++) {
-        struct PerfTask* task = &stat->perfTask[i];
+        struct perf_task_t* task = &stat->perf_task[i];
         int max_rd = (task->rd > RECORD_NUM) ? RECORD_NUM : task->rd;
         for (int j = 0; j < max_rd; j++) {
-            struct PerfRecord* record = &task->perfRecord[j];
-            if (!(record->beginFlag) || !(record->endFlag)) {
+            struct perf_record_t* record = &task->perf_record[j];
+            if (!(record->begin_flag) || !(record->end_flag)) {
                 continue;
             }
             if (perf_ignore(record)) {
@@ -224,7 +307,7 @@ static void perf_counter_output(struct PerfStat* stat)
         fprintf_s(fd,
             "pid:%d, taskname:%s, taskid:%d, recordid:%d, evt_num:%d, pmu_%x:%lu, pmu_%x:%lu, pmu_%x:%lu, pmu_%x:%lu, "
             "pmu_%x:%lu, pmu_%x:%lu, pmu_%x:%lu, nr:%lu.\n",
-            stat->pid, iter->first.c_str(), 0, 1, stat->nCounters, pmu_event[0], iter->second.vals[0], pmu_event[1],
+            stat->pid, iter->first.c_str(), 0, 1, stat->n_counters, pmu_event[0], iter->second.vals[0], pmu_event[1],
             iter->second.vals[1], pmu_event[2], iter->second.vals[2], pmu_event[3], iter->second.vals[3], pmu_event[4],
             iter->second.vals[4], pmu_event[5], iter->second.vals[5], pmu_event[6], iter->second.vals[6],
             iter->second.nr);
@@ -234,4 +317,38 @@ static void perf_counter_output(struct PerfStat* stat)
     pthread_mutex_unlock(&__pw_mutex);
     m_counters.clear();
 }
+
+void perf_counter_output_single(void)
+{
+    perf_counter_output(t_perfStat);
+}
+
+void perf_counter_output_all(void)
+{
+    pthread_mutex_lock(&__g_stat_mutex);
+    for (unsigned int j = 0; j < __g_perfstat.size(); j++) {
+        struct perf_stat_t* pstat = __g_perfstat[j];
+        perf_counter_output(pstat);
+    }
+
+    pthread_mutex_unlock(&__g_stat_mutex);
+}
+
+#else
+unsigned long perf_begin(const char* name, int id)
+{
+    (void)name;
+    (void)id;
+    return 0;
+};
+void perf_end(int id, unsigned long rd)
+{
+    (void)id;
+    (void)rd;
+};
+
+void perf_counter_output_all(void) {};
+void perf_counter_output_single(void) {};
+void perf_counter_clear(void) {};
+
 #endif

@@ -21,12 +21,8 @@
 #include "dm/sdependence_manager.h"
 #include "dfx/log/ffrt_log_api.h"
 #include "util/singleton_register.h"
-#include "util/slab.h"
 #include "tm/task_factory.h"
 #include "qos.h"
-#ifdef FFRT_ASYNC_STACKTRACE
-#include "dfx/async_stack/ffrt_async_stack.h"
-#endif
 
 #ifdef __cplusplus
 extern "C" {
@@ -35,16 +31,13 @@ __attribute__((constructor)) static void ffrt_init()
 {
     ffrt::TaskFactory::RegistCb(
         [] () -> ffrt::CPUEUTask* {
-            return static_cast<ffrt::CPUEUTask*>(ffrt::SimpleAllocator<ffrt::SCPUEUTask>::AllocMem());
+            return static_cast<ffrt::CPUEUTask*>(ffrt::SimpleAllocator<ffrt::SCPUEUTask>::allocMem());
         },
         [] (ffrt::CPUEUTask* task) {
             ffrt::SimpleAllocator<ffrt::SCPUEUTask>::FreeMem(static_cast<ffrt::SCPUEUTask*>(task));
-        },
-        ffrt::SimpleAllocator<ffrt::SCPUEUTask>::getUnfreedMem,
-        ffrt::SimpleAllocator<ffrt::SCPUEUTask>::LockMem,
-        ffrt::SimpleAllocator<ffrt::SCPUEUTask>::UnlockMem);
+    });
     ffrt::SchedulerFactory::RegistCb(
-        [] () -> ffrt::TaskScheduler* { return new ffrt::TaskScheduler{new ffrt::FIFOQueue()}; },
+        [] () -> ffrt::TaskScheduler* { return new ffrt::SFIFOScheduler; },
         [] (ffrt::TaskScheduler* schd) { delete schd; });
     CoRoutineFactory::RegistCb(
         [] (ffrt::CPUEUTask* task, bool timeOut) -> void {CoWake(task, timeOut);});
@@ -53,12 +46,6 @@ __attribute__((constructor)) static void ffrt_init()
     ffrt::FFRTScheduler::RegistInsCb(ffrt::SFFRTScheduler::Instance);
     ffrt::SetFuncQosMap(ffrt::QoSMap);
     ffrt::SetFuncQosMax(ffrt::QoSMax);
-}
-__attribute__((destructor)) static void FfrtDeinit(void)
-{
-#ifdef FFRT_ASYNC_STACKTRACE
-    ffrt::CloseAsyncStackLibHandle();
-#endif
 }
 #ifdef __cplusplus
 }

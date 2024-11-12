@@ -50,5 +50,8 @@ private:
 IOPoller& GetIOPoller() noexcept;
 }
 
-void ffrt_wait_fd(int fd);
+static inline void ffrt_wait_fd(int fd)
+{
+    ffrt::GetIOPoller().WaitFdEvent(fd);
+}
 #endif

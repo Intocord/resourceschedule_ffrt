@@ -22,7 +22,7 @@
 namespace ffrt {
 class EventHandlerInteractiveQueue : public BaseQueue {
 public:
-    explicit EventHandlerInteractiveQueue() {}
+    explicit EventHandlerInteractiveQueue(uint32_t queueId) : BaseQueue(queueId) {}
     ~EventHandlerInteractiveQueue() override;
 
     int Push(QueueTask* task) override;
@@ -32,7 +32,7 @@ public:
         return nullptr;
     }
 
-    bool GetActiveStatus() override
+    bool GetActiveStatus() const override
     {
         return false;
     }
@@ -44,7 +44,7 @@ public:
 
     int Remove(const QueueTask* task) override
     {
-        uintptr_t taskId = static_cast<uintptr_t>(task->gid);
+        uintptr_t taskId = reinterpret_cast<uintptr_t>(task);
         int ret = EventHandlerAdapter::Instance()->RemoveTask(eventHandler_, taskId);
         return ret;
     }
@@ -69,7 +69,7 @@ protected:
     void* eventHandler_ = nullptr;
 };
 
-std::unique_ptr<BaseQueue> CreateEventHandlerInteractiveQueue(const ffrt_queue_attr_t* attr);
+std::unique_ptr<BaseQueue> CreateEventHandlerInteractiveQueue(uint32_t queueId, const ffrt_queue_attr_t* attr);
 } // namespace ffrt
 
 #endif // FFRT_EVENTHANDLER_INTERACTIVE_QUEUE_H

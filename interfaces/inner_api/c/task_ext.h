@@ -16,7 +16,6 @@
 #ifndef FFRT_INNER_API_C_TASK_H
 #define FFRT_INNER_API_C_TASK_H
 #include <stdint.h>
-#include <stdbool.h>
 #include "type_def_ext.h"
 
 /**
@@ -36,22 +35,22 @@ FFRT_C_API void ffrt_restore_qos_config(void);
 FFRT_C_API int ffrt_set_cpu_worker_max_num(ffrt_qos_t qos, uint32_t num);
 
 /**
- * @brief Sets whether the task notifies worker, only support for normal task.
+ * @brief Set the task execution timeout.
  *
  * @param attr Indicates a pointer to the task attribute.
- * @param notify Indicates whether the task notifies worker.
+ * @param timeout_ms task execution timeout.
  * @version 1.0
  */
-FFRT_C_API void ffrt_task_attr_set_notify_worker(ffrt_task_attr_t* attr, bool notify);
+FFRT_C_API void ffrt_task_attr_set_timeout(ffrt_task_attr_t* attr, uint64_t timeout_ms);
 
 /**
- * @brief Notifies a specified number of workers at a specified QoS level.
+ * @brief Get the task execution timeout.
  *
- * @param qos Indicates the QoS.
- * @param number Indicates the number of workers to be notified.
+ * @param attr Indicates a pointer to the task attribute.
+ * @return Returns the task execution timeout.
  * @version 1.0
  */
-FFRT_C_API void ffrt_notify_workers(ffrt_qos_t qos, int number);
+FFRT_C_API uint64_t ffrt_task_attr_get_timeout(const ffrt_task_attr_t* attr);
 
 /**
  * @brief Obtains the ID of this queue.

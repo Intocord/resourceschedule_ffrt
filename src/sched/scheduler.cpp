@@ -15,13 +15,7 @@
 
 #include "scheduler.h"
 
-#include "util/ffrt_facade.h"
 #include "util/singleton_register.h"
-
-namespace {
-constexpr int TASK_OVERRUN_THRESHOLD = 1000;
-constexpr int TASK_OVERRUN_ALARM_FREQ = 500;
-}
 
 namespace ffrt {
 
@@ -35,12 +29,28 @@ void FFRTScheduler::RegistInsCb(SingleInsCB<FFRTScheduler>::Instance &&cb)
     SingletonRegister<FFRTScheduler>::RegistInsCb(std::move(cb));
 }
 
+#ifdef FFRT_IO_TASK_SCHEDULER
+void FFRTScheduler::PushTask(CPUEUTask* task)
+{
+    int level = task->qos();
+    auto lock = ExecuteUnit::Instance().GetSleepCtl(level);
+    lock->lock();
+    fifoQue[static_cast<unsigned short>(level)]->WakeupTask(task);
+    lock->unlock();
+    ExecuteUnit::Instance().NotifyTaskAdded(QoS(level));
+}
+#endif
+
 bool FFRTScheduler::InsertNode(LinkedList* node, const QoS qos)
 {
-    FFRT_COND_DO_ERR((node == nullptr), return false, "Node is NULL");
+    if (node == nullptr) {
+        return false;
+    }
 
     int level = qos();
-    FFRT_COND_DO_ERR((level == qos_inherit), return false, "Level incorrect");
+    if (level == qos_inherit) {
+        return false;
+    }
 
     ffrt_executor_task_t* task = reinterpret_cast<ffrt_executor_task_t*>(reinterpret_cast<char*>(node) -
         offsetof(ffrt_executor_task_t, wq));
@@ -49,28 +59,34 @@ bool FFRTScheduler::InsertNode(LinkedList* node, const QoS qos)
     if (taskType == ffrt_uv_task || taskType == ffrt_io_task) {
         FFRT_EXECUTOR_TASK_READY_MARKER(task); // uv/io task ready to enque
     }
-    auto lock = FFRTFacade::GetEUInstance().GetSleepCtl(level);
+
+    auto lock = ExecuteUnit::Instance().GetSleepCtl(level);
     lock->lock();
     fifoQue[static_cast<unsigned short>(level)]->WakeupNode(node);
     lock->unlock();
 
+#ifdef FFRT_IO_TASK_SCHEDULER
     if (taskType == ffrt_io_task) {
-        FFRTFacade::GetEUInstance().NotifyLocalTaskAdded(qos);
+        ExecuteUnit::Instance().NotifyLocalTaskAdded(qos);
         return true;
     }
+#endif
 
-    FFRTFacade::GetEUInstance().NotifyTaskAdded(qos);
+    ExecuteUnit::Instance().NotifyTaskAdded(qos);
     return true;
 }
 
 bool FFRTScheduler::RemoveNode(LinkedList* node, const QoS qos)
 {
-    FFRT_COND_DO_ERR((node == nullptr), return false, "Node is NULL");
+    if (node == nullptr) {
+        return false;
+    }
 
     int level = qos();
-    FFRT_COND_DO_ERR((level == qos_inherit), return false, "Level incorrect");
-
-    auto lock = FFRTFacade::GetEUInstance().GetSleepCtl(level);
+    if (level == qos_inherit) {
+        return false;
+    }
+    auto lock = ExecuteUnit::Instance().GetSleepCtl(level);
     lock->lock();
     if (!node->InList()) {
         lock->unlock();
@@ -78,44 +94,31 @@ bool FFRTScheduler::RemoveNode(LinkedList* node, const QoS qos)
     }
     fifoQue[static_cast<unsigned short>(level)]->RemoveNode(node);
     lock->unlock();
+#ifdef FFRTT_BBOX_ENABLE
+    TaskFinishCounterInc();
+#endif
     return true;
 }
 
 bool FFRTScheduler::WakeupTask(CPUEUTask* task)
 {
-    FFRT_COND_DO_ERR((task == nullptr), return false, "task is nullptr");
-
-    int qosLevel = task->qos();
-    if (qosLevel == qos_inherit) {
-        FFRT_LOGE("qos inhert not support wake up task[%lu], type[%d], name[%s]",
-            task->gid, task->type, task->label.c_str());
-        return false;
+    int qos_level = static_cast<int>(qos_default);
+    if (task != nullptr) {
+        qos_level = task->qos();
+        if (qos_level == qos_inherit) {
+            return false;
+        }
     }
-
-    QoS _qos = qosLevel;
+    QoS _qos = QoS(qos_level);
     int level = _qos();
     uint64_t gid = task->gid;
-    bool notifyWorker = task->notifyWorker_;
-    std::string label = task->label;
-
     FFRT_READY_MARKER(gid); // ffrt normal task ready to enque
-    auto lock = FFRTFacade::GetEUInstance().GetSleepCtl(level);
+    auto lock = ExecuteUnit::Instance().GetSleepCtl(level);
     lock->lock();
     fifoQue[static_cast<unsigned short>(level)]->WakeupTask(task);
-    int taskCount = fifoQue[static_cast<size_t>(level)]->RQSize();
     lock->unlock();
-
-    // The ownership of the task belongs to ReadyTaskQueue, and the task cannot be accessed any more.
     FFRT_LOGD("qos[%d] task[%lu] entered q", level, gid);
-    if (taskCount >= TASK_OVERRUN_THRESHOLD && taskCount % TASK_OVERRUN_ALARM_FREQ == 0) {
-        FFRT_LOGW("qos [%d], task [%s] entered q, task count [%d] exceeds threshold.",
-            level, label.c_str(), taskCount);
-    }
-
-    if (notifyWorker) {
-        FFRTFacade::GetEUInstance().NotifyTaskAdded(_qos);
-    }
-
+    ExecuteUnit::Instance().NotifyTaskAdded(_qos);
     return true;
 }
 

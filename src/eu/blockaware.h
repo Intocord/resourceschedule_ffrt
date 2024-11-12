@@ -16,23 +16,22 @@
 #define BLOCKAWARE_H
 
 #include <securec.h>
-#include <cstdio>
-#include <cstring>
+#include <stdio.h>
+#include <string.h>
 #include <sys/prctl.h>
-#include <cerrno>
+#include <errno.h>
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-#define BLOCKAWARE_DOMAIN_ID_MAX     15
-#define HM_PR_SILK_BLOCKAWARE_OPS    0x534b4241
-#define BLOCKAWARE_SUBOPS_INIT       0x1
-#define BLOCKAWARE_SUBOPS_REG        0x2
-#define BLOCKAWARE_SUBOPS_UNREG      0x3
-#define BLOCKAWARE_SUBOPS_WAIT       0x4
-#define BLOCKAWARE_SUBOPS_WAKE       0x5
-#define BLOCKAWARE_SUBOPS_MONITORFD  0X6
+#define BLOCKAWARE_DOMAIN_ID_MAX 15
+#define HM_PR_SILK_BLOCKAWARE_OPS 0x534b4241
+#define BLOCKAWARE_SUBOPS_INIT 0x1
+#define BLOCKAWARE_SUBOPS_REG 0x2
+#define BLOCKAWARE_SUBOPS_UNREG 0x3
+#define BLOCKAWARE_SUBOPS_WAIT 0x4
+#define BLOCKAWARE_SUBOPS_WAKE 0x5
 
 struct BlockawareDomainInfo {
     unsigned int nrRunning;
@@ -57,15 +56,14 @@ struct BlockawareKinfoPageS {
     struct BlockawareDomainInfoArea infoArea;
 };
 
-static inline int BlockawareInit(unsigned long *keyPtr);
+static inline int BlockawareInit(unsigned long *key);
 static inline int BlockawareRegister(unsigned int domain);
 static inline int BlockawareUnregister(void);
-static inline int BlockawareLoadSnapshot(unsigned long key, struct BlockawareDomainInfoArea *infoArea);
+static inline int BlockawareLoadSnapshot(unsigned long key, struct BlockawareDomainInfoArea *domainInfo);
 static inline int BlockawareEnterSleeping(void);
 static inline int BlockawareLeaveSleeping(void);
 static inline int BlockawareWaitCond(struct BlockawareWakeupCond *cond);
 static inline int BlockawareWake(void);
-static inline int BlockawareMonitorfd(int fd, struct BlockawareWakeupCond *cond);
 
 #ifdef __aarch64__
 static inline void CpuRelax(void)
@@ -89,7 +87,7 @@ static inline unsigned long *curr_thread_tls_blockaware_slot_of(void)
 {
     unsigned long tls = GetTlsPtr();
     unsigned long slot_addr = tls - sizeof (unsigned long) * (2UL + 5UL);
-    return reinterpret_cast<unsigned long *>(slot_addr);
+    return (unsigned long *)slot_addr;
 }
 
 static inline int BlockawareEnterSleeping(void)
@@ -103,7 +101,7 @@ static inline int BlockawareLeaveSleeping(void)
 {
     unsigned long *slot_ptr = curr_thread_tls_blockaware_slot_of();
     int err = 0;
- 
+
     if (*slot_ptr == 0) {
         err = -EINVAL;
     } else {
@@ -127,7 +125,7 @@ static inline void SmpRmb(void)
 static inline unsigned long GetTlsPtr(void)
 {
     unsigned long tpid = 0;
-    asm volatile("mrc p15, 0, %0, c13, c0, 3" : "=r"(tpid));
+    asm volatile ("mrc p15, 0, %0, c13, c0, 3" : "=r"(tpid));
     return tpid;
 }
 
@@ -149,7 +147,7 @@ static inline int BlockawareLeaveSleeping(void)
 {
     unsigned long *slot_ptr = curr_thread_tls_blockaware_slot_of();
     int err = 0;
- 
+
     if (*slot_ptr == 0) {
         err = -EINVAL;
     } else {
@@ -185,14 +183,14 @@ static inline int BlockawareLeaveSleeping(void)
 
 static inline int BlockawareInit(unsigned long *keyPtr)
 {
-    int rc = prctl(HM_PR_SILK_BLOCKAWARE_OPS, BLOCKAWARE_SUBOPS_INIT, reinterpret_cast<unsigned long>(keyPtr));
+    int rc = prctl(HM_PR_SILK_BLOCKAWARE_OPS, BLOCKAWARE_SUBOPS_INIT, (unsigned long)keyPtr);
     return (rc == 0) ? 0 : errno;
 }
 
 static inline int BlockawareRegister(unsigned int domain)
 {
     /* Mention that it is kernel's responsibility to init tls slot to 0 */
-    int rc = prctl(HM_PR_SILK_BLOCKAWARE_OPS, BLOCKAWARE_SUBOPS_REG, static_cast<unsigned long>(domain));
+    int rc = prctl(HM_PR_SILK_BLOCKAWARE_OPS, BLOCKAWARE_SUBOPS_REG, (unsigned long)domain);
     return (rc == 0) ? 0 : errno;
 }
 
@@ -207,7 +205,7 @@ static inline uint32_t seqlock_start_read(const uint32_t *seq_ptr)
 {
     uint32_t seq;
     do {
-        seq = *reinterpret_cast<const volatile uint32_t *>(seq_ptr);
+        seq = *(volatile uint32_t *)seq_ptr;
         if ((seq & 1U) == 0U) {
             break;
         }
@@ -225,7 +223,7 @@ static inline bool seqlock_check(const uint32_t *seq_ptr, uint32_t seq_prev)
 
 static inline int BlockawareLoadSnapshot(unsigned long key, struct BlockawareDomainInfoArea *infoArea)
 {
-    struct BlockawareKinfoPageS *kinfoPage = reinterpret_cast<struct BlockawareKinfoPageS *>(key);
+    struct BlockawareKinfoPageS *kinfoPage = (struct BlockawareKinfoPageS *)key;
     uint32_t seq;
     do {
         seq = seqlock_start_read(&kinfoPage->seq);
@@ -236,7 +234,7 @@ static inline int BlockawareLoadSnapshot(unsigned long key, struct BlockawareDom
 
 static inline int BlockawareWaitCond(struct BlockawareWakeupCond *cond)
 {
-    int rc = prctl(HM_PR_SILK_BLOCKAWARE_OPS, BLOCKAWARE_SUBOPS_WAIT, reinterpret_cast<unsigned long>(cond));
+    int rc = prctl(HM_PR_SILK_BLOCKAWARE_OPS, BLOCKAWARE_SUBOPS_WAIT, (unsigned long)cond);
     return (rc == 0) ? 0 : errno;
 }
 
@@ -244,13 +242,6 @@ static inline int BlockawareWake(void)
 {
     int rc = prctl(HM_PR_SILK_BLOCKAWARE_OPS, BLOCKAWARE_SUBOPS_WAKE);
     return (rc == 0) ? 0 : errno;
-}
-
-static inline int BlockawareMonitorfd(int fd, struct BlockawareWakeupCond *cond)
-{
-    int rc = prctl(HM_PR_SILK_BLOCKAWARE_OPS, BLOCKAWARE_SUBOPS_MONITORFD,
-        static_cast<unsigned long>(fd), reinterpret_cast<unsigned long>(cond));
-    return (rc >= 0) ? rc : -errno;
 }
 
 #ifdef __cplusplus

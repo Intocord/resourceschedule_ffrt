@@ -27,26 +27,24 @@ int EventHandlerInteractiveQueue::Push(QueueTask* task)
     Priority prio = EventHandlerAdapter::Instance()->ConvertPriority(task->GetPriority());
     FFRT_COND_DO_ERR((prio > Priority::IDLE), return FAILED, "Priority invalid.");
 
-    int delayUs = static_cast<int>(task->GetDelay());
+    int delayUs = task->GetDelay();
     auto f = reinterpret_cast<ffrt_function_header_t*>(task->func_storage);
     std::function<void()> func = [=]() {
         f->exec(f);
         f->destroy(f);
-        task->DecDeleteRef();
     };
 
-    int msPerSecond = 1000;
     ffrt::TaskOptions taskOptions(
-        task->label, delayUs / msPerSecond, static_cast<Priority>(prio), static_cast<uintptr_t>(task->gid));
+        task->label, delayUs / 1000, static_cast<Priority>(prio), reinterpret_cast<uintptr_t>(task));
     bool taskStatus = EventHandlerAdapter::Instance()->PostTask(eventHandler_, func, taskOptions);
-    FFRT_COND_DO_ERR((!taskStatus), return FAILED, "post task fail");
+    FFRT_COND_DO_ERR((taskStatus == false), return FAILED, "post task fail");
 
     return SUCC;
 }
 
-std::unique_ptr<BaseQueue> CreateEventHandlerInteractiveQueue(const ffrt_queue_attr_t* attr)
+std::unique_ptr<BaseQueue> CreateEventHandlerInteractiveQueue(uint32_t queueId, const ffrt_queue_attr_t* attr)
 {
     (void)attr;
-    return std::make_unique<EventHandlerInteractiveQueue>();
+    return std::make_unique<EventHandlerInteractiveQueue>(queueId);
 }
 } // namespace ffrt

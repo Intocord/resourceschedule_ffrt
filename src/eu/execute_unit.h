@@ -42,19 +42,14 @@ public:
         }
     }
 
-    void NotifyWorkers(const QoS& qos, int number)
-    {
-        if (likely(wManager[static_cast<size_t>(DevType::CPU)])) {
-            wManager[static_cast<size_t>(DevType::CPU)]->NotifyWorkers(qos, number);
-        }
-    }
-
+#ifdef FFRT_IO_TASK_SCHEDULER
     void NotifyLocalTaskAdded(const QoS& qos)
     {
         {
             wManager[static_cast<size_t>(DevType::CPU)]->NotifyLocalTaskAdded(qos);
         }
     }
+#endif
 
     std::mutex* GetSleepCtl(int qos)
     {
@@ -70,10 +65,6 @@ public:
     {
         return wManager[static_cast<size_t>(DevType::CPU)]->GetCPUMonitor();
     }
-
-    virtual std::unique_ptr<WorkerManager> InitManager() = 0;
-    
-    void CreateWorkerManager();
 
 protected:
     ExecuteUnit();

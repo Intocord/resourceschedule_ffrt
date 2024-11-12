@@ -18,7 +18,6 @@
 #include "c/type_def_ext.h"
 #include "cpp/task_ext.h"
 #include "qos.h"
-#include "eu/co_routine.h"
 
 namespace ffrt {
 class task_attr_private {
@@ -32,7 +31,6 @@ public:
         : qos_(attr.qos()),
           name_(attr.name()),
           delay_(attr.delay()),
-          timeout_(attr.timeout()),
           prio_(attr.priority())
     {
     }
@@ -41,12 +39,9 @@ public:
     std::string name_;
     uint64_t delay_ = 0;
     uint64_t timeout_ = 0;
-    bool notifyWorker_ = true;
     ffrt_queue_priority_t prio_ = ffrt_queue_priority_low;
     bool taskLocal_ = false;
-    bool headInsert_ = false;
     ffrt_function_header_t* timeoutCb_ = nullptr;
-    uint64_t stackSize_ = STACK_SIZE;
 };
 }
 #endif

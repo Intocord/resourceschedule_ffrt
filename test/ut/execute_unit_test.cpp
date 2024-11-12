@@ -12,21 +12,15 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
 #include <gtest/gtest.h>
 #include <thread>
 #include "eu/execute_unit.h"
 #include "eu/thread_group.h"
 #include "internal_inc/types.h"
-#include "util/ffrt_facade.h"
-#include "common.h"
 
-namespace OHOS {
-namespace FFRT_TEST {
 using namespace testing;
-#ifdef HWTEST_TESTING_EXT_ENABLE
 using namespace testing::ext;
-#endif
-using namespace OHOS::FFRT_TEST;
 using namespace ffrt;
 using namespace std;
 
@@ -57,7 +51,7 @@ protected:
  */
 HWTEST_F(ExecuteUnitTest, NotifyTaskAdded, TestSize.Level1)
 {
-    FFRTFacade::GetEUInstance().NotifyTaskAdded(QoS(qos(5)));
+    ExecuteUnit::Instance().NotifyTaskAdded(QoS(qos(5)));
 }
 
 /**
@@ -68,7 +62,7 @@ HWTEST_F(ExecuteUnitTest, NotifyTaskAdded, TestSize.Level1)
 HWTEST_F(ExecuteUnitTest, BindWG, TestSize.Level1)
 {
     QoS *qos1 = new QoS();
-    FFRTFacade::GetEUInstance().BindWG(DevType(0), *qos1);
+    ExecuteUnit::Instance().BindWG(DevType(0), *qos1);
 }
 
 /**
@@ -79,7 +73,7 @@ HWTEST_F(ExecuteUnitTest, BindWG, TestSize.Level1)
 HWTEST_F(ExecuteUnitTest, UnbindTG, TestSize.Level1)
 {
     QoS *qos1 = new QoS();
-    FFRTFacade::GetEUInstance().UnbindTG(DevType(0), *qos1);
+    ExecuteUnit::Instance().UnbindTG(DevType(0), *qos1);
 }
 
 /**
@@ -90,8 +84,5 @@ HWTEST_F(ExecuteUnitTest, UnbindTG, TestSize.Level1)
 HWTEST_F(ExecuteUnitTest, BindTG, TestSize.Level1)
 {
     QoS *qos1 = new QoS();
-    ThreadGroup* it = FFRTFacade::GetEUInstance().BindTG(DevType(0), *qos1);
-}
-
-}
+    ThreadGroup* it = ExecuteUnit::Instance().BindTG(DevType(0), *qos1);
 }

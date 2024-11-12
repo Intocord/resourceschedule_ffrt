@@ -23,12 +23,9 @@
 
 using FFRTSetStackIdFunc = void(*)(uint64_t stackId);
 using FFRTCollectAsyncStackFunc = uint64_t(*)();
-namespace {
-    FFRTCollectAsyncStackFunc g_collectAsyncStackFunc = nullptr;
-    FFRTSetStackIdFunc g_setStackIdFunc = nullptr;
-    void* g_asyncStackLibHandle = nullptr;
-    bool g_enabledFFRTAsyncStack = false;
-}
+static FFRTCollectAsyncStackFunc g_collectAsyncStackFunc = nullptr;
+static FFRTSetStackIdFunc g_setStackIdFunc = nullptr;
+static bool g_enabledFFRTAsyncStack = false;
 
 static void LoadDfxAsyncStackLib()
 {
@@ -38,24 +35,24 @@ static void LoadDfxAsyncStackLib()
     }
 
     // if async stack is not enabled, the lib should not be unloaded
-    g_asyncStackLibHandle = dlopen("libasync_stack.z.so", RTLD_NOW);
-    if (g_asyncStackLibHandle == nullptr) {
+    static void* asyncStackLibHandle = dlopen("libasync_stack.z.so", RTLD_NOW);
+    if (asyncStackLibHandle == nullptr) {
         return;
     }
 
-    g_collectAsyncStackFunc = reinterpret_cast<FFRTCollectAsyncStackFunc>(dlsym(g_asyncStackLibHandle,
+    g_collectAsyncStackFunc = reinterpret_cast<FFRTCollectAsyncStackFunc>(dlsym(asyncStackLibHandle,
                                                                                 "CollectAsyncStack"));
     if (g_collectAsyncStackFunc == nullptr) {
-        dlclose(g_asyncStackLibHandle);
-        g_asyncStackLibHandle = nullptr;
+        dlclose(asyncStackLibHandle);
+        asyncStackLibHandle = nullptr;
         return;
     }
 
-    g_setStackIdFunc = reinterpret_cast<FFRTSetStackIdFunc>(dlsym(g_asyncStackLibHandle, "SetStackId"));
+    g_setStackIdFunc = reinterpret_cast<FFRTSetStackIdFunc>(dlsym(asyncStackLibHandle, "SetStackId"));
     if (g_setStackIdFunc == nullptr) {
         g_collectAsyncStackFunc = nullptr;
-        dlclose(g_asyncStackLibHandle);
-        g_asyncStackLibHandle = nullptr;
+        dlclose(asyncStackLibHandle);
+        asyncStackLibHandle = nullptr;
         return;
     }
 
@@ -85,14 +82,6 @@ void FFRTSetStackId(uint64_t stackId)
     if (IsFFRTAsyncStackEnabled() &&
         (g_setStackIdFunc != nullptr)) {
         return g_setStackIdFunc(stackId);
-    }
-}
-
-void CloseAsyncStackLibHandle()
-{
-    if (g_asyncStackLibHandle != nullptr) {
-        dlclose(g_asyncStackLibHandle);
-        g_asyncStackLibHandle = nullptr;
     }
 }
 }

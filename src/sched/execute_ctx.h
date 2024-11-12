@@ -21,6 +21,7 @@
 #include <atomic>
 
 #include "util/linked_list.h"
+#ifdef FFRT_IO_TASK_SCHEDULER
 #include "c/executor_task.h"
 #include "util/spmc_queue.h"
 #ifdef USE_OHOS_QOS
@@ -28,9 +29,10 @@
 #else
 #include "staging_qos/sched/qos.h"
 #endif
+#endif
 
 namespace ffrt {
-using TimePoint = std::chrono::steady_clock::time_point;
+using time_point_t = std::chrono::steady_clock::time_point;
 
 enum class TaskTimeoutState {
     INIT,
@@ -46,8 +48,9 @@ enum class SharedMutexWaitType {
 
 namespace we_status {
 const int INIT = 0;
-const int NOTIFING = 1;
-const int TIMEOUT_DONE = 2;
+const int NOTIFIED = 1;
+const int TIMEOUT = 2;
+const int HANDOVER = 3;
 } // namespace we_status
 
 class CPUEUTask;
@@ -75,7 +78,7 @@ struct WaitUntilEntry : WaitEntry {
     }
     std::atomic_int32_t status;
     bool hasWaitTime;
-    TimePoint tp;
+    time_point_t tp;
     std::function<void(WaitEntry*)> cb;
     std::mutex wl;
     std::condition_variable cv;
@@ -85,26 +88,28 @@ struct ExecuteCtx {
     ExecuteCtx();
     virtual ~ExecuteCtx();
 
+#ifdef FFRT_IO_TASK_SCHEDULER
     ffrt_executor_task_t* exec_task = nullptr;
     void** priority_task_ptr = nullptr;
     SpmcQueue* localFifo = nullptr;
     QoS qos;
+#endif
     CPUEUTask* task; // 当前正在执行的Task
     WaitUntilEntry wn;
-    uint64_t lastGid_ = 0;
-    pid_t tid;
 
-    inline bool PushTaskToPriorityStack(ffrt_executor_task_t* executorTask)
+#ifdef FFRT_IO_TASK_SCHEDULER
+    inline bool PushTaskToPriorityStack(ffrt_executor_task_t* task)
     {
         if (priority_task_ptr == nullptr) {
             return false;
         }
         if (*priority_task_ptr == nullptr) {
-            *priority_task_ptr = executorTask;
+            *priority_task_ptr = task;
             return true;
         }
         return false;
     }
+#endif
 
     static ExecuteCtx* Cur();
 };

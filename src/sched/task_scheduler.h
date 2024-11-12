@@ -19,6 +19,7 @@
 #include "sched/task_runqueue.h"
 #include "eu/worker_thread.h"
 #include "sync/sync.h"
+#include "sync/semaphore.h"
 #include "ffrt_trace.h"
 #include "tm/cpu_task.h"
 #include "dfx/perf/ffrt_perf.h"
@@ -26,27 +27,20 @@
 namespace ffrt {
 class TaskScheduler {
 public:
-    TaskScheduler(RunQueue* q) : que(q) {}
-    ~TaskScheduler()
-    {
-        if (que != nullptr) {
-            delete que;
-        }
-    }
+    virtual ~TaskScheduler() = default;
 
     CPUEUTask* PickNextTask()
     {
-        CPUEUTask* task = que->DeQueue();
+        auto ret = PickNextTaskImpl();
         FFRT_PERF_TASK_NUM(qos, RQSize());
-        return task;
+        return ret;
     }
 
     bool WakeupTask(CPUEUTask* task)
     {
         bool ret = false;
         {
-            que->EnQueue(task);
-            ret = true;
+            ret = WakeupTaskImpl(task);
         }
         FFRT_PERF_TASK_NUM(qos, RQSize());
         return ret;
@@ -56,8 +50,7 @@ public:
     {
         bool ret = false;
         {
-            que->EnQueueNode(node);
-            ret = true;
+            ret = WakeupNodeImpl(node);
         }
         FFRT_PERF_TASK_NUM(qos, RQSize());
         return ret;
@@ -67,8 +60,7 @@ public:
     {
         bool ret = false;
         {
-            que->RmQueueNode(node);
-            ret = true;
+            ret = RemoveNodeImpl(node);
         }
         FFRT_PERF_TASK_NUM(qos, RQSize());
         return ret;
@@ -76,22 +68,64 @@ public:
 
     bool RQEmpty()
     {
-        return que->Empty();
+        return RQEmptyImpl();
     }
 
     int RQSize()
     {
-        return que->Size();
-    }
-
-    void SetQos(QoS &q)
-    {
-        que->SetQos(q);
+        return RQSizeImpl();
     }
 
     int qos {0};
 private:
-    RunQueue *que;
+    virtual CPUEUTask* PickNextTaskImpl() = 0;
+    virtual bool WakeupNodeImpl(LinkedList* node) = 0;
+    virtual bool RemoveNodeImpl(LinkedList* node) = 0;
+    virtual bool WakeupTaskImpl(CPUEUTask* task) = 0;
+    virtual bool RQEmptyImpl() = 0;
+    virtual int RQSizeImpl() = 0;
+
+    fast_mutex mutex;
+    semaphore sem;
+};
+
+class SFIFOScheduler : public TaskScheduler {
+private:
+    CPUEUTask* PickNextTaskImpl() override
+    {
+        CPUEUTask* task = que.DeQueue();
+        return task;
+    }
+
+    bool WakeupNodeImpl(LinkedList* node) override
+    {
+        que.EnQueueNode(node);
+        return true;
+    }
+
+    bool RemoveNodeImpl(LinkedList* node) override
+    {
+        que.RmQueueNode(node);
+        return true;
+    }
+
+    bool WakeupTaskImpl(CPUEUTask* task) override
+    {
+        que.EnQueue(task);
+        return true;
+    }
+
+    bool RQEmptyImpl() override
+    {
+        return que.Empty();
+    }
+
+    int RQSizeImpl() override
+    {
+        return que.Size();
+    }
+
+    FIFOQueue que;
 };
 
 class SchedulerFactory {

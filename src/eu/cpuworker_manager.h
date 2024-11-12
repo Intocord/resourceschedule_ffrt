@@ -20,8 +20,10 @@
 #include "eu/cpu_worker.h"
 #include "eu/cpu_monitor.h"
 #include "eu/cpu_manager_interface.h"
+#ifdef FFRT_IO_TASK_SCHEDULER
 #include "sync/poller.h"
 #include "util/spmc_queue.h"
+#endif
 #include "tm/cpu_task.h"
 
 namespace ffrt {
@@ -39,14 +41,16 @@ public:
     }
 
     void NotifyTaskAdded(const QoS& qos) override;
+#ifdef FFRT_IO_TASK_SCHEDULER
     void NotifyLocalTaskAdded(const QoS& qos) override;
-    void NotifyWorkers(const QoS& qos, int number) override;
+#endif
 
     std::mutex* GetSleepCtl(int qos) override
     {
         return &sleepCtl[qos].mutex;
     }
 
+#ifdef FFRT_IO_TASK_SCHEDULER
     void AddStealingWorker(const QoS& qos)
     {
         stealWorkers[qos].fetch_add(1);
@@ -67,9 +71,25 @@ public:
     {
         return stealWorkers[qos].load(std::memory_order_relaxed);
     }
+#endif
     CPUMonitor* GetCPUMonitor() override
     {
         return monitor;
+    }
+
+    void UpdateBlockingNum(const QoS& qos, bool var)
+    {
+        if (var) {
+            blockingNum[qos]++;
+        } else {
+            blockingNum[qos]--;
+        }
+        FFRT_LOGW("QoS %ld blocking num %ld", (int)qos, blockingNum[qos].load());
+    }
+
+    int GetBlockingNum(const QoS& qos)
+    {
+        return blockingNum[qos].load();
     }
 
 protected:
@@ -83,10 +103,10 @@ protected:
     CPUMonitor* monitor = nullptr;
     bool tearDown = false;
     WorkerSleepCtl sleepCtl[QoS::MaxNum()];
-    void WorkerLeaveTg(const QoS& qos, pid_t pid);
-    uint8_t polling_[QoS::MaxNum()] = {0};
+#ifdef FFRT_IO_TASK_SCHEDULER
+    uint8_t polling_[QoS::MaxNum()] = {};
     fast_mutex pollersMtx[QoS::MaxNum()];
-    void WorkerRetired(WorkerThread* thread);
+#endif
 #ifdef FFRT_WORKERS_DYNAMIC_SCALING
     bool IsExceedRunningThreshold(const WorkerThread* thread);
     bool IsBlockAwareInit(void);
@@ -96,20 +116,21 @@ private:
     bool WorkerTearDown();
     bool DecWorker() override
     {return false;}
+    void WorkerRetired(WorkerThread* thread);
+    CPUEUTask* PickUpTask(WorkerThread* thread);
     void NotifyTaskPicked(const WorkerThread* thread);
-    /* strategy options for task pick up */
-    virtual CPUEUTask* PickUpTaskFromGlobalQueue(WorkerThread* thread) = 0;
-    CPUEUTask* PickUpTaskFromLocalQueue(WorkerThread* thread);
-
-    /* strategy options for worker wait action */
     virtual WorkerAction WorkerIdleAction(const WorkerThread* thread) = 0;
+    void WorkerLeaveTg(const QoS& qos, pid_t pid);
 
+#ifdef FFRT_IO_TASK_SCHEDULER
     void WorkerSetup(WorkerThread* thread);
     PollerRet TryPoll(const WorkerThread* thread, int timeout = -1);
     unsigned int StealTaskBatch(WorkerThread* thread);
-    virtual CPUEUTask* PickUpTaskBatch(WorkerThread* thread) = 0;
+    CPUEUTask* PickUpTaskBatch(WorkerThread* thread);
+    void TryMoveLocal2Global(WorkerThread* thread);
     std::atomic_uint64_t stealWorkers[QoS::MaxNum()] = {0};
-    friend class CPUManagerStrategy;
+#endif
+    std::atomic_int blockingNum[QoS::MaxNum()] = {0};
 };
 } // namespace ffrt
 #endif

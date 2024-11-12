@@ -21,7 +21,7 @@
 
 namespace ffrt {
 struct HistoryTask {
-    int32_t senderKernelThreadId_{0};
+    uint64_t senderKernelThreadId_{0};
     std::string taskName_{0};
     uint64_t sendTime_{0};
     uint64_t handleTime_{0};
@@ -37,7 +37,7 @@ struct HistoryTask {
     HistoryTask(uint64_t beginTime, QueueTask* task)
     {
         beginTime_ = beginTime;
-        senderKernelThreadId_ = task->fromTid;
+        senderKernelThreadId_ = task->GetSenderKernelThreadId();
         sendTime_ = task->GetUptime() - task->GetDelay();
         taskName_ = task->label;
         handleTime_ = task->GetUptime();
@@ -46,15 +46,14 @@ struct HistoryTask {
 
 class EventHandlerAdapterQueue : public EventHandlerInteractiveQueue {
 public:
-    explicit EventHandlerAdapterQueue();
+    explicit EventHandlerAdapterQueue(uint32_t queueId);
     ~EventHandlerAdapterQueue() override;
 
     int Push(QueueTask* task) override;
     QueueTask* Pull() override;
 
-    bool GetActiveStatus() override
+    bool GetActiveStatus() const override
     {
-        std::unique_lock lock(mutex_);
         return isActiveState_.load();
     }
 
@@ -88,7 +87,7 @@ private:
     std::vector<int> pulledTaskCount_;
 };
 
-std::unique_ptr<BaseQueue> CreateEventHandlerAdapterQueue(const ffrt_queue_attr_t* attr);
+std::unique_ptr<BaseQueue> CreateEventHandlerAdapterQueue(uint32_t queueId, const ffrt_queue_attr_t* attr);
 } // namespace ffrt
 
 #endif // FFRT_EVENTHANDLER_ADAPTER_QUEUE_H

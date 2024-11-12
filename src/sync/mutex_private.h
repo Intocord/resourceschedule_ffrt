@@ -100,16 +100,7 @@ public:
 };
 #endif
 
-class mutexBase {
-public:
-    mutexBase() = default;
-    virtual ~mutexBase() = default;
-    virtual void lock() {}
-    virtual void unlock() {}
-    virtual bool try_lock() {return false;}
-};
-
-class mutexPrivate : public mutexBase {
+class mutexPrivate {
     std::atomic<int> l;
 #ifdef FFRT_MUTEX_DEADLOCK_CHECK
     std::atomic<uintptr_t> owner;
@@ -129,19 +120,19 @@ public:
     mutexPrivate(mutexPrivate const &) = delete;
     void operator = (mutexPrivate const &) = delete;
 
-    bool try_lock() override;
-    void lock() override;
-    void unlock() override;
+    bool try_lock();
+    void lock();
+    void unlock();
 };
 
-class RecursiveMutexPrivate : public mutexBase {
+class RecursiveMutexPrivate {
 public:
-    void lock() override;
-    void unlock() override;
-    bool try_lock() override;
+    void lock();
+    void unlock();
+    bool try_lock();
 
     RecursiveMutexPrivate() = default;
-    ~RecursiveMutexPrivate() override = default;
+    ~RecursiveMutexPrivate() = default;
     RecursiveMutexPrivate(RecursiveMutexPrivate const&) = delete;
     void operator = (RecursiveMutexPrivate const&) = delete;
 

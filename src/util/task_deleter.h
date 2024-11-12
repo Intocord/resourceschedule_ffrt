@@ -29,19 +29,17 @@ public:
     virtual ~TaskDeleter() {}
     virtual void FreeMem() = 0;
 
-    inline uint32_t IncDeleteRef()
+    inline void IncDeleteRef()
     {
-        auto v = rc.fetch_add(1);
-        return v;
+        rc.fetch_add(1);
     }
 
-    inline uint32_t DecDeleteRef()
+    inline void DecDeleteRef()
     {
         auto v = rc.fetch_sub(1);
         if (v == 1) {
             FreeMem();
         }
-        return v;
     }
     std::atomic_uint32_t rc = 1;
 };

@@ -17,9 +17,12 @@
 #define FFRT_TASK_IO_H
 
 #include "internal_inc/types.h"
-#include "sched/qos.h"
+#include "sched/task_state.h"
+#include "sched/interval.h"
+#include "util/slab.h"
 #include "c/executor_task.h"
 
+#ifdef FFRT_IO_TASK_SCHEDULER
 namespace ffrt {
 typedef struct {
     ffrt_coroutine_ptr_t exec;
@@ -27,8 +30,8 @@ typedef struct {
     void* data;
 } ffrt_io_callable_t;
 
-struct IOTaskExecutor: public ffrt_executor_task {
-    IOTaskExecutor(const QoS &qos) : qos(qos)
+struct ffrt_executor_io_task: public ffrt_executor_task {
+    ffrt_executor_io_task(const QoS &qos) : qos(qos)
     {
         type = ffrt_io_task;
         work = {nullptr, nullptr, nullptr};
@@ -39,4 +42,5 @@ struct IOTaskExecutor: public ffrt_executor_task {
     ExecTaskStatus status = ExecTaskStatus::ET_PENDING;
 };
 } /* namespace ffrt */
+#endif
 #endif

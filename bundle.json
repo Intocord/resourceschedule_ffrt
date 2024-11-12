@@ -17,9 +17,7 @@
             "SystemCapability.Resourceschedule.Ffrt.Core"
         ],
         "features": [
-            "ffrt_support_enable",
-            "ffrt_allocator_mmap_size",
-            "ffrt_stack_size"
+            "ffrt_support_enable"
         ],
         "adapted_system_type": [
             "standard"
@@ -36,8 +34,14 @@
                 "hilog",
                 "hisysevent",
                 "faultloggerd",
+                "hiprofiler",
+                "init",
+                "hitrace",
 
                 "napi"
+            ],
+            "third_party": [
+                "bounds_checking_function"
             ]
         },
         "build": {

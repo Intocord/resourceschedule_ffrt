@@ -21,7 +21,6 @@
 #include "internal_inc/assert.h"
 #include "internal_inc/types.h"
 #include "tm/scpu_task.h"
-#include "util/ffrt_facade.h"
 #include "util/name_manager.h"
 
 namespace ffrt {
@@ -38,7 +37,7 @@ struct IOPollerInstance: public IOPoller {
         param.sched_priority = 1;
         int ret = pthread_setschedparam(pthread_self(), SCHED_RR, &param);
         if (ret != 0) {
-            FFRT_LOGW("[%d] set priority warn ret[%d] eno[%d]\n", pthread_self(), ret, errno);
+            FFRT_LOGE("[%d] set priority failed ret[%d] errno[%d]\n", pthread_self(), ret, errno);
         }
         while (!m_exitFlag.load(std::memory_order_relaxed)) {
             IOPoller::PollOnce(-1);
@@ -113,13 +112,14 @@ void IOPoller::WaitFdEvent(int fd) noexcept
 
     epoll_event ev = { .events = EPOLLIN, .data = {.ptr = static_cast<void*>(&data)} };
     FFRT_BLOCK_TRACER(ctx->task->gid, fd);
-    if (ThreadWaitMode(ctx->task)) {
-        std::unique_lock<std::mutex> lck(ctx->task->mutex_);
+    bool legacyMode = LegacyMode(ctx->task);
+    if (!USE_COROUTINE || legacyMode) {
+        std::unique_lock<std::mutex> lck(ctx->task->lock);
         if (epoll_ctl(m_epFd, EPOLL_CTL_ADD, fd, &ev) == 0) {
-            if (FFRT_UNLIKELY(LegacyMode(ctx->task))) {
-                ctx->task->blockType = BlockType::BLOCK_THREAD;
+            if (legacyMode) {
+                ctx->task->coRoutine->blockType = BlockType::BLOCK_THREAD;
             }
-            reinterpret_cast<SCPUEUTask*>(ctx->task)->waitCond_.wait(lck);
+            reinterpret_cast<SCPUEUTask*>(ctx->task)->childWaitCond_.wait(lck);
         }
         return;
     }
@@ -129,7 +129,6 @@ void IOPoller::WaitFdEvent(int fd) noexcept
         if (epoll_ctl(m_epFd, EPOLL_CTL_ADD, fd, &ev) == 0) {
             return true;
         }
-        // The ownership of the task belongs to epoll, and the task cannot be accessed any more.
         FFRT_LOGI("epoll_ctl add err:efd:=%d, fd=%d errorno = %d", m_epFd, fd, errno);
         return false;
     });
@@ -139,9 +138,7 @@ void IOPoller::PollOnce(int timeout) noexcept
 {
     int ndfs = epoll_wait(m_epFd, m_events.data(), m_events.size(), timeout);
     if (ndfs <= 0) {
-        if (errno != EINTR) {
-            FFRT_LOGE("epoll_wait error: efd = %d, errorno= %d", m_epFd, errno);
-        }
+        FFRT_LOGE("epoll_wait error: efd = %d, errorno= %d", m_epFd, errno);
         return;
     }
 
@@ -161,20 +158,16 @@ void IOPoller::PollOnce(int timeout) noexcept
         }
 
         auto task = reinterpret_cast<CPUEUTask *>(data->data);
-        if (ThreadNotifyMode(task)) {
-            std::unique_lock<std::mutex> lck(task->mutex_);
-            if (BlockThread(task)) {
-                task->blockType = BlockType::BLOCK_COROUTINE;
+        bool blockThread = BlockThread(task);
+        if (!USE_COROUTINE || blockThread) {
+            std::unique_lock<std::mutex> lck(task->lock);
+            if (blockThread) {
+                task->coRoutine->blockType = BlockType::BLOCK_COROUTINE;
             }
-            reinterpret_cast<SCPUEUTask*>(task)->waitCond_.notify_one();
+            reinterpret_cast<SCPUEUTask*>(task)->childWaitCond_.notify_one();
         } else {
             CoRoutineFactory::CoWakeFunc(task, false);
         }
     }
 }
-}
-
-void ffrt_wait_fd(int fd)
-{
-    ffrt::FFRTFacade::GetIoPPInstance().WaitFdEvent(fd);
 }

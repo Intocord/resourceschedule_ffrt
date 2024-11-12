@@ -24,29 +24,60 @@ namespace ffrt {
 class RunQueue {
 public:
     virtual ~RunQueue() = default;
-    virtual void EnQueue(CPUEUTask* task) = 0;
-    virtual CPUEUTask* DeQueue() = 0;
-    virtual void EnQueueNode(LinkedList* node) = 0;
-    virtual void RmQueueNode(LinkedList* node) = 0;
-    virtual bool Empty() = 0;
-    virtual int Size() = 0;
-    virtual void SetQos(QoS &newQos) = 0;
+
+    void EnQueue(CPUEUTask* task)
+    {
+        EnQueueImpl(task);
+    }
+
+    CPUEUTask* DeQueue()
+    {
+        return DeQueueImpl();
+    }
+
+    void EnQueueNode(LinkedList* node)
+    {
+        EnQueueNodeImpl(node);
+    }
+
+    void RmQueueNode(LinkedList* node)
+    {
+        RmQueueNodeImpl(node);
+    }
+
+    bool Empty()
+    {
+        return EmptyImpl();
+    }
+
+    int Size()
+    {
+        return SizeImpl();
+    }
 
 protected:
     LinkedList list;
     int size = 0;
+
+private:
+    virtual void EnQueueImpl(CPUEUTask* task) = 0;
+    virtual CPUEUTask* DeQueueImpl() = 0;
+    virtual void EnQueueNodeImpl(LinkedList* node) = 0;
+    virtual void RmQueueNodeImpl(LinkedList* node) = 0;
+    virtual bool EmptyImpl() = 0;
+    virtual int SizeImpl() = 0;
 };
 
 class FIFOQueue : public RunQueue {
-public:
-    void EnQueue(CPUEUTask* task) override
+private:
+    void EnQueueImpl(CPUEUTask* task) override
     {
         auto entry = &task->fq_we;
         list.PushBack(entry->node);
         size++;
     }
 
-    CPUEUTask* DeQueue() override
+    CPUEUTask* DeQueueImpl() override
     {
         if (list.Empty()) {
             return nullptr;
@@ -71,28 +102,27 @@ public:
         return tsk;
     }
 
-    void EnQueueNode(LinkedList* node) override
+    void EnQueueNodeImpl(LinkedList* node) override
     {
         list.PushBack(*node);
         size++;
     }
 
-    void RmQueueNode(LinkedList* node) override
+    void RmQueueNodeImpl(LinkedList* node) override
     {
         list.Delete(*node);
         size--;
     }
 
-    bool Empty() override
+    bool EmptyImpl() override
     {
         return list.Empty();
     }
 
-    int Size() override
+    int SizeImpl() override
     {
         return size;
     }
-    void SetQos(QoS &newQos) override {}
 };
 } // namespace ffrt
 

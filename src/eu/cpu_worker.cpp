@@ -18,34 +18,39 @@
 #include "ffrt_trace.h"
 #include "sched/scheduler.h"
 #include "eu/cpu_manager_interface.h"
+#include "dfx/bbox/bbox.h"
 #include "eu/func_manager.h"
 #include "dm/dependence_manager.h"
 #include "dfx/perf/ffrt_perf.h"
+
+#ifdef FFRT_IO_TASK_SCHEDULER
 #include "sync/poller.h"
 #include "util/spmc_queue.h"
+#endif
 #include "tm/cpu_task.h"
 #include "tm/queue_task.h"
-#ifdef FFRT_ASYNC_STACKTRACE
+
+#ifdef ASYNC_STACKTRACE
 #include "dfx/async_stack/ffrt_async_stack.h"
 #endif
-namespace {
+namespace ffrt {
 int PLACE_HOLDER = 0;
 const unsigned int TRY_POLL_FREQ = 51;
 }
 
 namespace ffrt {
-void CPUWorker::Run(CPUEUTask* task, CPUWorker* worker)
+void CPUWorker::Run(CPUEUTask* task)
 {
+    FFRT_TRACE_SCOPE(TRACE_LEVEL2, Run);
+
     if constexpr(USE_COROUTINE) {
-        if (CoStart(task) != 0) {
-            worker->localFifo.PushTail(task);
-        }
+        CoStart(task);
         return;
     }
 
     switch (task->type) {
         case ffrt_normal_task: {
-#ifdef FFRT_ASYNC_STACKTRACE
+#ifdef ASYNC_STACKTRACE
             FFRTSetStackId(task->stackId);
 #endif
             task->Execute();
@@ -53,7 +58,7 @@ void CPUWorker::Run(CPUEUTask* task, CPUWorker* worker)
         }
         case ffrt_queue_task: {
             QueueTask* sTask = reinterpret_cast<QueueTask*>(task);
-#ifdef FFRT_ASYNC_STACKTRACE
+#ifdef ASYNC_STACKTRACE
             FFRTSetStackId(sTask->stackId);
 #endif
             sTask->IncDeleteRef();
@@ -70,6 +75,9 @@ void CPUWorker::Run(CPUEUTask* task, CPUWorker* worker)
 
 void CPUWorker::Run(ffrt_executor_task_t* task, ffrt_qos_t qos)
 {
+#ifdef FFRT_BBOX_ENABLE
+    TaskRunCounterInc();
+#endif
     if (task == nullptr) {
         FFRT_LOGE("task is nullptr");
         return;
@@ -85,14 +93,16 @@ void CPUWorker::Run(ffrt_executor_task_t* task, ffrt_qos_t qos)
         FFRT_LOGE("Static func is nullptr");
         return;
     }
-    FFRTTraceRecord::TaskExecute<ffrt_uv_task>(qos);
+
     FFRT_EXECUTOR_TASK_BEGIN(task);
     func(task, qos);
     FFRT_EXECUTOR_TASK_END();
     if (type != ffrt_io_task) {
         FFRT_EXECUTOR_TASK_FINISH_MARKER(task); // task finish marker for uv task
     }
-    FFRTTraceRecord::TaskDone<ffrt_uv_task>(qos);
+#ifdef FFRT_BBOX_ENABLE
+    TaskFinishCounterInc();
+#endif
 }
 
 void* CPUWorker::WrapDispatch(void* worker)
@@ -102,22 +112,19 @@ void* CPUWorker::WrapDispatch(void* worker)
     return nullptr;
 }
 
-void CPUWorker::RunTask(ffrt_executor_task_t* curtask, CPUWorker* worker)
+#ifdef FFRT_IO_TASK_SCHEDULER
+void CPUWorker::RunTask(ffrt_executor_task_t* curtask, CPUWorker* worker, CPUEUTask* &lastTask)
 {
     auto ctx = ExecuteCtx::Cur();
     CPUEUTask* task = reinterpret_cast<CPUEUTask*>(curtask);
     worker->curTask = task;
-    worker->curTaskType_ = task->type;
     switch (curtask->type) {
-        case ffrt_normal_task:
+        case ffrt_normal_task: {
+            lastTask = task;
+        }
         case ffrt_queue_task: {
-#ifdef WORKER_CACHE_TASKNAMEID
-            worker->curTaskLabel_ = task->label;
-            worker->curTaskGid_ = task->gid;
-#endif
             ctx->task = task;
-            ctx->lastGid_ = task->gid;
-            Run(task, worker);
+            Run(task);
             ctx->task = nullptr;
             break;
         }
@@ -129,12 +136,11 @@ void CPUWorker::RunTask(ffrt_executor_task_t* curtask, CPUWorker* worker)
         }
     }
     worker->curTask = nullptr;
-    worker->curTaskType_ = ffrt_invalid_task;
 }
 
-void CPUWorker::RunTaskLifo(ffrt_executor_task_t* task, CPUWorker* worker)
+void CPUWorker::RunTaskLifo(ffrt_executor_task_t* task, CPUWorker* worker, CPUEUTask* &lastTask)
 {
-    RunTask(task, worker);
+    RunTask(task, worker, lastTask);
 
     unsigned int lifoCount = 0;
     while (worker->priority_task != nullptr && worker->priority_task != &PLACE_HOLDER) {
@@ -143,7 +149,7 @@ void CPUWorker::RunTaskLifo(ffrt_executor_task_t* task, CPUWorker* worker)
         // set a placeholder to prevent the task from being placed in the priority again
         worker->priority_task = (lifoCount > worker->budget) ? &PLACE_HOLDER : nullptr;
 
-        RunTask(priorityTask, worker);
+        RunTask(priorityTask, worker, lastTask);
     }
 }
 
@@ -152,13 +158,8 @@ void* CPUWorker::GetTask(CPUWorker* worker)
     // periodically pick up tasks from the global queue to prevent global queue starvation
     if (worker->tick % worker->global_interval == 0) {
         worker->tick = 0;
-        CPUEUTask* task = worker->ops.PickUpTaskBatch(worker);
-        // the worker is not notified when the task attribute is set not to notify worker
+        void* task = worker->ops.PickUpTaskBatch(worker);
         if (task != nullptr) {
-            if (task->type == ffrt_normal_task && !task->notifyWorker_) {
-                task->notifyWorker_ = true;
-                return task;
-            }
             worker->ops.NotifyTaskPicked(worker);
         }
         return task;
@@ -205,26 +206,16 @@ void CPUWorker::Dispatch(CPUWorker* worker)
     ctx->localFifo = &(worker->localFifo);
     ctx->priority_task_ptr = &(worker->priority_task);
     ctx->qos = worker->GetQos();
+    CPUEUTask* lastTask = nullptr;
 
     worker->ops.WorkerPrepare(worker);
-#ifndef OHOS_STANDARD_SYSTEM
-    FFRT_LOGI("qos[%d] thread start succ", static_cast<int>(worker->GetQos()));
-#endif
+    FFRT_LOGD("qos[%d] thread start succ", static_cast<int>(worker->GetQos()));
     FFRT_PERF_WORKER_AWAKE(static_cast<int>(worker->GetQos()));
-    worker->ops.WorkerLooper(worker);
-    CoWorkerExit();
-    FFRT_LOGD("ExecutionThread exited");
-    worker->ops.WorkerRetired(worker);
-}
-
-// work looper which inherited from history
-void CPUWorker::WorkerLooperDefault(WorkerThread* p)
-{
-    CPUWorker* worker = reinterpret_cast<CPUWorker*>(p);
     for (;;) {
 #ifdef FFRT_WORKERS_DYNAMIC_SCALING
         if (!worker->ops.IsExceedRunningThreshold(worker)) {
 #endif
+        FFRT_LOGD("task picking");
         // get task in the order of priority -> local queue -> global queue
         void* local_task = GetTask(worker);
         worker->tick++;
@@ -233,7 +224,7 @@ void CPUWorker::WorkerLooperDefault(WorkerThread* p)
                 worker->ops.TryPoll(worker, 0);
             }
             ffrt_executor_task_t* work = reinterpret_cast<ffrt_executor_task_t*>(local_task);
-            RunTaskLifo(work, worker);
+            RunTaskLifo(work, worker, lastTask);
             continue;
         }
 
@@ -244,15 +235,10 @@ void CPUWorker::WorkerLooperDefault(WorkerThread* p)
 
         // pick up tasks from global queue
         CPUEUTask* task = worker->ops.PickUpTaskBatch(worker);
-        // the worker is not notified when the task attribute is set not to notify worker
-        if (task != nullptr) {
-            if (task->type == ffrt_normal_task && !task->notifyWorker_) {
-                task->notifyWorker_ = true;
-            } else {
-                worker->ops.NotifyTaskPicked(worker);
-            }
+        if (task) {
+            worker->ops.NotifyTaskPicked(worker);
             ffrt_executor_task_t* work = reinterpret_cast<ffrt_executor_task_t*>(task);
-            RunTask(work, worker);
+            RunTask(work, worker, lastTask);
             continue;
         }
 
@@ -280,7 +266,9 @@ void CPUWorker::WorkerLooperDefault(WorkerThread* p)
 #ifdef FFRT_WORKERS_DYNAMIC_SCALING
         }
 #endif
+        FFRT_WORKER_IDLE_BEGIN_MARKER();
         auto action = worker->ops.WaitForNewAction(worker);
+        FFRT_WORKER_IDLE_END_MARKER();
         if (action == WorkerAction::RETRY) {
             worker->tick = 0;
             continue;
@@ -288,5 +276,85 @@ void CPUWorker::WorkerLooperDefault(WorkerThread* p)
             break;
         }
     }
+
+    CoWorkerExit();
+    FFRT_LOGD("ExecutionThread exited");
+    worker->ops.WorkerRetired(worker);
 }
+
+#else // FFRT_IO_TASK_SCHEDULER
+void CPUWorker::Dispatch(CPUWorker* worker)
+{
+#ifdef FFRT_WORKERS_DYNAMIC_SCALING
+    if (worker->ops.IsBlockAwareInit()) {
+        int ret = BlockawareRegister(worker->GetDomainId());
+        if (ret != 0) {
+            FFRT_LOGE("blockaware register fail, ret[%d]", ret);
+        }
+    }
+#endif
+    auto ctx = ExecuteCtx::Cur();
+    CPUEUTask* lastTask = nullptr;
+
+    worker->ops.WorkerPrepare(worker);
+    FFRT_LOGD("qos[%d] thread start succ", static_cast<int>(worker->GetQos()));
+    for (;;) {
+#ifdef FFRT_WORKERS_DYNAMIC_SCALING
+        if (!worker->ops.IsExceedRunningThreshold(worker)) {
+#endif
+        FFRT_LOGD("task picking");
+        CPUEUTask* task = worker->ops.PickUpTask(worker);
+        if (task) {
+            worker->ops.NotifyTaskPicked(worker);
+            BboxCheckAndFreeze();
+            worker->curTask = task;
+            switch (task->type) {
+                case ffrt_normal_task: {
+                    lastTask = task;
+                }
+                case ffrt_queue_task: {
+                    ctx->task = task;
+                    Run(task);
+                    ctx->task = nullptr;
+                    break;
+                }
+                default: {
+                    ffrt_executor_task_t* work = reinterpret_cast<ffrt_executor_task_t*>(task);
+                    Run(work, static_cast<ffrt_qos_t>(worker->GetQos()));
+                    break;
+                }
+            }
+            worker->curTask = nullptr;
+            BboxCheckAndFreeze();
+            ctx->task = nullptr;
+            continue;
+        }
+#ifdef FFRT_WORKERS_DYNAMIC_SCALING
+        }
+#endif
+        FFRT_WORKER_IDLE_BEGIN_MARKER();
+        auto action = worker->ops.WaitForNewAction(worker);
+        FFRT_WORKER_IDLE_END_MARKER();
+        if (action == WorkerAction::RETRY) {
+            continue;
+        } else if (action == WorkerAction::RETIRE) {
+            break;
+        }
+    }
+
+    CoWorkerExit();
+    FFRT_LOGD("ExecutionThread exited");
+    worker->ops.WorkerRetired(worker);
+}
+#endif // FFRT_IO_TASK_SCHEDULER
+
+void CPUWorker::SetWorkerBlocked(bool var)
+{
+    if (blocked != var) {
+        blocked = var;
+        FFRT_LOGW("QoS %ld worker %ld block %s", this->GetQos()(), this->Id(), var ? "true" : "false");
+        this->ops.UpdateBlockingNum(this->GetQos(), var);
+    }
+}
+
 } // namespace ffrt

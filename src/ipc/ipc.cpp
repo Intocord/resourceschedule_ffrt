@@ -17,7 +17,6 @@
 #include "internal_inc/osal.h"
 #include "sched/execute_ctx.h"
 #include "tm/cpu_task.h"
-#include "dfx/log/ffrt_log_api.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -27,17 +26,8 @@ API_ATTRIBUTE((visibility("default")))
 void ffrt_this_task_set_legacy_mode(bool mode)
 {
     auto task = ffrt::ExecuteCtx::Cur()->task;
-    if (!task) {
-        return;
-    }
-
-    if (mode) {
-        task->legacyCountNum++;
-    } else {
-        task->legacyCountNum--;
-        if (task->legacyCountNum < 0) {
-            FFRT_LOGE("Legacy count num less than zero");
-        }
+    if (task && task->coRoutine) {
+        task->coRoutine->legacyMode = mode;
     }
 }
 

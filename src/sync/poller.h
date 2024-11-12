@@ -20,7 +20,6 @@
 #include <sys/eventfd.h>
 #endif
 #include <list>
-#include <map>
 #include <unordered_map>
 #include <array>
 #include "qos.h"
@@ -59,7 +58,6 @@ struct WakeDataWithCb {
     void* data = nullptr;
     std::function<void(void*, uint32_t)> cb = nullptr;
     CPUEUTask* task = nullptr;
-    uint32_t monitorEvents = 0;
 };
 
 struct TimerDataWithCb {
@@ -78,19 +76,19 @@ struct TimerDataWithCb {
 
 struct SyncData {
     SyncData() {}
-    SyncData(void *eventsPtr, int maxEvents, int *nfdsPtr, TimePoint waitTP)
+    SyncData(void *eventsPtr, int maxEvents, int *nfdsPtr, time_point_t waitTP)
         : eventsPtr(eventsPtr), maxEvents(maxEvents), nfdsPtr(nfdsPtr), waitTP(waitTP)
     {}
 
     void* eventsPtr = nullptr;
     int maxEvents = 0;
     int* nfdsPtr = nullptr;
-    TimePoint waitTP;
+    time_point_t waitTP;
 };
 
-using EventVec = typename std::vector<epoll_event>;
 class Poller : private NonCopyable {
     using WakeDataList = typename std::list<std::unique_ptr<struct WakeDataWithCb>>;
+    using EventVec = typename std::vector<epoll_event>;
 public:
     Poller() noexcept;
     ~Poller() noexcept;
@@ -108,26 +106,20 @@ public:
 
     uint8_t GetPollCount() noexcept;
 
+    bool GetTaskWaitStatus(CPUEUTask* task) noexcept;
     uint64_t GetTaskWaitTime(CPUEUTask* task) noexcept;
 
     bool DetermineEmptyMap() noexcept;
     bool DeterminePollerReady() noexcept;
-
-    void ClearCachedEvents(CPUEUTask* task) noexcept;
 
 private:
     void ReleaseFdWakeData() noexcept;
     void WakeSyncTask(std::unordered_map<CPUEUTask*, EventVec>& syncTaskEvents) noexcept;
     void ProcessWaitedFds(int nfds, std::unordered_map<CPUEUTask*, EventVec>& syncTaskEvents,
                           std::array<epoll_event, EPOLL_EVENT_SIZE>& waitedEvents) noexcept;
-
-    void ExecuteTimerCb(TimePoint timer) noexcept;
+    void ExecuteTimerCb(time_point_t timer) noexcept;
     void ProcessTimerDataCb(CPUEUTask* task) noexcept;
     void RegisterTimerImpl(const TimerDataWithCb& data) noexcept;
-
-    void CacheEventsAndDoMask(CPUEUTask* task, EventVec& eventVec) noexcept;
-    int FetchCachedEventAndDoUnmask(CPUEUTask* task, struct epoll_event* eventsVec) noexcept;
-    int FetchCachedEventAndDoUnmask(EventVec& cachedEventsVec, struct epoll_event* eventsVec) noexcept;
 
     bool IsFdExist() noexcept;
     bool IsTimerReady() noexcept;
@@ -140,10 +132,9 @@ private:
     std::unordered_map<int, WakeDataList> m_wakeDataMap;
     std::unordered_map<int, int> m_delCntMap;
     std::unordered_map<CPUEUTask*, SyncData> m_waitTaskMap;
-    std::unordered_map<CPUEUTask*, EventVec> m_cachedTaskEvents;
 
     std::unordered_map<int, TimerStatus> executedHandle_;
-    std::multimap<TimePoint, TimerDataWithCb> timerMap_;
+    std::multimap<time_point_t, TimerDataWithCb> timerMap_;
     std::atomic_bool fdEmpty_ {true};
     std::atomic_bool timerEmpty_ {true};
     mutable spin_mutex m_mapMutex;
@@ -152,7 +143,7 @@ private:
 
 struct PollerProxy {
 public:
-    static PollerProxy& Instance();
+    static PollerProxy* Instance();
 
     Poller& GetPoller(const QoS& qos = QoS(ffrt_qos_default))
     {

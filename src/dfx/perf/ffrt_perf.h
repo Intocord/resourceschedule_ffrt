@@ -15,12 +15,15 @@
 
 #ifndef __FFRT_PERF_H__
 #define __FFRT_PERF_H__
+#include <cstdlib>
+#include <unistd.h>
+#include <string>
 #include "ffrt_trace.h"
 
 // default disabled for ffrt, enable it for debugging or playback
 #ifdef FFRT_PERF_ENABLE
-struct PerfEU {
-    static constexpr size_t qos_max = 15;
+struct perf_eu {
+    static constexpr size_t qos_max = 10;
     static inline std::atomic_int worker_num[qos_max] = {0};
     static inline const char* worker_num_tag[qos_max] = {
         "qos0_wrk",
@@ -32,12 +35,7 @@ struct PerfEU {
         "qos6_wrk",
         "qos7_wrk",
         "qos8_wrk",
-        "qos9_wrk",
-        "qos10_wrk",
-        "qos11_wrk",
-        "qos12_wrk",
-        "qos13_wrk",
-        "qos14_wrk"
+        "qos9_wrk"
     };
 
     static inline const char* task_num_tag[qos_max] = {
@@ -50,12 +48,7 @@ struct PerfEU {
         "qos6_tsk",
         "qos7_tsk",
         "qos8_tsk",
-        "qos9_tsk",
-        "qos10_tsk",
-        "qos11_tsk",
-        "qos12_tsk",
-        "qos13_tsk",
-        "qos14_tsk"
+        "qos9_tsk"
     };
 
     static inline const char* worker_wake_tag[qos_max] = {
@@ -68,42 +61,37 @@ struct PerfEU {
         "qos6_wake",
         "qos7_wake",
         "qos8_wake",
-        "qos9_wake",
-        "qos10_wake",
-        "qos11_wake",
-        "qos12_wake",
-        "qos13_wake",
-        "qos14_wake"
+        "qos9_wake"
     };
 };
 
 inline void FFRTPerfWorkerIdle(int qos)
 {
-    if (qos >= 0 && qos < static_cast<int>(PerfEU::qos_max)) {
-        FFRT_TRACE_COUNT(PerfEU::worker_num_tag[qos],
-            PerfEU::worker_num[qos].fetch_sub(1, std::memory_order_relaxed) - 1);
+    if (qos >= 0 && qos < perf_eu::qos_max) {
+        FFRT_TRACE_COUNT(perf_eu::worker_num_tag[qos],
+            perf_eu::worker_num[qos].fetch_sub(1, std::memory_order_relaxed) - 1);
     }
 }
 
 inline void FFRTPerfWorkerAwake(int qos)
 {
-    if (qos >= 0 && qos < static_cast<int>(PerfEU::qos_max)) {
-        FFRT_TRACE_COUNT(PerfEU::worker_num_tag[qos],
-            PerfEU::worker_num[qos].fetch_add(1, std::memory_order_relaxed) + 1);
+    if (qos >= 0 && qos < perf_eu::qos_max) {
+        FFRT_TRACE_COUNT(perf_eu::worker_num_tag[qos],
+            perf_eu::worker_num[qos].fetch_add(1, std::memory_order_relaxed) + 1); 
     }
 }
 
 inline void FFRTPerfWorkerWake(int qos)
 {
-    if (qos >= 0 && qos < static_cast<int>(PerfEU::qos_max)) {
-        FFRT_TRACE_COUNT(PerfEU::worker_wake_tag[qos], 0);
+    if (qos >= 0 && qos < perf_eu::qos_max) {
+        FFRT_TRACE_COUNT(perf_eu::worker_wake_tag[qos], 0);
     }
 }
 
 inline void FFRTPerfTaskNum(int qos, int taskn)
 {
-    if (qos >= 0 && qos < static_cast<int>(PerfEU::qos_max)) {
-        FFRT_TRACE_COUNT(PerfEU::task_num_tag[qos], taskn);
+    if (qos >= 0 && qos < perf_eu::qos_max) {
+        FFRT_TRACE_COUNT(perf_eu::task_num_tag[qos], taskn);
     }
 }
 

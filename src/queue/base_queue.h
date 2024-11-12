@@ -21,10 +21,9 @@
 #include <mutex>
 #include <memory>
 #include "c/queue.h"
+#include "cpp/condition_variable.h"
 #include "internal_inc/non_copyable.h"
 #include "queue_strategy.h"
-#include "sync/record_condition_variable.h"
-#include "sync/record_mutex.h"
 
 namespace ffrt {
 class QueueTask;
@@ -39,12 +38,12 @@ enum QueueAction {
 
 class BaseQueue : public NonCopyable {
 public:
-    explicit BaseQueue() : queueId_(queueId++) {}
+    explicit BaseQueue(const uint32_t queueId) : queueId_(queueId) {}
     virtual ~BaseQueue() = default;
 
     virtual int Push(QueueTask* task) = 0;
     virtual QueueTask* Pull() = 0;
-    virtual bool GetActiveStatus() = 0;
+    virtual bool GetActiveStatus() const = 0;
     virtual int GetQueueType() const = 0;
     virtual void Remove();
     virtual int Remove(const char* name);
@@ -62,24 +61,7 @@ public:
         return whenMap_.size();
     }
 
-    inline uint32_t GetQueueId() const
-    {
-        return queueId_;
-    }
-
     bool HasTask(const char* name);
-
-    bool HasLock()
-    {
-        return mutex_.HasLock();
-    }
-
-    bool IsLockTimeout()
-    {
-        return mutex_.IsTimeout();
-    }
-
-    void PrintMutexOwner();
 
 protected:
     inline uint64_t GetNow() const
@@ -96,14 +78,11 @@ protected:
     std::multimap<uint64_t, QueueTask*> whenMap_;
     QueueStrategy<QueueTask>::DequeFunc dequeFunc_ { nullptr };
 
-    RecordMutex mutex_;
-    RecordConditionVariable cond_;
-
-private:
-    static std::atomic_uint32_t queueId;
+    ffrt::mutex mutex_;
+    ffrt::condition_variable cond_;
 };
 
-std::unique_ptr<BaseQueue> CreateQueue(int queueType, const ffrt_queue_attr_t* attr);
+std::unique_ptr<BaseQueue> CreateQueue(int queueType, uint32_t queueId, const ffrt_queue_attr_t* attr);
 } // namespace ffrt
 
 #endif // FFRT_BASE_QUEUE_H

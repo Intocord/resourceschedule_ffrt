@@ -16,7 +16,6 @@
 #ifndef GNU_SOURCE
 #define GNU_SOURCE
 #endif
-#include <cstring>
 #include <cstdio>
 #include <cstdlib>
 #include <unistd.h>
@@ -60,8 +59,7 @@ static int TrivalOpenQosCtrlNode(void)
     char fileName[] = "/proc/thread-self/sched_qos_ctrl";
     int fd = open(fileName, O_RDWR);
     if (fd < 0) {
-        FFRT_LOGW("pid %d belong to user %d open qos node warn, fd:%d, eno:%d, %s\n",
-            getpid(), getuid(), fd, errno, strerror(errno));
+        FFRT_LOGW("task %d belong to user %d open qos node failed\n", getpid(), getuid());
     }
 
     return fd;
@@ -241,7 +239,7 @@ int FFRTQosApplyForOther(unsigned int level, int tid)
 
     ret = ioctl(fd, QOS_CTRL_BASIC_OPERATION, &data);
     if (ret < 0) {
-        FFRT_LOGW("qos apply warn for tid %d, ret:%d, eno:%d, %s\n", tid, ret, errno, strerror(errno));
+        FFRT_LOGW("qos apply failed for task %d\n", tid);
     }
     close(fd);
     return ret;

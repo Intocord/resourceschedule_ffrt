@@ -28,16 +28,16 @@
 #endif
 
 namespace ffrt {
-
 struct WorkerCtrl {
     size_t hardLimit = 0;
     size_t maxConcurrency = 0;
     int executionNum = 0;
     int sleepingWorkerNum = 0;
+#ifdef FFRT_IO_TASK_SCHEDULER
     bool pollWaitFlag = false;
+#endif
     int deepSleepingWorkerNum = 0;
-    bool hasWorkDeepSleep = false;
-    bool retryBeforeDeepSleep = true;
+    bool hasWorkDeepSleep = 0;
     std::mutex lock;
 };
 
@@ -52,36 +52,32 @@ public:
     virtual void WakeupCount(const QoS& qos, bool isDeepSleepWork = false);
     void IntoDeepSleep(const QoS& qos);
     void OutOfDeepSleep(const QoS& qos);
-    void TimeoutCount(const QoS& qos);
-    bool IsExceedDeepSleepThreshold();
+#ifdef FFRT_IO_TASK_SCHEDULER
     void IntoPollWait(const QoS& qos);
     void OutOfPollWait(const QoS& qos);
+#endif
 #ifdef FFRT_WORKERS_DYNAMIC_SCALING
     bool IsExceedRunningThreshold(const QoS& qos);
     bool IsBlockAwareInit(void);
     void MonitorMain();
-    BlockawareWakeupCond* WakeupCond(void);
 #endif
+    void TimeoutCount(const QoS& qos);
     virtual void Notify(const QoS& qos, TaskNotifyType notifyType) = 0;
-    virtual void WorkerInit() = 0;
     int SetWorkerMaxNum(const QoS& qos, int num);
-    /* strategy options for handling task notify events */
-    static void HandleTaskNotifyDefault(const QoS& qos, void* p, TaskNotifyType notifyType);
+    bool IsExceedDeepSleepThreshold();
     int WakedWorkerNum(const QoS& qos);
-    int SleepingWorkerNum(const QoS& qos);
-    void NotifyWorkers(const QoS& qos, int number);
-    bool HasDeepSleepWork(const QoS& qos);
+    bool IsExceedMaxConcurrency(const QoS& qos);
+
     uint32_t monitorTid = 0;
 protected:
     WorkerCtrl ctrlQueue[QoS::MaxNum()];
-    void PokeAdd(const QoS& qos);
-    void PokePick(const QoS& qos);
     void Poke(const QoS& qos, uint32_t taskCount, TaskNotifyType notifyType);
     CpuMonitorOps& GetOps()
     {
         return ops;
     }
 private:
+    size_t CountBlockedNum(const QoS& qos);
     void SetupMonitor();
     void StartMonitor();
 
@@ -91,7 +87,7 @@ private:
 #ifdef FFRT_WORKERS_DYNAMIC_SCALING
     bool blockAwareInit = false;
     bool stopMonitor = false;
-    unsigned long keyPtr = 0;
+    unsigned long keyPtr;
     int qosMonitorMaxNum = std::min(QoS::Max(), BLOCKAWARE_DOMAIN_ID_MAX + 1);
     BlockawareWakeupCond wakeupCond;
     BlockawareDomainInfoArea domainInfoMonitor;

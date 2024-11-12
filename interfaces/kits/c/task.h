@@ -141,44 +141,6 @@ FFRT_C_API void ffrt_task_attr_set_queue_priority(ffrt_task_attr_t* attr, ffrt_q
 FFRT_C_API ffrt_queue_priority_t ffrt_task_attr_get_queue_priority(const ffrt_task_attr_t* attr);
 
 /**
- * @brief Sets the task stack size.
- *
- * @param attr Indicates a pointer to the task attribute.
- * @param size Indicates the task stack size, unit is byte.
- * @since 12
- * @version 1.0
- */
-FFRT_C_API void ffrt_task_attr_set_stack_size(ffrt_task_attr_t* attr, uint64_t size);
-
-/**
- * @brief Obtains the task stack size.
- *
- * @param attr Indicates a pointer to the task attribute.
- * @return Returns the task stack size, unit is byte.
- * @since 12
- * @version 1.0
- */
-FFRT_C_API uint64_t ffrt_task_attr_get_stack_size(const ffrt_task_attr_t* attr);
-
-/**
- * @brief Set the task execution timeout.
- *
- * @param attr Indicates a pointer to the task attribute.
- * @param timeout_ms task execution timeout.
- * @version 1.0
- */
-FFRT_C_API void ffrt_task_attr_set_timeout(ffrt_task_attr_t* attr, uint64_t timeout_us);
-
-/**
- * @brief Get the task execution timeout.
- *
- * @param attr Indicates a pointer to the task attribute.
- * @return Returns the task execution timeout.
- * @version 1.0
- */
-
-FFRT_C_API uint64_t ffrt_task_attr_get_timeout(const ffrt_task_attr_t* attr);
-/**
  * @brief Updates the QoS of this task.
  *
  * @param qos Indicates the new QoS.
@@ -247,26 +209,6 @@ FFRT_C_API ffrt_task_handle_t ffrt_submit_h_base(ffrt_function_header_t* f, cons
     const ffrt_deps_t* out_deps, const ffrt_task_attr_t* attr);
 
 /**
- * @brief increase reference count of task handle.
- *
- * @param handle Indicates a task handle.
- * @return return the task handle original reference count.
- * @since 12
- * @version 1.0
- */
-FFRT_C_API uint32_t ffrt_task_handle_inc_ref(ffrt_task_handle_t handle);
-
-/**
- * @brief decrease reference count of task handle.
- *
- * @param handle Indicates a task handle.
- * @return return the task handle original reference count.
- * @since 12
- * @version 1.0
- */
-FFRT_C_API uint32_t ffrt_task_handle_dec_ref(ffrt_task_handle_t handle);
-
-/**
  * @brief Destroys a task handle.
  *
  * @param handle Indicates a task handle.
@@ -301,15 +243,4 @@ FFRT_C_API void ffrt_wait(void);
  * @version 1.0
  */
 FFRT_C_API ffrt_error_t ffrt_set_worker_stack_size(ffrt_qos_t qos, size_t stack_size);
-
-/**
- * @brief get gid from task handle.
- *
- * @param handle Indicates a task handle.
- * @return Return git
- * @since 10
- * @version 1.0
- */
-FFRT_C_API uint64_t ffrt_task_handle_get_id(ffrt_task_handle_t handle);
-
 #endif

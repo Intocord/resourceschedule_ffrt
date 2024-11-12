@@ -84,14 +84,11 @@ bool RecursiveMutexPrivate::try_lock()
         fMutex.lock();
         if (taskLockNums.first == UINT64_MAX) {
             fMutex.unlock();
-            if (mt.try_lock()) {
-                fMutex.lock();
-                taskLockNums = std::make_pair(GetTid(), 1);
-                fMutex.unlock();
-                return true;
-            } else {
-                return false;
-            }
+            mt.lock();
+            fMutex.lock();
+            taskLockNums = std::make_pair(GetTid(), 1);
+            fMutex.unlock();
+            return true;
         }
 
         if (taskLockNums.first == GetTid()) {
@@ -107,14 +104,11 @@ bool RecursiveMutexPrivate::try_lock()
     fMutex.lock();
     if (taskLockNums.first == UINT64_MAX) {
         fMutex.unlock();
-        if (mt.try_lock()) {
-            fMutex.lock();
-            taskLockNums = std::make_pair(task->gid | 0x8000000000000000, 1);
-            fMutex.unlock();
-            return true;
-        } else {
-            return false;
-        }
+        mt.lock();
+        fMutex.lock();
+        taskLockNums = std::make_pair(task->gid | 0x8000000000000000, 1);
+        fMutex.unlock();
+        return true;
     }
 
     if (taskLockNums.first == (task->gid | 0x8000000000000000)) {
@@ -217,7 +211,8 @@ void mutexPrivate::wait()
 {
     auto ctx = ExecuteCtx::Cur();
     auto task = ctx->task;
-    if (ThreadWaitMode(task)) {
+    bool legacyMode = LegacyMode(task);
+    if (!USE_COROUTINE || task == nullptr || legacyMode) {
         wlock.lock();
         if (l.load(std::memory_order_relaxed) != sync_detail::WAIT) {
             wlock.unlock();
@@ -225,8 +220,8 @@ void mutexPrivate::wait()
         }
         list.PushBack(ctx->wn.node);
         std::unique_lock<std::mutex> lk(ctx->wn.wl);
-        if (FFRT_UNLIKELY(LegacyMode(task))) {
-            task->blockType = BlockType::BLOCK_THREAD;
+        if (legacyMode) {
+            task->coRoutine->blockType = BlockType::BLOCK_THREAD;
             ctx->wn.task = task;
         }
         wlock.unlock();
@@ -242,7 +237,6 @@ void mutexPrivate::wait()
             }
             list.PushBack(task->fq_we.node);
             wlock.unlock();
-            // The ownership of the task belongs to ReadyTaskQueue, and the task cannot be accessed any more.
             return true;
         });
     }
@@ -261,11 +255,12 @@ void mutexPrivate::wake()
         return;
     }
     CPUEUTask* task = we->task;
-    if (ThreadNotifyMode(task) || we->weType == 2) {
+    bool blockThread = BlockThread(task);
+    if (!USE_COROUTINE || we->weType == 2 || blockThread) {
         WaitUntilEntry* wue = static_cast<WaitUntilEntry*>(we);
         std::unique_lock lk(wue->wl);
-        if (BlockThread(task)) {
-            task->blockType = BlockType::BLOCK_COROUTINE;
+        if (blockThread) {
+            task->coRoutine->blockType = BlockType::BLOCK_COROUTINE;
             we->task = nullptr;
         }
         wlock.unlock();
@@ -281,71 +276,39 @@ void mutexPrivate::wake()
 extern "C" {
 #endif
 API_ATTRIBUTE((visibility("default")))
-int ffrt_mutexattr_init(ffrt_mutexattr_t* attr)
-{
-    if (attr == nullptr) {
-        FFRT_LOGE("attr should not be empty");
-        return ffrt_error_inval;
-    }
-    attr->storage = static_cast<long>(ffrt_mutex_default);
-    return ffrt_success;
-}
-
-API_ATTRIBUTE((visibility("default")))
-int ffrt_mutexattr_settype(ffrt_mutexattr_t* attr, int type)
-{
-    if (attr == nullptr) {
-        FFRT_LOGE("attr should not be empty");
-        return ffrt_error_inval;
-    }
-    if (type != ffrt_mutex_normal && type != ffrt_mutex_recursive && type != ffrt_mutex_default) {
-        FFRT_LOGE("mutex type is invaild");
-        return ffrt_error_inval;
-    }
-    attr->storage = static_cast<long>(type);
-    return ffrt_success;
-}
-
-API_ATTRIBUTE((visibility("default")))
-int ffrt_mutexattr_gettype(ffrt_mutexattr_t* attr, int* type)
-{
-    if (attr == nullptr || type == nullptr) {
-        FFRT_LOGE("attr or type should not be empty");
-        return ffrt_error_inval;
-    }
-    *type = static_cast<int>(attr->storage);
-    return ffrt_success;
-}
-
-API_ATTRIBUTE((visibility("default")))
-int ffrt_mutexattr_destroy(ffrt_mutexattr_t* attr)
-{
-    if (attr == nullptr) {
-        FFRT_LOGE("attr should not be empty");
-        return ffrt_error_inval;
-    }
-    return ffrt_success;
-}
-
-API_ATTRIBUTE((visibility("default")))
 int ffrt_mutex_init(ffrt_mutex_t* mutex, const ffrt_mutexattr_t* attr)
 {
     if (!mutex) {
         FFRT_LOGE("mutex should not be empty");
         return ffrt_error_inval;
     }
-    if (attr == nullptr || attr->storage == static_cast<long>(ffrt_mutex_normal)) {
-        static_assert(sizeof(ffrt::mutexPrivate) <= ffrt_mutex_storage_size,
-        "size must be less than ffrt_mutex_storage_size");
-        new (mutex)ffrt::mutexPrivate();
-        return ffrt_success;
-    } else if (attr->storage == static_cast<long>(ffrt_mutex_recursive)) {
-        static_assert(sizeof(ffrt::RecursiveMutexPrivate) <= ffrt_mutex_storage_size,
-        "size must be less than ffrt_mutex_storage_size");
-        new (mutex)ffrt::RecursiveMutexPrivate();
-        return ffrt_success;
+    if (attr != nullptr) {
+        FFRT_LOGE("only support normal mutex");
+        return ffrt_error;
     }
-    return ffrt_error_inval;
+    static_assert(sizeof(ffrt::mutexPrivate) <= ffrt_mutex_storage_size,
+        "size must be less than ffrt_mutex_storage_size");
+
+    new (mutex)ffrt::mutexPrivate();
+    return ffrt_success;
+}
+
+API_ATTRIBUTE((visibility("default")))
+int ffrt_recursive_mutex_init(ffrt_mutex_t* mutex, const ffrt_mutexattr_t* attr)
+{
+    if (!mutex) {
+        FFRT_LOGE("mutex should not be empty");
+        return ffrt_error_inval;
+    }
+    if (attr != nullptr) {
+        FFRT_LOGE("only support normal mutex");
+        return ffrt_error;
+    }
+    static_assert(sizeof(ffrt::RecursiveMutexPrivate) <= ffrt_mutex_storage_size,
+        "size must be less than ffrt_mutex_storage_size");
+
+    new (mutex)ffrt::RecursiveMutexPrivate();
+    return ffrt_success;
 }
 
 API_ATTRIBUTE((visibility("default")))
@@ -355,7 +318,19 @@ int ffrt_mutex_lock(ffrt_mutex_t* mutex)
         FFRT_LOGE("mutex should not be empty");
         return ffrt_error_inval;
     }
-    auto p = reinterpret_cast<ffrt::mutexBase*>(mutex);
+    auto p = reinterpret_cast<ffrt::mutexPrivate*>(mutex);
+    p->lock();
+    return ffrt_success;
+}
+
+API_ATTRIBUTE((visibility("default")))
+int ffrt_recursive_mutex_lock(ffrt_mutex_t* mutex)
+{
+    if (!mutex) {
+        FFRT_LOGE("mutex should not be empty");
+        return ffrt_error_inval;
+    }
+    auto p = reinterpret_cast<ffrt::RecursiveMutexPrivate*>(mutex);
     p->lock();
     return ffrt_success;
 }
@@ -367,7 +342,19 @@ int ffrt_mutex_unlock(ffrt_mutex_t* mutex)
         FFRT_LOGE("mutex should not be empty");
         return ffrt_error_inval;
     }
-    auto p = reinterpret_cast<ffrt::mutexBase*>(mutex);
+    auto p = reinterpret_cast<ffrt::mutexPrivate*>(mutex);
+    p->unlock();
+    return ffrt_success;
+}
+
+API_ATTRIBUTE((visibility("default")))
+int ffrt_recursive_mutex_unlock(ffrt_mutex_t* mutex)
+{
+    if (!mutex) {
+        FFRT_LOGE("mutex should not be empty");
+        return ffrt_error_inval;
+    }
+    auto p = reinterpret_cast<ffrt::RecursiveMutexPrivate*>(mutex);
     p->unlock();
     return ffrt_success;
 }
@@ -379,7 +366,18 @@ int ffrt_mutex_trylock(ffrt_mutex_t* mutex)
         FFRT_LOGE("mutex should not be empty");
         return ffrt_error_inval;
     }
-    auto p = reinterpret_cast<ffrt::mutexBase*>(mutex);
+    auto p = reinterpret_cast<ffrt::mutexPrivate*>(mutex);
+    return p->try_lock() ? ffrt_success : ffrt_error_busy;
+}
+
+API_ATTRIBUTE((visibility("default")))
+int ffrt_recursive_mutex_trylock(ffrt_mutex_t* mutex)
+{
+    if (!mutex) {
+        FFRT_LOGE("mutex should not be empty");
+        return ffrt_error_inval;
+    }
+    auto p = reinterpret_cast<ffrt::RecursiveMutexPrivate*>(mutex);
     return p->try_lock() ? ffrt_success : ffrt_error_busy;
 }
 
@@ -390,8 +388,20 @@ int ffrt_mutex_destroy(ffrt_mutex_t* mutex)
         FFRT_LOGE("mutex should not be empty");
         return ffrt_error_inval;
     }
-    auto p = reinterpret_cast<ffrt::mutexBase*>(mutex);
-    p->~mutexBase();
+    auto p = reinterpret_cast<ffrt::mutexPrivate*>(mutex);
+    p->~mutexPrivate();
+    return ffrt_success;
+}
+
+API_ATTRIBUTE((visibility("default")))
+int ffrt_recursive_mutex_destroy(ffrt_mutex_t* mutex)
+{
+    if (!mutex) {
+        FFRT_LOGE("mutex should not be empty");
+        return ffrt_error_inval;
+    }
+    auto p = reinterpret_cast<ffrt::RecursiveMutexPrivate*>(mutex);
+    p->~RecursiveMutexPrivate();
     return ffrt_success;
 }
 

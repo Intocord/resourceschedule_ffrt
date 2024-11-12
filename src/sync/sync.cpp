@@ -24,21 +24,15 @@
 #include <functional>
 #include <linux/futex.h>
 #include "sync.h"
-#include "delayed_worker.h"
-#include "util/ffrt_facade.h"
 
 #ifdef NS_PER_SEC
 #undef NS_PER_SEC
 #endif
 namespace ffrt {
-bool DelayedWakeup(const TimePoint& to, WaitEntry* we, const std::function<void(WaitEntry*)>& wakeup)
+bool DelayedWakeup(const time_point_t& to, WaitEntry* we, const std::function<void(WaitEntry*)>& wakeup)
 {
-    return FFRTFacade::GetDWInstance().dispatch(to, we, wakeup);
-}
-
-bool DelayedRemove(const TimePoint& to, WaitEntry* we)
-{
-    return FFRTFacade::GetDWInstance().remove(to, we);
+    static DelayedWorker w;
+    return w.dispatch(to, we, wakeup);
 }
 
 void spin_mutex::lock_contended()
@@ -68,7 +62,7 @@ static void spin()
 
 void fast_mutex::lock_contended()
 {
-    int v = 0;
+    int v;
     // lightly contended
     for (uint32_t n = static_cast<uint32_t>(1 + rand() % 4); n <= 64; n <<= 1) {
         for (uint32_t i = 0; i < n; ++i) {

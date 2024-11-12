@@ -13,28 +13,17 @@
  * limitations under the License.
  */
 
-
 #include <gtest/gtest.h>
 #include <thread>
 #include "eu/cpu_monitor.h"
 #include "eu/cpu_worker.h"
 #include "eu/scpuworker_manager.h"
-#ifdef FFRT_GITEE
 #include "eu/cpu_manager_interface.h"
-#else
-#include "eu/cpu_manager_strategy.h"
-#endif
 #include "eu/worker_thread.h"
 #include "qos.h"
-#include "common.h"
 
-namespace OHOS {
-namespace FFRT_TEST {
 using namespace testing;
-#ifdef HWTEST_TESTING_EXT_ENABLE
 using namespace testing::ext;
-#endif
-using namespace OHOS::FFRT_TEST;
 using namespace ffrt;
 using namespace std;
 
@@ -67,6 +56,4 @@ HWTEST_F(CpuworkerManagerTest, NotifyTaskAdded, TestSize.Level1)
 {
     auto *it = new SCPUWorkerManager();
     it->NotifyTaskAdded(QoS(qos(5)));
-}
-}
 }

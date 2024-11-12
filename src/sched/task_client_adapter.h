@@ -13,7 +13,7 @@
 * limitations under the License. 
 */
 
-
+#ifdef QOS_FRAME_RTG
 #ifndef __FFRT_TASKCLIENT_ADAPTER_H__
 #define __FFRT_TASKCLIENT_ADAPTER_H__
 
@@ -25,14 +25,11 @@
 #include <dlfcn.h>
 #endif
 
-#if (defined(QOS_WORKER_FRAME_RTG) || defined(QOS_FRAME_RTG))
-
 struct IntervalReply {
     int rtgId;
     int tid;
     int paramA;
     int paramB;
-    std::string bundleName;
 };
 
 enum QueryIntervalItem {
@@ -53,8 +50,8 @@ extern "C" {
     void CTC_QueryInterval(int queryItem, IntervalReply& queryRs);
 }
 
-constexpr const char* TRACE_LIB_PATH_1 = "libconcurrentsvc.z.so";
-constexpr const char* TRACE_LIB_PATH_2 = "libconcurrent_task_client.z.so";
+static const std::string TRACE_LIB_PATH_1 = "/system/lib64/libconcurrentsvc.z.so"; 
+static const std::string TRACE_LIB_PATH_2 = "/system/lib64/libconcurrent_task_client.z.so";
 
 class TaskClientAdapter {
 public:
@@ -74,7 +71,7 @@ public:
         return &instance;
     }
 
-#define REG_FUNC(func) using func##Type = decltype(func)*; func##Type func##Func = nullptr
+#define REG_FUNC(func) using func##Type = decltype(func)*; func##Type func = nullptr
     REG_FUNC(AddThreadToRtg);
     REG_FUNC(BeginFrameFreq);
     REG_FUNC(EndFrameFreq);
@@ -94,25 +91,27 @@ private:
             return;
         }
 
-        handle_1 = dlopen(TRACE_LIB_PATH_1, RTLD_NOW | RTLD_LOCAL);
+        handle_1 = dlopen(TRACE_LIB_PATH_1.c_str(), RTLD_NOW | RTLD_LOCAL);
         if (handle_1 == nullptr) {
-            FFRT_LOGE("load so[%s] fail", TRACE_LIB_PATH_1);
+            FFRT_LOGE("load so[%s] fail", TRACE_LIB_PATH_1.c_str());
             return;
         }
 
-        handle_2 = dlopen(TRACE_LIB_PATH_2, RTLD_NOW | RTLD_LOCAL);
+        handle_2 = dlopen(TRACE_LIB_PATH_2.c_str(), RTLD_NOW | RTLD_LOCAL);
         if (handle_2 == nullptr) {
-            FFRT_LOGE("load so[%s] fail", TRACE_LIB_PATH_2);
+            FFRT_LOGE("load so[%s] fail", TRACE_LIB_PATH_2.c_str());
             return;
         }
 
-#define LOAD_FUNC(func) func##Func = reinterpret_cast<func##Type>(dlsym(handle_1, #func));      \
-        if (func##Func != nullptr) {                                                            \
-            FFRT_LOGI("load func %s from %s success", #func, TRACE_LIB_PATH_1);         \
+#define LOAD_FUNC(func) func = reinterpret_cast<func##Type>(dlsym(handle_1, #func));            \
+        if (func != nullptr)                                                                    \
+        {                                                                                       \
+            FFRT_LOGI("load func %s from %s success", #func, TRACE_LIB_PATH_1.c_str());         \
         } else {                                                                                \
-            func##Func = reinterpret_cast<func##Type>(dlsym(handle_2, #func));                  \
-            if (func##Func == nullptr) {                                                        \
-                FFRT_LOGE("load func %s from %s failed", #func, TRACE_LIB_PATH_2);      \
+            func = reinterpret_cast<func##Type>(dlsym(handle_2, #func));                        \
+            if (func == nullptr)                                                                \
+            {                                                                                   \
+                FFRT_LOGE("load func %s from %s failed", #func, TRACE_LIB_PATH_2.c_str());      \
                 return;                                                                         \
             }                                                                                   \
         }                                                                                       
@@ -147,7 +146,7 @@ private:
 
 static int EndFrameFreqAdapter(int stateParam)
 {
-    auto func = TaskClientAdapter::Instance()->EndFrameFreqFunc;
+    auto func = TaskClientAdapter::Instance()->EndFrameFreq;
     if (func != nullptr) {
         return func(stateParam);
     }
@@ -156,7 +155,7 @@ static int EndFrameFreqAdapter(int stateParam)
 
 static int BeginFrameFreqAdapter(int stateParam)
 {
-    auto func = TaskClientAdapter::Instance()->BeginFrameFreqFunc;
+    auto func = TaskClientAdapter::Instance()->BeginFrameFreq;
     if (func != nullptr) {
         return func(stateParam);
     }
@@ -165,7 +164,7 @@ static int BeginFrameFreqAdapter(int stateParam)
 
 static int DestroyRtgGrpAdapter(int grpId)
 {
-    auto func = TaskClientAdapter::Instance()->DestroyRtgGrpFunc;
+    auto func = TaskClientAdapter::Instance()->DestroyRtgGrp;
     if (func != nullptr) {
         return func(grpId);
     }
@@ -174,7 +173,7 @@ static int DestroyRtgGrpAdapter(int grpId)
 
 static int AddThreadToRtgAdapter(int tid, int grpId, int prioType = 0)
 {
-    auto func = TaskClientAdapter::Instance()->AddThreadToRtgFunc;
+    auto func = TaskClientAdapter::Instance()->AddThreadToRtg;
     if (func != nullptr) {
         return func(tid, grpId, prioType);
     }
@@ -183,7 +182,7 @@ static int AddThreadToRtgAdapter(int tid, int grpId, int prioType = 0)
 
 #define CTC_QUERY_INTERVAL(queryItem, queryRs)                             \
     do {                                                                   \
-        auto func = TaskClientAdapter::Instance()->CTC_QueryIntervalFunc;   \
+        auto func = TaskClientAdapter::Instance()->CTC_QueryInterval;      \
         if (func != nullptr) {                                             \
             func(queryItem, queryRs);                                      \
         }                                                                  \

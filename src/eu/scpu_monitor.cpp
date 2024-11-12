@@ -29,11 +29,21 @@ SleepType SCPUMonitor::IntoSleep(const QoS& qos)
 
 void SCPUMonitor::Notify(const QoS& qos, TaskNotifyType notifyType)
 {
-    GetOps().HandleTaskNotity(qos, this, notifyType);
-}
-
-void SCPUMonitor::WorkerInit()
-{
-    return;
+    size_t taskCount = GetOps().GetTaskCount(qos);
+    switch (notifyType) {
+        case TaskNotifyType::TASK_ADDED:
+        case TaskNotifyType::TASK_PICKED:
+            if (taskCount > 0) {
+                Poke(qos, taskCount, notifyType);
+            }
+            break;
+#ifdef FFRT_IO_TASK_SCHEDULER
+        case TaskNotifyType::TASK_LOCAL:
+                Poke(qos, taskCount, notifyType);
+            break;
+#endif
+        default:
+            break;
+    }
 }
 }

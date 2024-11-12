@@ -16,76 +16,27 @@
 #define UTIL_FFRTFACADE_HPP
 #include "tm/cpu_task.h"
 #include "sched/scheduler.h"
-#include "eu/co_routine.h"
 #include "eu/execute_unit.h"
 #include "dm/dependence_manager.h"
-#include "queue/queue_monitor.h"
-#include "sync/delayed_worker.h"
-#include "sync/poller.h"
-#include "sync/io_poller.h"
-#include "util/worker_monitor.h"
 namespace ffrt {
-bool GetExitFlag();
-std::shared_mutex& GetExitMtx();
 
 class FFRTFacade {
 public:
     static inline ExecuteUnit& GetEUInstance()
     {
-        static ExecuteUnit& inst = Instance().GetEUInstanceImpl();
-        return inst;
+        return Instance().GetEUInstanceImpl();
     }
 
     static inline DependenceManager& GetDMInstance()
     {
-        static DependenceManager& inst = Instance().GetDMInstanceImpl();
-        return inst;
-    }
-
-    static inline PollerProxy& GetPPInstance()
-    {
-        static PollerProxy& inst = Instance().GetPPInstanceImpl();
-        return inst;
-    }
-
-    static inline DelayedWorker& GetDWInstance()
-    {
-        static DelayedWorker& inst = Instance().GetDWInstanceImpl();
-        return inst;
-    }
-
-    static inline FFRTScheduler* GetSchedInstance()
-    {
-        static FFRTScheduler* inst = Instance().GetSchedInstanceImpl();
-        return inst;
-    }
-
-    static inline IOPoller& GetIoPPInstance()
-    {
-        static IOPoller& inst = Instance().GetIoPPInstanceImpl();
-        return inst;
-    }
-
-    static inline CoStackAttr* GetCSAInstance()
-    {
-        static CoStackAttr* inst = Instance().GetCSAInstanceImpl();
-        return inst;
-    }
-
-    static inline QueueMonitor& GetQMInstance()
-    {
-        static QueueMonitor& inst = Instance().GetQMInstanceImpl();
-        return inst;
-    }
-
-    static inline WorkerMonitor& GetWMInstance()
-    {
-        static WorkerMonitor& inst = Instance().GetWMInstanceImpl();
-        return inst;
+        return Instance().GetDMInstanceImpl();
     }
 
 private:
-    FFRTFacade();
+    FFRTFacade()
+    {
+        DependenceManager::Instance();
+    }
 
     static FFRTFacade& Instance()
     {
@@ -101,41 +52,6 @@ private:
     inline DependenceManager& GetDMInstanceImpl()
     {
         return DependenceManager::Instance();
-    }
-
-    inline PollerProxy& GetPPInstanceImpl()
-    {
-        return PollerProxy::Instance();
-    }
-
-    inline DelayedWorker& GetDWInstanceImpl()
-    {
-        return DelayedWorker::GetInstance();
-    }
-
-    inline FFRTScheduler* GetSchedInstanceImpl()
-    {
-        return FFRTScheduler::Instance();
-    }
-
-    inline IOPoller& GetIoPPInstanceImpl()
-    {
-        return GetIOPoller();
-    }
-
-    inline CoStackAttr* GetCSAInstanceImpl()
-    {
-        return CoStackAttr::Instance();
-    }
-
-    inline QueueMonitor& GetQMInstanceImpl()
-    {
-        return QueueMonitor::GetInstance();
-    }
-
-    inline WorkerMonitor& GetWMInstanceImpl()
-    {
-        return WorkerMonitor::GetInstance();
     }
 };
 
