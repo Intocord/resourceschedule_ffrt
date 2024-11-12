@@ -220,7 +220,6 @@ void SCPUWorkerManager::WakeupWorkers(const QoS& qos)
     ctl.cv.notify_one();
     FFRT_PERF_WORKER_WAKE(static_cast<int>(qos));
 }
-<<<<<<< HEAD
 
 WorkerThread* CPUManagerStrategy::CreateCPUWorker(const QoS& qos, void* manager)
 {
@@ -271,6 +270,4 @@ CPUMonitor* CPUManagerStrategy::CreateCPUMonitor(void* manager)
 
     return new SCPUMonitor(std::move(ops));
 }
-=======
->>>>>>> cd_sync
 } // namespace ffrt
