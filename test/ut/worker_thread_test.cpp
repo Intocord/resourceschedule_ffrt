@@ -133,4 +133,5 @@ HWTEST_F(WorkerThreadTest, DetachTest, TestSize.Level1)
 {
     WorkerThread* wt = new WorkerThread(QoS(6));
     wt->Detach();
+
 }
