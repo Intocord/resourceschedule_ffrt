@@ -37,6 +37,7 @@ class DelayedWorker {
     void HandleWork(struct timespec** p);
 
 public:
+    static DelayedWorker &GetInstance();
     DelayedWorker(DelayedWorker const&) = delete;
     void operator=(DelayedWorker const&) = delete;
 

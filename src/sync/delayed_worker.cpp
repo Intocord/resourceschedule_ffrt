@@ -61,6 +61,12 @@ DelayedWorker::~DelayedWorker()
     }
 }
 
+DelayedWorker& DelayedWorker::GetInstance()
+{
+    static DelayedWorker instance;
+    return instance;
+}
+
 void DelayedWorker::HandleWork(struct timespec** p)
 {
     const int NS_PER_SEC = 1000000000;
