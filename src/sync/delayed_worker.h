@@ -46,6 +46,7 @@ public:
     ~DelayedWorker();
 
     bool dispatch(const time_point_t& to, WaitEntry* we, const std::function<void(WaitEntry*)>& wakeup);
+    bool remove(const TimePoint& to, WaitEntry* we);
 };
 } // namespace ffrt
 #endif
