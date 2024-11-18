@@ -21,6 +21,7 @@
 #include <thread>
 #include <linux/futex.h>
 #include "dfx/log/ffrt_log_api.h"
+#include "dfx/trace/ffrt_trace.h"
 #include "util/name_manager.h"
 namespace ffrt {
 DelayedWorker::DelayedWorker() : futex(0)
@@ -42,9 +43,12 @@ DelayedWorker::DelayedWorker() : futex(0)
             }
             struct timespec ts;
             struct timespec *p = &ts;
+            // FFRT_TRACE_BEGIN("delay HandleWork");
+            FFRT_LOGE("delay HandleWork");
             HandleWork(&p);
+            // FFRT_TRACE_END();
             lock.unlock();
-            syscall(SYS_futex, &futex, FUTEX_WAIT_BITSET_PRIVATE, 0, p, 0, -1);
+            syscall(SYS_futex, &futex, FUTEX_WAIT_PRIVATE, 0, p, 0, -1);
         }
     });
     t.detach();
@@ -74,8 +78,17 @@ void DelayedWorker::HandleWork(struct timespec** p)
     while (!map.empty()) {
         time_point_t now = std::chrono::steady_clock::now();
         auto cur = map.begin();
+        std::chrono::nanoseconds ns_cur = cur->first.time_since_epoch();
+        (*p)->tv_sec = ns_cur.count() / NS_PER_SEC;
+        (*p)->tv_nsec = ns_cur.count() % NS_PER_SEC;
+        std::chrono::nanoseconds ns_now = now.time_since_epoch();
+        auto now_sec = ns_now.count() / NS_PER_SEC;
+        auto now_nsec = ns_now.count() % NS_PER_SEC;
+        FFRT_LOGE("delay ret, p.tv_sec:%ld, p.tv_nsec:%ld, now.tv_sec:%ld, now.tv_nsec:%ld\n",
+            (*p)->tv_sec, (*p)->tv_nsec, now_sec, now_nsec);
         if (cur->first <= now) {
             DelayedWork w = cur->second;
+            FFRT_LOGE("delay task");
             map.erase(cur);
             lock.unlock();
             (*w.cb)(w.we);
@@ -87,6 +100,7 @@ void DelayedWorker::HandleWork(struct timespec** p)
             std::chrono::nanoseconds ns = cur->first.time_since_epoch();
             (*p)->tv_sec = ns.count() / NS_PER_SEC;
             (*p)->tv_nsec = ns.count() % NS_PER_SEC;
+            FFRT_LOGE("delay ret");
             futex = 0;
             return;
         }
