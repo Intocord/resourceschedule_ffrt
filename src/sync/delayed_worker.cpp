@@ -88,7 +88,7 @@ void DelayedWorker::HandleWork(struct timespec** p)
         //     (*p)->tv_sec, (*p)->tv_nsec, now_sec, now_nsec);
         if (cur->first <= now) {
             DelayedWork w = cur->second;
-            FFRT_LOGE("delay task");
+            // FFRT_LOGE("delay task");
             map.erase(cur);
             lock.unlock();
             (*w.cb)(w.we);
@@ -100,7 +100,7 @@ void DelayedWorker::HandleWork(struct timespec** p)
             std::chrono::nanoseconds ns = cur->first.time_since_epoch();
             (*p)->tv_sec = ns.count() / NS_PER_SEC;
             (*p)->tv_nsec = ns.count() % NS_PER_SEC;
-            FFRT_LOGE("delay ret");
+            // FFRT_LOGE("delay ret");
             futex = 0;
             return;
         }
