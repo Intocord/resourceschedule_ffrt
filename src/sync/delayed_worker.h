@@ -42,7 +42,7 @@ public:
     void operator=(DelayedWorker const&) = delete;
 
     DelayedWorker();
-
+    void DumpMap();
     ~DelayedWorker();
 
     bool dispatch(const time_point_t& to, WaitEntry* we, const std::function<void(WaitEntry*)>& wakeup);
