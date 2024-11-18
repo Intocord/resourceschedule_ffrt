@@ -186,7 +186,7 @@ static inline void SaveNormalTaskStatus()
             }
             if (t->coRoutine && (t->coRoutine->status.load() == static_cast<int>(CoStatus::CO_NOT_FINISH))
                 && t != g_cur_task) {
-                CoStart(t);
+                CoStart(t, GetCoEnv());
             }
         }
     };
@@ -229,7 +229,7 @@ static inline void SaveQueueTaskStatus()
             }
 
             if (t->coRoutine && (t->coRoutine->status.load() == static_cast<int>(CoStatus::CO_NOT_FINISH))) {
-                CoStart(reinterpret_cast<CPUEUTask*>(t));
+                CoStart(reinterpret_cast<CPUEUTask*>(t), GetCoEnv());
             }
         }
     };
@@ -505,7 +505,7 @@ std::string SaveWorkerStatusInfo(void)
                 ss << std::endl;
             }
             if (t->type != ffrt_normal_task && t->type != ffrt_queue_task && t->type != ffrt_invalid_task) {
-                ss  << "        qos " << i << ": worker tid " << thread.first->Id();
+                ss << "        qos " << i << ": worker tid " << thread.first->Id();
                 if (t->type == ffrt_io_task) {
                     ss << " io task is running";
                 } else {
