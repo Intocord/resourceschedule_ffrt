@@ -48,7 +48,8 @@ DelayedWorker::DelayedWorker() : futex(0)
             HandleWork(&p);
             // FFRT_TRACE_END();
             lock.unlock();
-            syscall(SYS_futex, &futex, FUTEX_WAIT_PRIVATE, 0, p, 0, -1);
+            int ret = syscall(SYS_futex, &futex, FUTEX_WAIT_BITSET_PRIVATE, 0, p, 0, -1);
+            FFRT_LOGE("futex ret:%d, errono:%d, %s", ret, errno, strerror(errno));
         }
     });
     t.detach();
