@@ -68,6 +68,7 @@ DelayedWorker::~DelayedWorker()
 
     while (!exited) {
         syscall(SYS_futex, &futex, FUTEX_WAKE_PRIVATE, 1);
+        FFRT_LOGE("futex ~wake");
     }
 }
 
@@ -137,6 +138,7 @@ bool DelayedWorker::dispatch(const time_point_t& to, WaitEntry* we, const std::f
     if (w) {
         futex = 1;
         syscall(SYS_futex, &futex, FUTEX_WAKE_PRIVATE, 1);
+        FFRT_LOGE("futex wake");
     }
 
     return true;
