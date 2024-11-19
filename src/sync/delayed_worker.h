@@ -18,12 +18,10 @@
 
 #include <map>
 #include <functional>
-#include <thread>
 #include "cpp/sleep.h"
-#include "eu/cpu_monitor.h"
 #include "sched/execute_ctx.h"
 namespace ffrt {
-using TimePoint = std::chrono::steady_clock::time_point;
+using time_point_t = std::chrono::steady_clock::time_point;
 
 struct DelayedWork {
     WaitEntry* we;
@@ -31,36 +29,24 @@ struct DelayedWork {
 };
 
 class DelayedWorker {
-    std::multimap<TimePoint, DelayedWork> map;
+    std::multimap<time_point_t, DelayedWork> map;
     std::mutex lock;
-    std::atomic_bool toExit = false;
-    std::unique_ptr<std::thread> delayWorker = nullptr;
-    int noTaskDelayCount_{0};
-    bool exited_ = true;
-    int epollfd_{-1};
-    int timerfd_{-1};
-#ifdef FFRT_WORKERS_DYNAMIC_SCALING
-    int monitorfd_{-1};
-    CPUMonitor* monitor = nullptr;
-#endif
-    int HandleWork(void);
-    void ThreadInit();
+    std::atomic_int futex;
+    bool exited = false;
+
+    void HandleWork(struct timespec** p);
 
 public:
     static DelayedWorker &GetInstance();
-    static void ThreadEnvCreate();
-    static bool IsDelayerWorkerThread();
-
     DelayedWorker(DelayedWorker const&) = delete;
     void operator=(DelayedWorker const&) = delete;
 
-    bool dispatch(const TimePoint& to, WaitEntry* we, const std::function<void(WaitEntry*)>& wakeup);
-    bool remove(const TimePoint& to, WaitEntry* we);
-
-private:
     DelayedWorker();
     void DumpMap();
     ~DelayedWorker();
+
+    bool dispatch(const time_point_t& to, WaitEntry* we, const std::function<void(WaitEntry*)>& wakeup);
+    bool remove(const TimePoint& to, WaitEntry* we);
 };
 } // namespace ffrt
 #endif
