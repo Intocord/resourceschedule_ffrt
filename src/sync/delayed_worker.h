@@ -16,6 +16,7 @@
 #ifndef _DELAYED_WORKER_H_
 #define _DELAYED_WORKER_H_
 
+#include <atomic>
 #include <map>
 #include <functional>
 #include "cpp/sleep.h"
