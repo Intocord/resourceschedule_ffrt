@@ -242,6 +242,9 @@ void Poller::ProcessWaitedFds(int nfds, std::unordered_map<CPUEUTask*, EventVec>
 {
     for (unsigned int i = 0; i < static_cast<unsigned int>(nfds); ++i) {
         struct WakeDataWithCb *data = reinterpret_cast<struct WakeDataWithCb *>(waitedEvents[i].data.ptr);
+        if (data == nullptr) {
+            continue;
+        }
         int currFd = data->fd;
         if (currFd == m_wakeData.fd) {
             uint64_t one = 1;
