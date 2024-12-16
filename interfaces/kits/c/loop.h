@@ -23,7 +23,7 @@ typedef void* ffrt_loop_t;
 
 /**
  * @brief Creates a loop.
- *
+ * 
  * @param queue Indicates a queue.
  * @return Returns a non-null loop handle if the loop is created;
            returns a null pointer otherwise.
@@ -56,7 +56,7 @@ FFRT_C_API int ffrt_loop_run(ffrt_loop_t loop);
 
 /**
  * @brief stop loop run.
- *
+ * 
  * @param loop Indicates a loop handle.
  * @since 12
  * @version 1.0
@@ -107,3 +107,4 @@ FFRT_C_API ffrt_timer_t ffrt_loop_timer_start(
 FFRT_C_API int ffrt_loop_timer_stop(ffrt_loop_t loop, ffrt_timer_t handle);
 
 #endif
+/** @} */
