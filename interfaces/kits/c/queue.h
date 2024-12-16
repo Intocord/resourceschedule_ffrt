@@ -29,7 +29,7 @@
  * @file queue.h
  *
  * @brief Declares the queue interfaces in C.
- *
+ * @library libffrt.z.so
  * @syscap SystemCapability.Resourceschedule.Ffrt.Core
  * @since 10
  * @version 1.0
@@ -71,7 +71,7 @@ FFRT_C_API void ffrt_queue_attr_destroy(ffrt_queue_attr_t* attr);
  * @brief Sets the QoS for a queue attribute.
  *
  * @param attr Indicates a pointer to the queue attribute.
- * @param attr Indicates the QoS.
+ * @param qos Indicates the QoS.
  * @since 10
  * @version 1.0
  */
@@ -266,3 +266,4 @@ FFRT_C_API ffrt_task_handle_t ffrt_queue_submit_head_h(
     ffrt_queue_t queue, ffrt_function_header_t* f, const ffrt_task_attr_t* attr);
 
 #endif // FFRT_API_C_QUEUE_H
+/** @} */
