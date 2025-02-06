@@ -65,6 +65,7 @@ private:
 
     int maxConcurrency_ {1};
     std::atomic_int concurrency_ {0};
+    std::multimap<uint64_t, QueueTask*> whenMapVec_[4];
 };
 
 std::unique_ptr<BaseQueue> CreateConcurrentQueue(const ffrt_queue_attr_t* attr);
