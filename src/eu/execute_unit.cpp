@@ -78,7 +78,7 @@ void ExecuteUnit::CreateWorkerManager()
             return;
         }
 
-        wManager[static_cast(dev)] = manager;
+        wManager[static_cast<size_t>(dev)] = manager;
     };
 
     for (size_t dev = 0; dev < static_cast<size_t>(DevType::DEVMAX); ++dev) {
