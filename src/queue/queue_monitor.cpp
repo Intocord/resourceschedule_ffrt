@@ -20,6 +20,7 @@
 #include "c/ffrt_dump.h"
 #include "dfx/sysevent/sysevent.h"
 #include "internal_inc/osal.h"
+#include "util/ffrt_facade.h"
 
 namespace {
 constexpr int PROCESS_NAME_BUFFER_LENGTH = 1024;
@@ -200,9 +201,13 @@ void QueueMonitor::CheckQueuesStatus()
                 TaskTimeoutReport(ss, processNameStr, senarioName);
             }
 #endif
-            ffrt_task_timeout_cb func = ffrt_task_timeout_get_cb();
-            if (func) {
-                func(taskId, ss.str().c_str(), ss.str().size());
+            if (ffrt_task_timeout_get_cb()) {
+                FFRTFacade::GetDWInstance().SubmitAsyncTask([taskId, ssStr] {
+                    ffrt_task_timeout_cb func = ffrt_task_timeout_get_cb();
+                    if (func) {
+                        func(GetQueueId(), ss.str().c_str(), ss.str().size());
+                    }
+                });
             }
             // reset timeout task timestamp for next warning
             ResetTaskTimestampAfterWarning(i, taskId);
