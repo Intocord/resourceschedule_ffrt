@@ -201,11 +201,12 @@ void QueueMonitor::CheckQueuesStatus()
                 TaskTimeoutReport(ss, processNameStr, senarioName);
             }
 #endif
+            std::string ssStr = ss.str();
             if (ffrt_task_timeout_get_cb()) {
                 FFRTFacade::GetDWInstance().SubmitAsyncTask([taskId, ssStr] {
                     ffrt_task_timeout_cb func = ffrt_task_timeout_get_cb();
                     if (func) {
-                        func(GetQueueId(), ss.str().c_str(), ss.str().size());
+                        func(taskId, ssStr.c_str(), ssStr().size());
                     }
                 });
             }
