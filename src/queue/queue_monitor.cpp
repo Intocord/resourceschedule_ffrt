@@ -206,7 +206,7 @@ void QueueMonitor::CheckQueuesStatus()
                 FFRTFacade::GetDWInstance().SubmitAsyncTask([taskId, ssStr] {
                     ffrt_task_timeout_cb func = ffrt_task_timeout_get_cb();
                     if (func) {
-                        func(taskId, ssStr.c_str(), ssStr().size());
+                        func(taskId, ssStr.c_str(), ssStr.size());
                     }
                 });
             }
