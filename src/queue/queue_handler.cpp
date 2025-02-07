@@ -323,7 +323,9 @@ void QueueHandler::SetTimeoutMonitor(QueueTask* task)
     auto now = std::chrono::time_point_cast<std::chrono::microseconds>(std::chrono::steady_clock::now());
     we->tp = std::chrono::time_point_cast<std::chrono::steady_clock::duration>(now + timeout);
 
+    delayedCbCnt_.fetch_add(1);
     if (!DelayedWakeup(we->tp, we, we->cb)) {
+        delayedCbCnt_.fetch_sub(1);
         task->DecDeleteRef();
         SimpleAllocator<WaitUntilEntry>::FreeMem(we);
         FFRT_LOGW("failed to set watchdog for task gid=%llu in %s with timeout [%llu us] ", task->gid,
@@ -331,7 +333,6 @@ void QueueHandler::SetTimeoutMonitor(QueueTask* task)
         return;
     }
 
-    delayedCbCnt_.fetch_add(1);
     FFRT_LOGD("set watchdog of task gid=%llu of %s succ", task->gid, name_.c_str());
 }
 
@@ -349,7 +350,11 @@ void QueueHandler::RunTimeOutCallback(QueueTask* task)
         << task->label << "], execution time exceeds[" << timeout_ << "] us";
     FFRT_LOGE("%s", ss.str().c_str());
     if (timeoutCb_ != nullptr) {
-        timeoutCb_->exec(timeoutCb_);
+        delayedCbCnt_.fetch_add(1);
+        FFRTFacade::GetDWInstance().SubmitAsyncTask([this] {
+            timeoutCb_->exec(timeoutCb_);
+            delayedCbCnt_.fetch_sub(1);
+        });
     }
 }
 
@@ -513,9 +518,15 @@ void QueueHandler::ReportTimeout(const std::vector<uint64_t>& timeoutTaskId)
     }
 
     FFRT_LOGE("%s", ss.str().c_str());
-    ffrt_task_timeout_cb func = ffrt_task_timeout_get_cb();
-    if (func) {
-        func(GetQueueId(), ss.str().c_str(), ss.str().size());
+    uint32_t queueId = GetQueueId();
+    std::string ssStr = ss.str();
+    if (ffrt_task_timeout_get_cb()) {
+        FFRTFacade::GetDWInstance().SubmitAsyncTask([queueId, ssStr] {
+            ffrt_task_timeout_cb func = ffrt_task_timeout_get_cb();
+            if (func) {
+                func(queueId, ssStr.c_str(), ssStr.size());
+            }
+        });
     }
 }
 

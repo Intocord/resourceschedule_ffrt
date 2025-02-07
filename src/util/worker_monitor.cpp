@@ -182,9 +182,12 @@ void WorkerMonitor::CheckWorkerStatus()
             RecordTimeoutFunctionInfo(coWorkerInfo, worker, workerTask, timeoutFunctions);
         }
     }
-
-    for (const auto& timeoutFunction : timeoutFunctions) {
-        RecordSymbolAndBacktrace(timeoutFunction);
+    if (timeoutFunctions.size() > 0) {
+        FFRTFacade::GetDWInstance().SubmitAsyncTask([this, timeoutFunctions] {
+            for (const auto& timeoutFunction : timeoutFunctions) {
+                RecordSymbolAndBacktrace(timeoutFunction);
+            }
+        });
     }
 
     SubmitSamplingTask();

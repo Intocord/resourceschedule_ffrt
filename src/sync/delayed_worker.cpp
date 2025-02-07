@@ -230,6 +230,7 @@ DelayedWorker::~DelayedWorker()
     ::close(monitorfd_);
 #endif
     ::close(timerfd_);
+    ffrt::wait({this});
 }
 
 DelayedWorker& DelayedWorker::GetInstance()
@@ -324,5 +325,10 @@ bool DelayedWorker::remove(const TimePoint& to, WaitEntry* we)
     }
 
     return false;
+}
+
+void DelayedWorker::SubmitAsyncTask(std::function<void()>&& func)
+{
+    ffrt::submit(func, {}, {this}, ffrt::task_attr().qos(qos_background));
 }
 } // namespace ffrt
