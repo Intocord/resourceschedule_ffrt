@@ -99,6 +99,7 @@ protected:
 private:
     void SetupMonitor();
     std::atomic<bool> setWorkerMaxNum[QoS::MaxNum()];
+
 };
 }
 #endif /* CPU_MONITOR_H */
