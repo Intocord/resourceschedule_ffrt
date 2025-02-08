@@ -29,5 +29,6 @@
 #include "c/queue.h"
 #include "c/timer.h"
 #include "c/loop.h"
+#include "c/shared_mutex.h"
 #endif
 #endif

@@ -26,6 +26,13 @@
 #include "tm/cpu_task.h"
 #include "../common.h"
 
+extern "C" int ffrt_rwlock_init(ffrt_rwlock_t* rwlock, const ffrt_rwlockattr_t* attr);
+extern "C" int ffrt_rwlock_wrlock(ffrt_rwlock_t* rwlock);
+extern "C" int ffrt_rwlock_trywrlock(ffrt_rwlock_t* rwlock);
+extern "C" int ffrt_rwlock_rdlock(ffrt_rwlock_t* rwlock);
+extern "C" int ffrt_rwlock_tryrdlock(ffrt_rwlock_t* rwlock);
+extern "C" int ffrt_rwlock_unlock(ffrt_rwlock_t* rwlock);
+extern "C" int ffrt_rwlock_destroy(ffrt_rwlock_t* rwlock);
 extern "C" int ffrt_mutexattr_init(ffrt_mutexattr_t* attr);
 extern "C" int ffrt_mutexattr_settype(ffrt_mutexattr_t* attr, int type);
 extern "C" int ffrt_mutexattr_gettype(ffrt_mutexattr_t* attr, int* type);
@@ -60,6 +67,29 @@ protected:
     {
     }
 };
+
+/**
+ * @tc.name: rwlock_nullptr_fail
+ * @tc.desc: Test function of rwlock when the input is nullptr;
+ * @tc.type: FUNC
+ */
+HWTEST_F(SyncTest, mutexattr_nullptr_fail, TestSize.Level1)
+{
+    int ret = ffrt_rwlock_init(nullptr, nullptr);
+    EXPECT_EQ(ret, ffrt_error_inval);
+    ret = ffrt_rwlock_wrlock(nullptr);
+    EXPECT_EQ(ret, ffrt_error_inval);
+    ret = ffrt_rwlock_trywrlock(nullptr);
+    EXPECT_EQ(ret, ffrt_error_inval);
+    ret = ffrt_rwlock_rdlock(nullptr);
+    EXPECT_EQ(ret, ffrt_error_inval);
+    ret = ffrt_rwlock_tryrdlock(nullptr);
+    EXPECT_EQ(ret, ffrt_error_inval);
+    ret = ffrt_rwlock_unlock(nullptr);
+    EXPECT_EQ(ret, ffrt_error_inval);
+    ret = ffrt_rwlock_destroy(nullptr);
+    EXPECT_EQ(ret, ffrt_error_inval);
+}
 
 /**
  * @tc.name: mutexattr_nullptr_fail
