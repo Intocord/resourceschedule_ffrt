@@ -60,4 +60,13 @@ FFRT_C_API void ffrt_notify_workers(ffrt_qos_t qos, int number);
  * @version 1.0
  */
 FFRT_C_API int64_t ffrt_this_queue_get_id(void);
+
+/**
+ * @brief Set the sched mode of the QoS.
+ *
+ * @return
+ * @version 1.0
+ */
+FFRT_C_API void ffrt_set_sched_mode(ffrt_qos_t qos, ffrt_sched_mode mode);
+
 #endif

@@ -648,6 +648,16 @@ uint64_t ffrt_get_cur_cached_task_id(void)
 
     return gid;
 }
+
+API_ATTRIBUTE((visibility("default")))
+void ffrt_set_sched_mode(ffrt_qos_t qos, ffrt_sched_mode mode)
+{
+    if (mode == ffrt_sched_energy_saving_mode) {
+        FFRT_LOGE("Currently, the energy saving mode is unavailable.");
+        return;
+    }
+    ffrt::CPUManagerStrategy::SetSchedMode(ffrt::QoS(qos), (ffrt::sched_mode_type)mode);
+}
 #ifdef __cplusplus
 }
 #endif

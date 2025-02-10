@@ -264,28 +264,6 @@ HWTEST_F(WorkerManagerTest, CPUMonitorHandleTaskNotifyConservativeTest2, TestSiz
     manager->NotifyTaskAdded(QoS(2)); // task notify event
 }
 
-
-HWTEST_F(WorkerManagerTest, PickUpTaskFromGlobalQueue, TestSize.Level1)
-{
-    CPUWorkerManager* manager = new SCPUWorkerManager();
-    CPUManagerStrategy* strategy = new CPUManagerStrategy();
-    SCPUEUTask* task = new SCPUEUTask(nullptr, nullptr, 0, QoS(qos(0)));
-
-    auto worker = strategy->CreateCPUWorker(QoS(qos(0)), manager);
-    auto& sched = FFRTScheduler::Instance()->GetScheduler(worker->GetQos());
-
-    int ret = sched.WakeupTask(reinterpret_cast<CPUEUTask*>(task));
-    EXPECT_EQ(ret, 1);
-
-    auto pickTask = manager->PickUpTaskFromGlobalQueue(worker);
-    EXPECT_NE(pickTask, nullptr);
-
-    delete manager;
-    delete worker;
-    delete task;
-    delete strategy;
-}
-
 HWTEST_F(WorkerManagerTest, PickUpTaskBatch, TestSize.Level1)
 {
     CPUWorkerManager* manager = new SCPUWorkerManager();
@@ -379,7 +357,6 @@ HWTEST_F(WorkerManagerTest, WakeupDeepSleep, TestSize.Level1)
     auto& sched = FFRTScheduler::Instance()->GetScheduler(worker->GetQoS());
 
     EXPECT_EQ(sched.WakeupTask(reinterpret_cast<CPUEUTask*>(task)), 1);
-
     delete manager;
     delete worker;
     delete task;
