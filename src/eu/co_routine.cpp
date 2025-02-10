@@ -20,11 +20,7 @@
 #include <securec.h>
 #include <string>
 #include <sys/mman.h>
-#ifndef OHOS_STANDARD_SYSTEM
-#include "cpu_boost_adapter.h"
-#else
-#include "util/cpu_boost_ohos.h"
-#endif
+#include "util/cpu_boost_wrapper.h"
 #include "ffrt_trace.h"
 #include "dm/dependence_manager.h"
 #include "core/entity.h"
@@ -170,7 +166,7 @@ void UpdateWorkerTsdValueToThread(void** taskTsd)
             FFRT_UNLIKELY_COND_DO_ABORT((threadVal && taskVal && (threadVal != taskVal)),
                 "FFRT abort: mismatch key=[%u]", key);
             FFRT_UNLIKELY_COND_DO_ABORT((threadVal && !taskVal),
-                "FFRT abort: unexpected: thread exists but task not exist, key=[%u]", key);
+                "FFRT abort: unexpected: thread exists but task not exists, key=[%u]", key);
         }
         taskTsd[key] = nullptr;
     }
@@ -395,7 +391,7 @@ static inline void CoSwitchInTransaction(ffrt::CPUEUTask* task)
 {
 #ifdef OHOS_STANDARD_SYSTEM
     if (task->coRoutine->status == static_cast<int>(CoStatus::CO_NOT_FINISH)) {
-        for (auto name : task->traceTag) {
+        for (auto& name : task->traceTag) {
             FFRT_TRACE_BEGIN(name.c_str());
         }
     }
@@ -422,14 +418,13 @@ static inline void CoSwitchOutTransaction(ffrt::CPUEUTask* task)
     }
 }
 
-// called by thread work
-int CoStart(ffrt::CPUEUTask* task, CoRoutineEnv* coRoutineEnv)
+static inline bool CoBboxPreCheck(ffrt::CPUEUTask* task)
 {
     if (task->coRoutine) {
         int ret = task->coRoutine->status.exchange(static_cast<int>(CoStatus::CO_RUNNING));
         if (ret == static_cast<int>(CoStatus::CO_RUNNING) && GetBboxEnableState() != 0) {
             FFRT_LOGE("executed by worker suddenly, ignore backtrace");
-            return 0;
+            return false;
         }
     }
 
@@ -491,7 +486,6 @@ int CoStart(ffrt::CPUEUTask* task, CoRoutineEnv* coRoutineEnv)
         FFRT_WAKE_TRACER(task->gid); // fast path wk
         coRoutineEnv->runningCo = co;
     }
-    return 0;
 }
 
 // called by thread work
@@ -529,6 +523,7 @@ void CoYield(void)
         co->status.store(static_cast<int>(CoStatus::CO_NOT_FINISH)); // recovery to old state
         CoExit(co, co->task->type == ffrt_normal_task);
     }
+#endif
 }
 
 void CoWait(const std::function<bool(ffrt::CPUEUTask*)>& pred)
@@ -537,14 +532,14 @@ void CoWait(const std::function<bool(ffrt::CPUEUTask*)>& pred)
     CoYield();
 }
 
-void CoWake(ffrt::CPUEUTask* task, bool timeOut)
+void CoWake(ffrt::CPUEUTask* task, CoWakeType type)
 {
     if (task == nullptr) {
         FFRT_LOGE("task is nullptr");
         return;
     }
     // Fast path: state transition without lock
-    task->wakeupTimeOut = timeOut;
+    task->coWakeType = type;
     FFRT_WAKE_TRACER(task->gid);
     switch (task->type) {
         case ffrt_normal_task: {

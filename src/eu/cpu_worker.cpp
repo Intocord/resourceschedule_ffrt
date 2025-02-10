@@ -31,6 +31,7 @@
 #include "dfx/async_stack/ffrt_async_stack.h"
 #endif
 #include "eu/cpuworker_manager.h"
+#include "dfx/sysevent/sysevent.h"
 namespace {
 int PLACE_HOLDER = 0;
 const unsigned int TRY_POLL_FREQ = 51;
@@ -259,9 +260,6 @@ void CPUWorker::WorkerLooperDefault(WorkerThread* p)
 {
     CPUWorker* worker = reinterpret_cast<CPUWorker*>(p);
     for (;;) {
-#ifdef FFRT_WORKERS_DYNAMIC_SCALING
-        if (!worker->ops.IsExceedRunningThreshold(worker)) {
-#endif
         // get task in the order of priority -> local queue -> global queue
         void* local_task = GetTask(worker);
         worker->tick++;
@@ -316,45 +314,10 @@ void CPUWorker::WorkerLooperDefault(WorkerThread* p)
         if (ret != PollerRet::RET_NULL) {
             continue;
         }
-#ifdef FFRT_WORKERS_DYNAMIC_SCALING
-        }
-#endif
+
         auto action = worker->ops.WaitForNewAction(worker);
         if (action == WorkerAction::RETRY) {
             worker->tick = 0;
-            continue;
-        } else if (action == WorkerAction::RETIRE) {
-            break;
-        }
-    }
-}
-
-// work looper with standard procedure which could be strategical
-void CPUWorker::WorkerLooperStandard(WorkerThread* p)
-{
-    CPUWorker* worker = reinterpret_cast<CPUWorker*>(p);
-    auto mgr = reinterpret_cast<CPUWorkerManager*>(p->worker_mgr);
-    auto& sched = FFRTFacade::GetSchedInstance()->GetScheduler(p->GetQos());
-    auto lock = mgr->GetSleepCtl(static_cast<int>(p->GetQos()));
-    ExecuteCtx* ctx = ExecuteCtx::Cur();
-    CoRoutineEnv* coRoutineEnv = GetCoEnv();
-    for (;;) {
-        // try get task
-        CPUEUTask* task = nullptr;
-        if (!mgr->tearDown) {
-            std::lock_guard lg(*lock);
-            task = sched.PickNextTask();
-        }
-
-        // if succ, notify picked and run task
-        if (task != nullptr) {
-            mgr->NotifyTaskPicked(worker);
-            RunTask(reinterpret_cast<ffrt_executor_task_t*>(task), worker, ctx, coRoutineEnv);
-            continue;
-        }
-        // otherwise, worker wait action
-        auto action = worker->ops.WaitForNewAction(worker);
-        if (action == WorkerAction::RETRY) {
             continue;
         } else if (action == WorkerAction::RETIRE) {
             break;

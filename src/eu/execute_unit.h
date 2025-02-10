@@ -77,9 +77,9 @@ public:
 
 protected:
     ExecuteUnit();
-    virtual ~ExecuteUnit() = default;
+    virtual ~ExecuteUnit();
 
-    std::array<std::unique_ptr<WorkerManager>, static_cast<size_t>(DevType::DEVMAX)> wManager;
+    std::array<WorkerManager*, static_cast<size_t>(DevType::DEVMAX)> wManager;
 };
 
 } // namespace ffrt
