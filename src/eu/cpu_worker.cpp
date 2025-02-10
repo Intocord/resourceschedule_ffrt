@@ -108,9 +108,28 @@ void* CPUWorker::WrapDispatch(void* worker)
 
 void CPUWorker::RunTask(ffrt_executor_task_t* curtask, CPUWorker* worker)
 {
+#ifdef FFRT_SEND_EVENT
+    static bool isBetaVersion = IsBeta();
+    uint64_t startExecuteTime = 0;
+    bool isNormalOrQueueTask = false;
+    if (isBetaVersion) {
+        startExecuteTime = FFRTTraceRecord::TimeStamp();
+        CPUEUTask* task = reinterpret_cast<CPUEUTask*>(curtask);
+        isNormalOrQueueTask = (curtask->type == ffrt_normal_task || curtask->type == ffrt_queue_task);
+        if (likely(isNormalOrQueueTask)) {
+            worker->cacheLabel = task->label;
+        }
+    }
+#endif
     ExecuteCtx* ctx = ExecuteCtx::Cur();
     CoRoutineEnv* coRoutineEnv = GetCoEnv();
     RunTask(curtask, worker, ctx, coRoutineEnv);
+#ifdef FFRT_SEND_EVENT
+    if (isBetaVersion) {
+        uint64_t executeDuration = ((FFRTTraceRecord:TimeStamp() - startExecuteTime) >> worker->cacheBase);
+        TaskBlockInfoReport(executeDuration, isNormalOrQueueTask ? worker->cacheLabel : "uv_task", worker->cacheQos);
+    }
+#endif
 }
 
 void CPUWorker::RunTask(ffrt_executor_task_t* curtask, CPUWorker* worker, ExecuteCtx* ctx, CoRoutineEnv* coRoutineEnv)

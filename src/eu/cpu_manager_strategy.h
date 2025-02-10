@@ -37,12 +37,6 @@ enum class TaskNotifyType {
     TASK_ESCAPED,
 };
 
-enum class SleepType {
-    SLEEP_UNTIL_WAKEUP = 0,
-    SLEEP_UNTIL_INTERRUPT,
-    SLEEP_BREAK,
-};
-
 struct CpuWorkerOps {
     std::function<void (WorkerThread*)> WorkerLooper;
     std::function<CPUEUTask* (WorkerThread*)> PickUpTask;
@@ -77,4 +71,3 @@ public:
 }
 #endif
 #endif
-
