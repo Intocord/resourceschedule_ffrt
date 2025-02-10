@@ -20,7 +20,10 @@
 namespace ffrt {
 class SerialQueue : public BaseQueue {
 public:
-    SerialQueue();
+    explicit SerialQueue()
+    {
+        dequeFunc_ = QueueStrategy<QueueTask>::DequeBatch;
+    }
     ~SerialQueue() override;
 
     int Push(QueueTask* task) override;
@@ -36,9 +39,6 @@ public:
     {
         return ffrt_queue_serial;
     }
-
-private:
-    uint32_t overloadThreshold_;
 };
 
 std::unique_ptr<BaseQueue> CreateSerialQueue(const ffrt_queue_attr_t* attr);
