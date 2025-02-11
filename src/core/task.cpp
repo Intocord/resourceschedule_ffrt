@@ -415,6 +415,10 @@ void ffrt_restore_qos_config()
 API_ATTRIBUTE((visibility("default")))
 int ffrt_set_cpu_worker_max_num(ffrt_qos_t qos, uint32_t num)
 {
+    if (num == 0 || num > ffrt::QOS_WORKER_MAXNUM) {
+        FFRT_LOGE("qos[%d] worker num[%d] is valid.", qos, num);
+        return -1;
+    }
     if (ffrt::GetFuncQosMap() == nullptr) {
         FFRT_LOGE("FuncQosMap has not regist");
         return -1;
@@ -535,6 +539,7 @@ int64_t ffrt_this_queue_get_id()
 API_ATTRIBUTE((visibility("default")))
 int ffrt_skip(ffrt_task_handle_t handle)
 {
+    FFRT_COND_DO_ERR((handle == nullptr), return ffrt_error_inval, "input ffrt task handle is invalid");
     return ffrt::FFRTFacade::GetDMInstance().onSkip(handle);
 }
 
@@ -556,6 +561,7 @@ void ffrt_executor_task_submit(ffrt_executor_task_t* task, const ffrt_task_attr_
 API_ATTRIBUTE((visibility("default")))
 void ffrt_executor_task_register_func(ffrt_executor_task_func func, ffrt_executor_task_type_t type)
 {
+    FFRT_COND_DO_ERR((func == nullptr), return, "function handler should not be empty");
     ffrt::FuncManager* func_mg = ffrt::FuncManager::Instance();
     func_mg->insert(type, func);
 }
@@ -657,6 +663,18 @@ void ffrt_set_sched_mode(ffrt_qos_t qos, ffrt_sched_mode mode)
         return;
     }
     ffrt::CPUManagerStrategy::SetSchedMode(ffrt::QoS(qos), (ffrt::sched_mode_type)mode);
+int ffrt_enable_worker_escape(uint64_t one_stage_interval_ms, uint64_t two_stage_interval_ms,
+    uint64_t three_stage_interval_ms, uint64_t one_stage_worker_num, uint64_t two_stage_worker_num)
+{
+    ffrt::CPUMonitor* monitor = ffrt::FFRTFacade::GetEUInstance().GetCPUMonitor();
+    return monitor->SetEscapeEnable(one_stage_interval_ms, two_stage_interval_ms,
+        three_stage_interval_ms, one_stage_worker_num, two_stage_worker_num);
+}
+
+API_ATTRIBUTE((visibility("default")))
+void ffrt_disable_worker_escape(void)
+{
+    ffrt::FFRTFacade::GetEUInstance().GetCPUMonitor()->SetEscapeDisable();
 }
 #ifdef __cplusplus
 }

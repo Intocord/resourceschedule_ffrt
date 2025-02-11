@@ -102,7 +102,6 @@ private:
     void SetTimeoutMonitor(QueueTask* task);
     void RunTimeOutCallback(QueueTask* task);
 
-    void CheckOverload();
     void ReportTimeout(const std::vector<uint64_t>& timeoutTaskId);
     void CheckSchedDeadline();
     void SendSchedTimer(TimePoint delay);
@@ -124,8 +123,8 @@ private:
     std::mutex mutex_;
     bool initSchedTimer_ = false;
     WaitUntilEntry* we_ = nullptr;
-    std::atomic_uint32_t overloadTimes_ = {1};
     std::unordered_map<QueueTask*, uint64_t> schedDeadline_;
+    std::atomic_int deliverCnt_ = {0};
 };
 } // namespace ffrt
 

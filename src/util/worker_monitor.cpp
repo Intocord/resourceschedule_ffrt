@@ -92,7 +92,7 @@ WorkerMonitor::WorkerMonitor()
             }
             if (noWorkerThreads) {
                 CoRoutineReleaseMem();
-                samplingTaskExit_ = true;
+                memReleaseTaskExit_ = true;
                 return;
             }
         }
@@ -195,7 +195,7 @@ void WorkerMonitor::CheckWorkerStatus()
     }
 
     if (timeoutFunctions.size() > 0) {
-        FFRTFacade::GetDWInstance().GetAsyncTaskQueue()->submit([this, timeoutFunctions] {
+        FFRTFacade::GetDWInstance().SubmitAsyncTask([this, timeoutFunctions] {
             for (const auto& timeoutFunction : timeoutFunctions) {
                 RecordSymbolAndBacktrace(timeoutFunction);
             }

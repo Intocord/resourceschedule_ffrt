@@ -28,6 +28,7 @@
 #include "internal_inc/assert.h"
 #include "util/name_manager.h"
 #include "sched/scheduler.h"
+#include "util/ffrt_facade.h"
 namespace {
 const uintptr_t FFRT_DELAY_WORKER_MAGICNUM = 0x5aa5;
 const int FFRT_DELAY_WORKER_IDLE_TIMEOUT_SECONDS = 3 * 60;
@@ -38,7 +39,6 @@ const int WAIT_EVENT_SIZE = 5;
 const int64_t EXECUTION_TIMEOUT_MILISECONDS = 500;
 const int DUMP_MAP_MAX_COUNT = 3;
 constexpr int PROCESS_NAME_BUFFER_LENGTH = 1024;
-const char* ASYNC_TASK_QUEUE_NAME = "delayedWorkerAsyncTask";
 }
 
 namespace ffrt {
@@ -66,7 +66,7 @@ bool DelayedWorker::IsDelayerWorkerThread()
 
 bool IsDelayedWorkerPreserved()
 {
-    static std::unordered_set<std::string> whitelist = { "foundation", "com.ohos.sceneboard" };
+    std::unordered_set<std::string> whitelist = { "foundation", "com.ohos.sceneboard" };
     char processName[PROCESS_NAME_BUFFER_LENGTH];
     GetProcessName(processName, PROCESS_NAME_BUFFER_LENGTH);
     if (whitelist.find(processName) != whitelist.end()) {
@@ -218,9 +218,6 @@ DelayedWorker::DelayedWorker(): epollfd_ { ::epoll_create1(EPOLL_CLOEXEC) },
 DelayedWorker::~DelayedWorker()
 {
     lock.lock();
-    if (asyncTaskQueue_ != nullptr) {
-        delete asyncTaskQueue_;
-    }
     toExit = true;
     lock.unlock();
     itimerspec its = { {0, 0}, {0, 1} };
@@ -231,7 +228,7 @@ DelayedWorker::~DelayedWorker()
 #ifdef FFRT_WORKERS_DYNAMIC_SCALING
     ::close(monitorfd_);
 #endif
-    ::close(timerfd_);
+    ffrt::wait({this});
 }
 
 DelayedWorker& DelayedWorker::GetInstance()
@@ -260,7 +257,8 @@ int DelayedWorker::HandleWork()
                 DelayedWork w = cur->second;
                 map.erase(cur);
                 lock.unlock();
-                (*w.cb)(w.we);
+                std::function<void(WaitEntry*)> workCb(move(*w.cb));
+                (workCb)(w.we);
                 lock.lock();
                 FFRT_COND_DO_ERR(toExit, return -1, "HandleWork exit, map size:%d", map.size());
                 TimePoint endTp = std::chrono::steady_clock::now();
@@ -327,16 +325,8 @@ bool DelayedWorker::remove(const TimePoint& to, WaitEntry* we)
     return false;
 }
 
-queue* DelayedWorker::GetAsyncTaskQueue()
+void DelayedWorker::SubmitAsyncTask(std::function<void()>&& func)
 {
-    if (likely(asyncTaskQueue_ != nullptr)) {
-        return asyncTaskQueue_;
-    }
-
-    std::lock_guard<decltype(lock)> l(lock);
-    if (asyncTaskQueue_ == nullptr) {
-        asyncTaskQueue_ = new queue(ASYNC_TASK_QUEUE_NAME, ffrt::queue_attr().qos(qos_background));
-    }
-    return asyncTaskQueue_;
+    ffrt::submit(func, {}, {this}, ffrt::task_attr().qos(qos_background));
 }
 } // namespace ffrt

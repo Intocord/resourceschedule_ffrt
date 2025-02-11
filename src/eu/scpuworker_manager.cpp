@@ -41,15 +41,11 @@ constexpr int waiting_seconds = 10;
 #else
 constexpr int waiting_seconds = 5;
 #endif
-
-const std::map<std::string, void(*)(const ffrt::QoS&, void*, ffrt::TaskNotifyType)> NOTIFY_FUNCTION_FACTORY = {
-    { "CameraDaemon", ffrt::CPUMonitor::HandleTaskNotifyConservative },
-    { "bluetooth", ffrt::CPUMonitor::HandleTaskNotifyUltraConservative },
-};
 }
 
 namespace ffrt {
 constexpr int MANAGER_DESTRUCT_TIMESOUT = 1000;
+constexpr uint64_t DELAYED_WAKED_UP_TASK_TIME_INTERVAL = 5 * 1000 * 1000;
 SCPUWorkerManager::SCPUWorkerManager()
 {
     monitor = CPUManagerStrategy::CreateCPUMonitor(this);
@@ -64,7 +60,11 @@ SCPUWorkerManager::~SCPUWorkerManager()
         while (try_cnt-- > 0) {
             pollersMtx[qos].unlock();
             FFRTFacade::GetPPInstance().GetPoller(qos).WakeUp();
-            sleepCtl[qos].cv.notify_all();
+            {
+                auto& ctl = sleepCtl[qos];
+                std::lock_guard lk(ctl.mutex);
+                sleepCtl[qos].cv.notify_all();
+            }
             {
                 usleep(1000);
                 std::shared_lock<std::shared_mutex> lck(groupCtl[qos].tgMutex);
@@ -123,6 +123,37 @@ CPUEUTask* SCPUWorkerManager::PickUpTaskBatch(WorkerThread* thread)
     return task;
 }
 
+void SCPUWorkerManager::AddDelayedTask(int qos)
+{
+    WaitUntilEntry* we = new (SimpleAllocator<WaitUntilEntry>::AllocMem()) WaitUntilEntry();
+    we->tp = std::chrono::steady_clock::now() + std::chrono::microseconds(DELAYED_WAKED_UP_TASK_TIME_INTERVAL);
+    we->cb = ([this, qos](WaitEntry* we) {
+        int taskCount = GetTaskCount(QoS(qos));
+        std::unique_lock<std::shared_mutex> lck(groupCtl[qos].tgMutex);
+        bool isEmpty = groupCtl[qos].threads.empty();
+        lck.unlock();
+
+        if (!isEmpty) {
+            SimpleAllocator<WaitUntilEntry>::FreeMem(static_cast<WaitUntilEntry*>(we));
+            FFRT_LOGW("qos[%d] has worker, no need add delayed task", qos);
+            return;
+        }
+
+        if (taskCount != 0) {
+            FFRT_LOGI("notify task, qos %d", qos);
+            FFRTFacade::GetEUInstance().NotifyTaskAdded(QoS(qos));
+        } else {
+            AddDelayedTask(qos);
+        }
+        SimpleAllocator<WaitUntilEntry>::FreeMem(static_cast<WaitUntilEntry*>(we));
+    });
+
+    if (!DelayedWakeup(we->tp, we, we->cb)) {
+        SimpleAllocator<WaitUntilEntry>::FreeMem(we);
+        FFRT_LOGW("add delyaed task failed, qos %d", qos);
+    }
+}
+
 WorkerAction SCPUWorkerManager::WorkerIdleAction(const WorkerThread* thread)
 {
     if (tearDown) {
@@ -158,40 +189,6 @@ WorkerAction SCPUWorkerManager::WorkerIdleAction(const WorkerThread* thread)
             reinterpret_cast<const CPUWorker*>(thread)->priority_task ||
             reinterpret_cast<const CPUWorker*>(thread)->localFifo.GetLength();
             });
-        monitor->WakeupDeepSleep(thread->GetQos());
-        return WorkerAction::RETRY;
-#else
-        monitor->TimeoutCount(thread->GetQos());
-        return WorkerAction::RETIRE;
-#endif
-    }
-}
-
-WorkerAction SCPUWorkerManager::WorkerIdleActionSimplified(const WorkerThread* thread)
-{
-    if (tearDown) {
-        return WorkerAction::RETIRE;
-    }
-
-    auto& ctl = sleepCtl[thread->GetQos()];
-    std::unique_lock lk(ctl.mutex);
-    monitor->IntoSleep(thread->GetQos());
-    FFRT_PERF_WORKER_IDLE(static_cast<int>(thread->GetQos()));
-    if (ctl.cv.wait_for(lk, std::chrono::seconds(waiting_seconds), [this, thread] {
-        bool taskExistence = GetTaskCount(thread->GetQos());
-        return tearDown || taskExistence;
-        })) {
-        monitor->WakeupSleep(thread->GetQos());
-        FFRT_PERF_WORKER_AWAKE(static_cast<int>(thread->GetQos()));
-        return WorkerAction::RETRY;
-    } else {
-#if !defined(SUPPORT_WORKER_DESTRUCT)
-        monitor->IntoDeepSleep(thread->GetQos());
-        CoStackFree();
-        if (monitor->IsExceedDeepSleepThreshold()) {
-            ffrt::CoRoutineReleaseMem();
-        }
-        ctl.cv.wait(lk, [this, thread] {return tearDown || GetTaskCount(thread->GetQos());});
         monitor->WakeupDeepSleep(thread->GetQos());
         return WorkerAction::RETRY;
 #else
