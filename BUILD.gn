@@ -22,25 +22,10 @@ config("ffrt_config") {
     "interfaces/inner_api",
   ]
 
-  ffrt_defaults_cflags = [
-    "-fstack-protector-all",
-    "-Wno-unused-variable",
-    "-Wno-unused-function",
-    "-Wno-unused-value",
-    "-Wno-unused-private-field",
-    "-Wno-tautological-constant-out-of-range-compare",
-    "-Wno-shadow",
-    "-Wno-float-equal",
-    "-Wno-unused-parameter",
-    "-fno-common",
-  ]
-
-  cflags = ffrt_defaults_cflags
   cflags_c = [
     "-fstack-protector-all",
     "-fno-common",
   ]
-  cflags_cc = ffrt_defaults_cflags
 
   ffrt_debug_defines = [
     "FFRT_LOG_LEVEL=3",
@@ -113,6 +98,23 @@ config("ffrt_inner_config") {
   ]
 
   cflags_cc = ffrt_inner_cflags
+
+  ffrt_defaults_cflags = [
+    "-fstack-protector-all",
+    "-Wno-unused-variable",
+    "-Wno-unused-function",
+    "-Wno-unused-value",
+    "-Wno-unused-private-field",
+    "-Wno-tautological-constant-out-of-range-compare",
+    "-Wno-shadow",
+    "-Wno-float-equal",
+    "-Wno-unused-parameter",
+    "-fno-common",
+  ]
+
+  cflags = ffrt_defaults_cflags
+
+  cflags_cc += ffrt_defaults_cflags
 }
 
 ohos_shared_library("libffrt") {
