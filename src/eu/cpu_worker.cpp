@@ -112,12 +112,12 @@ void CPUWorker::RunTask(ffrt_executor_task_t* curtask, CPUWorker* worker)
 #ifdef FFRT_SEND_EVENT
     static bool isBetaVersion = IsBeta();
     uint64_t startExecuteTime = 0;
-    bool isNotUv = false;
+    bool isNormalOrQueueTask = false;
     if (isBetaVersion) {
         startExecuteTime = FFRTTraceRecord::TimeStamp();
         CPUEUTask* task = reinterpret_cast<CPUEUTask*>(curtask);
-        isNotUv = (curtask->type == ffrt_normal_task || curtask->type == ffrt_queue_task);
-        if (likely(isNotUv)) {
+        isNormalOrQueueTask = (curtask->type == ffrt_normal_task || curtask->type == ffrt_queue_task);
+        if (likely(isNormalOrQueueTask)) {
             worker->cacheLabel = task->label;
         }
     }
@@ -127,8 +127,8 @@ void CPUWorker::RunTask(ffrt_executor_task_t* curtask, CPUWorker* worker)
     RunTask(curtask, worker, ctx, coRoutineEnv);
 #ifdef FFRT_SEND_EVENT
     if (isBetaVersion) {
-        uint64_t execDur = ((FFRTTraceRecord::TimeStamp() - startExecuteTime) >> worker->cacheBase);
-        TaskBlockInfoReport(execDur, isNotUv ? worker->cacheLabel : "uv_task", worker->cacheQos, worker->cacheBase);
+        uint64_t executeDuration = ((FFRTTraceRecord:TimeStamp() - startExecuteTime) >> worker->cacheBase);
+        TaskBlockInfoReport(executeDuration, isNormalOrQueueTask ? worker->cacheLabel : "uv_task", worker->cacheQos);
     }
 #endif
 }

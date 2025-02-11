@@ -17,7 +17,17 @@
 #include "dfx/log/ffrt_log_api.h"
 #include "tm/queue_task.h"
 
+namespace {
+    constexpr uint32_t MIN_OVERLOAD_INTERVAL = 16;
+    constexpr uint32_t MAX_OVERLOAD_INTERVAL = 128;
+}
 namespace ffrt {
+SerialQueue::SerialQueue()
+{
+    dequeFunc_ = QueueStraegy<QueueTask>::DequeBatch;
+    overloadThreshold_ = MIN_OVERLOAD_INTERVAL;
+}
+
 SerialQueue::~SerialQueue()
 {
     FFRT_LOGI("destruct serial queueId=%u leave", queueId_);

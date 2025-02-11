@@ -71,8 +71,8 @@ public:
         return wManager[static_cast<size_t>(DevType::CPU)]->GetCPUMonitor();
     }
 
-    virtual WorkerManager* InitManager() = 0;
-    
+    virtual std::unique_ptr<WorkerManager> InitManager() = 0;
+
     void CreateWorkerManager();
 
 protected:
