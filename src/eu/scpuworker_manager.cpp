@@ -81,6 +81,48 @@ SCPUWorkerManager::~SCPUWorkerManager()
     delete monitor;
 }
 
+void SCPUWorkerManager::WorkerRetiredSimplified(WorkerThread* thread)
+{
+    pid_t pid = thread->Id();
+    int qos = static_cast<int>(thread->GetQos());
+
+    bool isEmptyQosThreads = false;
+    {
+        std::unique_lock<std::shared_mutex> lck(groupCtl[qos].tgMutex);
+        thread->SetExited(true);
+        thread->Detach();
+        auto worker = std::move(groupCtl[qos].threads[thread]);
+        int ret = groupCtl[qos].threads.erase(thread);
+        if (ret != 1) {
+            FFRT_LOGE("erase qos[%d] thread failed, %d elements removed", qos, ret);
+        }
+        isEmptyQosThreads = groupCtl[qos].threads.empty();
+        WorkerLeaveTg(QoS(qos), pid);
+#ifdef FFRT_WORKERS_DYNAMIC_SCALING
+        if (IsBlockAwareInit()) {
+            ret = BlockawareUnregister();
+            if (ret != 0) {
+                FFRT_LOGE("blockaware unregister fail, ret[%d]", ret);
+            }
+        }
+#endif
+        worker = nullptr;
+    }
+
+    // qos has no worker, start delay worker to monitor task
+    if (isEmptyQosThreads) {
+        std::shared_mutex& exitMtx = GetExitMtx();
+        exitMtx.lock_shared();
+        if (GetExitFlag()) {
+            exitMtx.unlock_shared();
+            return;
+        }
+        FFRT_LOGI("qos has no worker, start delay worker to monitor task, qos %d", qos);
+        AddDelayedTask(qos);
+        exitMtx.unlock_shared();
+    }
+}
+
 CPUEUTask* SCPUWorkerManager::PickUpTaskBatch(WorkerThread* thread)
 {
     if (tearDown) {
