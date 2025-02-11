@@ -103,7 +103,7 @@ FFRT_C_API int64_t ffrt_this_queue_get_id(void);
  * @version 1.0
  */
  FFRT_C_API int ffrt_enable_worker_escape(uint64_t one_stage_interval_ms, uint64_t two_stage_interval_ms,
-    uint64_t three_stage_interval_ms, uint64_t one_stage_worker_num, uint64_t two_stage_worker_num);
+     uint64_t three_stage_interval_ms, uint64_t one_stage_worker_num, uint64_t two_stage_worker_num);
 
 /**
  * @brief Set the sched mode of the QoS.
