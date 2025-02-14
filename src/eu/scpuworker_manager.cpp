@@ -136,7 +136,7 @@ CPUEUTask* SCPUWorkerManager::PickUpTaskFromGlobalQueue(WorkerThread* thread)
     return sched.PickNextTask();
 }
 
-CPUEUTask* SCPUWorkerManager::PickUpTaskBatch(WorkerThread* thread)
+TaskBase* SCPUWorkerManager::PickUpTaskBatch(WorkerThread* thread)
 {
     if (tearDown) {
         return nullptr;
@@ -145,7 +145,7 @@ CPUEUTask* SCPUWorkerManager::PickUpTaskBatch(WorkerThread* thread)
     auto& sched = FFRTFacade::GetSchedInstance()->GetScheduler(thread->GetQos());
     auto lock = GetSleepCtl(static_cast<int>(thread->GetQos()));
     std::lock_guard lg(*lock);
-    CPUEUTask* task = sched.PickNextTask();
+    TaskBase* task = sched.PickNextTask();
 
 #ifdef FFRT_LOCAL_QUEUE_ENABLE
     if (task == nullptr) {
@@ -166,7 +166,7 @@ CPUEUTask* SCPUWorkerManager::PickUpTaskBatch(WorkerThread* thread)
             return task;
         }
 
-        CPUEUTask* task2local = sched.PickNextTask();
+        TaskBase* task2local = sched.PickNextTask();
         if (task2local == nullptr) {
             return task;
         }

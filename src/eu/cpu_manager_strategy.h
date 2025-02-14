@@ -50,7 +50,7 @@ struct CpuWorkerOps {
     std::function<void (WorkerThread*)> WorkerPrepare;
     std::function<PollerRet (const WorkerThread*, int timeout)> TryPoll;
     std::function<unsigned int (WorkerThread*)> StealTaskBatch;
-    std::function<CPUEUTask* (WorkerThread*)> PickUpTaskBatch;
+    std::function<TaskBase* (WorkerThread*)> PickUpTaskBatch;
 #ifdef FFRT_WORKERS_DYNAMIC_SCALING
     std::function<bool (WorkerThread*)> IsExceedRunningThreshold;
     std::function<bool (void)> IsBlockAwareInit;
