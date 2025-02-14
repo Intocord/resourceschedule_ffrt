@@ -14,7 +14,7 @@
  */
 #include "task_factory.h"
 #include "tm/cpu_task.h"
-#include "tm_queue_task.h"
+#include "tm/queue_task.h"
 #include "tm/io_task.h"
 #include "tm/xpueu_task.h"
 

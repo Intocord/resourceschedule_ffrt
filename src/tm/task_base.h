@@ -25,7 +25,7 @@
 namespace ffrt {
 static std::atomic_uint64_t s_gid(0);
 static constexpr uint64_t cacheline_size = 64;
-class TaskBase : private NonCopyable{
+class TaskBase : private NonCopyable {
 public:
     uintptr_t reserved = 0;
     uintptr_t type = 0;
@@ -48,10 +48,8 @@ public:
 
     virtual void Execute() = 0;
 
-#if (FFRT_TRACE_RECORD_LEVEL >= FFRT_TRACE_RECORD_LEVEL_1)
     uint64_t createTime {0};
     uint64_t executeTime {0};
-#endif
     int32_t fromTid {0};
 
     virtual void FreeMem() = 0;
@@ -72,13 +70,12 @@ public:
     }
 };
 
-class CoTask : public TaskBase{
+class CoTask : public TaskBase {
 public:
     CoTask() = default;
     ~CoTask() override = default;
 
     std::string label;
-    std::vector<std::string> traceTag;
     CoWakeType coWakeType { CoWakeType::NO_TIMEOUT_WAKE };
     int cpuBoostCtxId = -1;
     WaitUntilEntry* wue = nullptr;
@@ -93,16 +90,15 @@ public:
     std::mutex mutex_; // used in coroute
     std::condition_variable waitCond_; // cv for thread wait
 
+    // !deprecated
     void SetTraceTag(const char* name)
     {
-        traceTag.emplace_back(name);
+        (void)name;
     }
 
+    // !deprecated
     void ClearTraceTag()
     {
-        if (!traceTag.empty()) {
-            traceTag.pop_back();
-        }
     }
 
     std::string GetLabel() const override

@@ -13,13 +13,13 @@
  * limitations under the License.
  */
 
- #include "io_task.h"
- #include "dfx/trace_record/ffrt_trace_record.h"
- #include "dfx/trace/ffrt_trace.h"
- #include "dfx/bbox/bbox.h"
- #include "tm/task_factory.h"
+#include "io_task.h"
+#include "dfx/trace_record/ffrt_trace_record.h"
+#include "dfx/trace/ffrt_trace.h"
+#include "dfx/bbox/bbox.h"
+#include "tm/task_factory.h"
 
- namespace ffrt {
+namespace ffrt {
 IOTask::IOTask(const ffrt_io_callable_t& work, const task_attr_private* attr) : work(work)
 {
     this->type = ffrt_io_task;
@@ -39,7 +39,7 @@ void IOTask::Execute()
     FFRT_EXECUTOR_TASK_BEGIN(this);
     status = ExecTaskStatus::ET_EXECUTING;
     ffrt_coroutine_ptr_t coroutine = work.exec;
-    ffrt_coroutine_ret_t  ret = coroutine(worker.data);
+    ffrt_coroutine_ret_t  ret = coroutine(work.data);
     if (ret == ffrt_coroutine_ready) {
         status = ExecTaskStatus::ET_FINISH;
         work.destroy(work.data);

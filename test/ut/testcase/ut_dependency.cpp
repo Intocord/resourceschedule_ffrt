@@ -280,7 +280,7 @@ static void init_once_sleep(void)
 }
 
 /*
-* 测试用例名称：ffrt_this_task_submit_cancel_03
+* 测试用例名称：executor_task_submit_cancel_03
 * 测试用例描述：uv任务正确取消
 * 预置条件    ：无
 * 操作步骤    ：1、调用注册接口，给uv任务注册一个耗时函数
@@ -322,7 +322,7 @@ HWTEST_F(DependencyTest, executor_task_submit_cancel_03, TestSize.Level1)
     sleep(2);
     EXPECT_LT(uv_sleep, taskCount);
     EXPECT_GT(uv_sleep, 0);
-    EXPECT_EQ(uv_sleep+ cancelCount, taskCount);
+    EXPECT_EQ(uv_sleep + cancelCount, taskCount);
     ffrt_task_attr_destroy(&attr);
 }
 

@@ -213,7 +213,7 @@ static inline void SaveNormalTaskStatus()
 static inline void SaveQueueTaskStatus()
 {
     TaskFactory<QueueTask>::LockMem();
-    auto unfreeQueueTask = TaskFactory<QueueTask>::GetUnfreeMem();
+    auto unfreeQueueTask = TaskFactory<QueueTask>::GetUnfreedMem();
     auto applyqueue = [&](const char* tag, const std::function<bool(QueueTask*)>& filter) {
         std::vector<QueueTask*> tmp;
         for (auto task : unfreeQueueTask) {
@@ -480,7 +480,6 @@ std::string SaveTaskCounterInfo(void)
 
 void AppendTaskInfo(std::ostringstream& oss, TaskBase* task)
 {
-#if (FFRT_TRACE_RECORD_LEVEL >= FFRT_TRACE_RECORD_LEVEL_1)
     if (task->fromTid) {
         oss << " fromTid " << task->fromTid;
     }
@@ -490,7 +489,6 @@ void AppendTaskInfo(std::ostringstream& oss, TaskBase* task)
     if (task->executeTime) {
         oss << " executeTime " << FormatDateString(task->executeTime);
     }
-#endif
 }
 
 std::string SaveKeyInfo(void)

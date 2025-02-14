@@ -24,7 +24,7 @@
 #include "util/slab.h"
 #include "tm/task_factory.h"
 #include "tm/io_task.h"
-#include "tm_queue_task.h"
+#include "tm/queue_task.h"
 #include "util/slab.h"
 #include "qos.h"
 #ifdef FFRT_ASYNC_STACKTRACE
@@ -87,7 +87,7 @@ void RegistCommonTaskFactory()
         [] (ffrt::IOTask* task) {
             ffrt::SimpleAllocator<ffrt::IOTask>::FreeMem(task);
         },
-        ffrt::SimpleAllocator<ffrt::IOTask>::getUnfreedMem;
+        ffrt::SimpleAllocator<ffrt::IOTask>::getUnfreedMem,
         ffrt::SimpleAllocator<ffrt::IOTask>::LockMem,
         ffrt::SimpleAllocator<ffrt::IOTask>::UnlockMem);
 }

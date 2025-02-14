@@ -45,11 +45,14 @@ void CPUEUTask::SetQos(const QoS& newQos)
 void CPUEUTask::FreeMem()
 {
     BboxCheckAndFreeze();
-    FFRTFacade::GetPPInstance().GetPoller(qos_).ClearCachedEvents(this);
+    // only tasks which called ffrt_poll_ctl may have cached events
+    if (pollerEnable) {
+        FFRTFacade::GetPPInstance().GetPoller(qos_).ClearCachedEvents(this);
+    }
 #ifdef FFRT_TASK_LOCAL_ENABLE
     TaskTsdDeconstruct(this);
 #endif
-    ffrt<CPUEUTask>::Free(this);
+    TaskFactory<CPUEUTask>::Free(this);
 }
 
 void CPUEUTask::Execute()
@@ -87,9 +90,6 @@ CPUEUTask::CPUEUTask(const task_attr_private *attr, CPUEUTask *parent, const uin
     } else {
         label = parent->label + "." + std::to_string(rank);
     }
-    if (!IsRoot()) {
-        FFRT_SUBMIT_MARKER(label, gid);
-    }
 
     taskLocal = false;
     tsd = nullptr;
@@ -116,7 +116,7 @@ void ExecuteUVTask(TaskBase* task, QoS qos)
     }
     ffrt_executor_task_t* uv_work = reinterpret_cast<ffrt_executor_task_t *>(task);
     FFRTTraceRecord::TaskExecute<ffrt_uv_task>(qos);
-    FFRT_EXECUTOR_TASK_BEGIN(uv_task);
+    FFRT_EXECUTOR_TASK_BEGIN(uv_work);
     func(uv_work, qos);
     FFRT_EXECUTOR_TASK_END();
     FFRT_EXECUTOR_TASK_FINISH_MARKER(uv_work); // task finish marker for uv task
@@ -142,7 +142,7 @@ void ExecuteTask(TaskBase* task, QoS qos)
             usleep(CO_CREATE_RETRY_INTERVAL);
         }
     } else {
-        // run task on thread
+    // run task on thread
 #ifdef FFRT_ASYNC_STACKTRACE
         if (isCoTask) {
             FFRTSetStackId(task->stackId);

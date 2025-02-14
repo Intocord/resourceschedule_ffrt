@@ -24,8 +24,10 @@
 #include "dfx/log/ffrt_log_api.h"
 #include "dfx/bbox/bbox.h"
 #include "tm/cpu_task.h"
+#include "tm/io_task.h"
 #include "tm/queue_task.h"
 #include "tm/scpu_task.h"
+#include "tm/task_factory.h"
 #include "../common.h"
 
 using namespace std;
@@ -62,7 +64,7 @@ HWTEST_F(CoreTest, task_ctx_success_01, TestSize.Level1)
     SCPUEUTask *task2 = new SCPUEUTask(nullptr, task1, 0, QoS());
     QoS qos = QoS(static_cast<int>(qos_inherit));
     task2->SetQos(qos);
-    EXPECT_EQ(task2->qos, static_cast<int>(qos_user_interactive));
+    EXPECT_EQ(task2->qos_, static_cast<int>(qos_user_interactive));
     delete task1;
     delete task2;
 }
@@ -340,12 +342,11 @@ void TestTaskFactory()
     EXPECT_EQ(0, ffrt::TaskFactory<ffrt::CPUEUTask>::GetUnfreedMem().size());
     EXPECT_EQ(0, ffrt::TaskFactory<ffrt::QueueTask>::GetUnfreedMem().size());
     EXPECT_EQ(0, ffrt::TaskFactory<ffrt::IOTask>::GetUnfreedMem().size());
-
 }
 }
 
 /*
-* 测试用例名称：ffrt_this_task_factory_test_01
+* 测试用例名称：ffrt_task_factory_test_01
 * 测试用例描述：测试使用SimpleAllocator时，任务能够成功申请释放
 * 预置条件    ：无
 * 操作步骤    ：分别使用TaskFactory申请一个CPUEUTask、QueueTask、IOTask的实例，初始化后调用各自的DecDeleteRef释放
@@ -411,7 +412,7 @@ HWTEST_F(CoreTest, ffrt_task_factory_test_02, TestSize.Level1)
     CustomTaskManager<ffrt::SCPUEUTask> cpu_manager;
     ffrt::TaskFactory<ffrt::CPUEUTask>::RegistCb(
         [&] () -> ffrt::CPUEUTask* { return cpu_manager.Alloc(); },
-        [&] (ffrt::CPUEUTask* task) { cpu_manager.Free(static_cast<ffrt::SCPUEUTask*>(task));},
+        [&] (ffrt::CPUEUTask* task) { cpu_manager.Free(static_cast<ffrt::SCPUEUTask*>(task)); },
         [&] () -> std::vector<void*> { return cpu_manager.GetUnfreedMem(); },
         [&] () { cpu_manager.LockMem(); },
         [&] () { cpu_manager.UnlockMem(); });
@@ -419,15 +420,15 @@ HWTEST_F(CoreTest, ffrt_task_factory_test_02, TestSize.Level1)
     CustomTaskManager<ffrt::QueueTask> queue_manager;
     ffrt::TaskFactory<ffrt::QueueTask>::RegistCb(
         [&] () -> ffrt::QueueTask* { return queue_manager.Alloc(); },
-        [&] (ffrt::QueueTask* task) { queue_manager.Free(task);},
+        [&] (ffrt::QueueTask* task) { queue_manager.Free(task); },
         [&] () -> std::vector<void*> { return queue_manager.GetUnfreedMem(); },
         [&] () { queue_manager.LockMem(); },
         [&] () { queue_manager.UnlockMem(); });
 
     CustomTaskManager<ffrt::IOTask> io_manager;
     ffrt::TaskFactory<ffrt::IOTask>::RegistCb(
-        [&] () -> ffrt::IOTask* { return io.Alloc(); },
-        [&] (ffrt::IOTask* task) { io_manager.Free(task);},
+        [&] () -> ffrt::IOTask* { return io_manager.Alloc(); },
+        [&] (ffrt::IOTask* task) { io_manager.Free(task); },
         [&] () -> std::vector<void*> { return io_manager.GetUnfreedMem(); },
         [&] () { io_manager.LockMem(); },
         [&] () { io_manager.UnlockMem(); });

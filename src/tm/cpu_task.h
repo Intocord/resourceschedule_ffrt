@@ -66,6 +66,8 @@ public:
     void** tsd = nullptr;
     bool taskLocal = false;
 
+    bool pollerEnable = false; // set true if task call ffrt_epoll_ctl
+
     void SetQos(const QoS& newQos);
     uint64_t reserved[8];
 
@@ -154,6 +156,6 @@ inline bool NeedNotifyWorker(TaskBase* task)
     return needNotify;
 }
 
-void ExecuteTask(TaskBase* task, Qos qos);
+void ExecuteTask(TaskBase* task, QoS qos);
 } /* namespace ffrt */
 #endif

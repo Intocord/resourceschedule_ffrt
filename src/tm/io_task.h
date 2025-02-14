@@ -13,8 +13,8 @@
  * limitations under the License.
  */
 
-#ifndef _IO_TASK_H
-#define _IO_TASK_H
+#ifndef _IO_TASK_H_
+#define _IO_TASK_H_
 
 #include "task_base.h"
 #include "core/task_io.h"
@@ -24,6 +24,7 @@ namespace ffrt {
 class IOTask : public TaskBase {
 public:
     IOTask(const ffrt_io_callable_t& work, const task_attr_private* attr);
+
     ffrt_io_callable_t work;
     ExecTaskStatus status = ExecTaskStatus::ET_PENDING;
 
@@ -37,5 +38,4 @@ private:
     void Execute() override;
 };
 } /* namespace ffrt */
-
 #endif 

@@ -67,7 +67,7 @@ public:
         typename TaskAllocCB<T>::Free &&free,
         typename TaskAllocCB<T>::GetUnfreedMem &&getUnfreedMem = nullptr,
         typename TaskAllocCB<T>::LockMem &&lockMem = nullptr,
-        typename TaskAllocCB<T>::UnLockMem &&unlockMem = nullptr)
+        typename TaskAllocCB<T>::UnlockMem &&unlockMem = nullptr)
     {
         Instance().alloc_ = std::move(alloc);
         Instance().free_ = std::move(free);
@@ -78,12 +78,12 @@ public:
     }
 
 private:
-    typename TaskAllocCb<T>::Free free_;
-    typename TaskAllocCb<T>::Alloc alloc_;
-    typename TaskAllocCb<T>::GetUnfreedMem getUnfreedMem_;
+    typename TaskAllocCB<T>::Free free_;
+    typename TaskAllocCB<T>::Alloc alloc_;
+    typename TaskAllocCB<T>::GetUnfreedMem getUnfreedMem_;
     TaskAllocCB<CPUEUTask>::HasBeenFreed hasBeenFreed_;
-    typename TaskAllocCb<T>::LockMem lockMem_;
-    typename TaskAllocCb<T>::UnlockMem unlockMem_;
+    typename TaskAllocCB<T>::LockMem lockMem_;
+    typename TaskAllocCB<T>::UnlockMem unlockMem_;
 };
 } // namespace ffrt
 
