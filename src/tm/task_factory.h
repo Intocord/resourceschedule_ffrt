@@ -44,7 +44,7 @@ public:
         return {};
     }
 
-    static bool HasBeenFreed(CPUEUTask *task)
+    static bool HasBeenFreed(T* task)
     {
         if (Instance().hasBeenFreed_ != nullptr) {
             return Instance().hasBeenFreed_(task);
@@ -66,6 +66,7 @@ public:
         typename TaskAllocCB<T>::Alloc &&alloc,
         typename TaskAllocCB<T>::Free &&free,
         typename TaskAllocCB<T>::GetUnfreedMem &&getUnfreedMem = nullptr,
+        typename TaskAllocCB<T>::HasBeenFreed hasBeenFreed = nullptr,
         typename TaskAllocCB<T>::LockMem &&lockMem = nullptr,
         typename TaskAllocCB<T>::UnlockMem &&unlockMem = nullptr)
     {
@@ -81,7 +82,7 @@ private:
     typename TaskAllocCB<T>::Free free_;
     typename TaskAllocCB<T>::Alloc alloc_;
     typename TaskAllocCB<T>::GetUnfreedMem getUnfreedMem_;
-    TaskAllocCB<CPUEUTask>::HasBeenFreed hasBeenFreed_;
+    typename TaskAllocCB<T>::HasBeenFreed hasBeenFreed_;
     typename TaskAllocCB<T>::LockMem lockMem_;
     typename TaskAllocCB<T>::UnlockMem unlockMem_;
 };

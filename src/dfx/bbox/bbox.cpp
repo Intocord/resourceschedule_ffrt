@@ -517,25 +517,27 @@ void DumpThreadTaskInfo(WorkerThread* thread, int qos, std::ostringstream& ss)
 
     switch (thread->curTaskType_) {
         case ffrt_normal_task: {
-            TaskFactory::LockMem();
-            if ((!TaskFactory::HasBeenFreed(t)) && (t->state != TaskState::EXITED)) {
+            TaskFactory<CPUEUTask>::LockMem();
+            auto cpuTask = reinterpret_cast<CPUEUTask*>(t);
+            if ((!TaskFactory<CPUEUTask>::HasBeenFreed(cpuTask)) && (cpuTask->state != TaskState::EXITED)) {
                 ss << "        qos " << qos << ": worker tid " << tid << " normal task is running, task id "
-                    << t->gid << " name " << t->label.c_str();
+                    << t->gid << " name " << t->GetLabel().c_str();
                 AppendTaskInfo(ss, t);
             }
-            TaskFactory::UnlockMem();
+            TaskFactory<CPUEUTask>::UnlockMem();
             ss << std::endl;
             return;
         }
         case ffrt_queue_task: {
             {
-                std::lock_guard lk(SimpleAllocator<QueueTask>::Instance()->lock);
+                TaskFactory<QueueTask>::LockMem();
                 auto queueTask = reinterpret_cast<QueueTask*>(t);
                 if ((!SimpleAllocator<QueueTask>::HasBeenFreed(queueTask)) && (!queueTask->GetFinishStatus())) {
                     ss << "        qos " << qos << ": worker tid " << tid << " queue task is running, task id "
-                        << t->gid << " name " << t->GetLabel.c_str();
+                        << t->gid << " name " << t->GetLabel().c_str();
                     AppendTaskInfo(ss, t);
                 }
+                TaskFactory<QueueTask>::UnlockMem();
             }
             ss << std::endl;
             return;

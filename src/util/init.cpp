@@ -34,9 +34,37 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+void RegistCommonTaskFactory()
+{
+    ffrt::TaskFactory<ffrt::QueueTask>::RegistCb(
+        [] () -> ffrt::QueueTask* {
+            return ffrt::SimpleAllocator<ffrt::QueueTask>::AllocMem();
+        },
+        [] (ffrt::QueueTask* task) {
+            ffrt::SimpleAllocator<ffrt::QueueTask>::FreeMem(task);
+        },
+        ffrt::SimpleAllocator<ffrt::QueueTask>::getUnfreedMem,
+        ffrt::SimpleAllocator<ffrt::QueueTask>::HasBeenFreed,
+        ffrt::SimpleAllocator<ffrt::QueueTask>::LockMem,
+        ffrt::SimpleAllocator<ffrt::QueueTask>::UnlockMem);
+
+    ffrt::TaskFactory<ffrt::IOTask>::RegistCb(
+        [] () -> ffrt::IOTask* {
+            return ffrt::SimpleAllocator<ffrt::IOTask>::AllocMem();
+        },
+        [] (ffrt::IOTask* task) {
+            ffrt::SimpleAllocator<ffrt::IOTask>::FreeMem(task);
+        },
+        ffrt::SimpleAllocator<ffrt::IOTask>::getUnfreedMem,
+        ffrt::SimpleAllocator<ffrt::IOTask>::HasBeenFreed,
+        ffrt::SimpleAllocator<ffrt::IOTask>::LockMem,
+        ffrt::SimpleAllocator<ffrt::IOTask>::UnlockMem);
+}
+
 __attribute__((constructor)) static void ffrt_init()
 {
-    ffrt::TaskFactory::RegistCb(
+    RegistCommonTaskFactory();
+    ffrt::TaskFactory<ffrt::CPUEUTask>::RegistCb(
         [] () -> ffrt::CPUEUTask* {
             return static_cast<ffrt::CPUEUTask*>(ffrt::SimpleAllocator<ffrt::SCPUEUTask>::AllocMem());
         },
@@ -65,31 +93,6 @@ __attribute__((destructor)) static void FfrtDeinit(void)
 #ifdef FFRT_ASYNC_STACKTRACE
     ffrt::CloseAsyncStackLibHandle();
 #endif
-}
-
-void RegistCommonTaskFactory()
-{
-    ffrt::TaskFactory<ffrt::QueueTask>::RegistCb(
-        [] () -> ffrt::QueueTask* {
-            return ffrt::SimpleAllocator<ffrt::QueueTask>::AllocMem();
-        },
-        [] (ffrt::QueueTask* task) {
-            ffrt::SimpleAllocator<ffrt::QueueTask>::FreeMem(task);
-        },
-        ffrt::SimpleAllocator<ffrt::QueueTask>::getUnfreedMem,
-        ffrt::SimpleAllocator<ffrt::QueueTask>::LockMem,
-        ffrt::SimpleAllocator<ffrt::QueueTask>::UnlockMem);
-
-    ffrt::TaskFactory<ffrt::IOTask>::RegistCb(
-        [] () -> ffrt::IOTask* {
-            return ffrt::SimpleAllocator<ffrt::IOTask>::AllocMem();
-        },
-        [] (ffrt::IOTask* task) {
-            ffrt::SimpleAllocator<ffrt::IOTask>::FreeMem(task);
-        },
-        ffrt::SimpleAllocator<ffrt::IOTask>::getUnfreedMem,
-        ffrt::SimpleAllocator<ffrt::IOTask>::LockMem,
-        ffrt::SimpleAllocator<ffrt::IOTask>::UnlockMem);
 }
 
 void ffrt_child_init(void)
