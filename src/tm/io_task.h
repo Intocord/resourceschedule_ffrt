@@ -1,5 +1,3 @@
-
-
 /*
  * Copyright (c) 2023 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -15,36 +13,29 @@
  * limitations under the License.
  */
 
-#ifndef UTIL_TASK_DELETER_HPP
-#define UTIL_TASK_DELETER_HPP
+#ifndef _IO_TASK_H_
+#define _IO_TASK_H_
 
-#include <atomic>
-#include "internal_inc/non_copyable.h"
-#include "sched/execute_ctx.h"
+#include "task_base.h"
+#include "core/task_io.h"
+#include "core/task_attr_private.h"
 
 namespace ffrt {
-class TaskDeleter : private NonCopyable {
+class IOTask : public TaskBase {
 public:
-    TaskDeleter() {};
-    virtual ~TaskDeleter() {}
-    virtual void FreeMem() = 0;
+    IOTask(const ffrt_io_callable_t& work, const task_attr_private* attr);
 
-    inline uint32_t IncDeleteRef()
+    ffrt_io_callable_t work;
+    ExecTaskStatus status = ExecTaskStatus::ET_PENDING;
+
+    std::string GetLabel() const override
     {
-        auto v = rc.fetch_add(1);
-        return v;
+        return "io-task";
     }
 
-    inline uint32_t DecDeleteRef()
-    {
-        auto v = rc.fetch_sub(1);
-        if (v == 1) {
-            FreeMem();
-        }
-        return v;
-    }
-    std::atomic_uint32_t rc = 1;
+private:
+    void FreeMem() override;
+    void Execute() override;
 };
-} // namespace ffrt
-
-#endif // UTIL_TASK_DELETER_HPP
+} /* namespace ffrt */
+#endif 
