@@ -16,7 +16,6 @@
 #include "tm/cpu_task.h"
 #include "tm/queue_task.h"
 #include "tm/io_task.h"
-#include "tm/xpueu_task.h"
 
 namespace ffrt {
 template <typename T>
@@ -29,5 +28,4 @@ TaskFactory<T>& TaskFactory<T>::Instance()
 template class TaskFactory<CPUEUTask>;
 template class TaskFactory<QueueTask>;
 template class TaskFactory<IOTask>;
-template class TaskFactory<XPUEUTask>;
 } // namespace ffrt
