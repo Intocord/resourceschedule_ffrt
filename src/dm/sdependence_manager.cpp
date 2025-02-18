@@ -25,6 +25,10 @@
 #include "dfx/async_stack/ffrt_async_stack.h"
 #endif
 
+// HITRACE ADD
+#include <hitrace/hitracechainc.h>
+// HITRACE ADD
+
 namespace ffrt {
 
 SDependenceManager::SDependenceManager() : criticalMutex_(Entity::Instance()->criticalMutex_)
@@ -103,6 +107,11 @@ void SDependenceManager::onSubmit(bool has_handle, ffrt_task_handle_t &handle, f
         task->stackId = FFRTCollectAsyncStack();
     }
 #endif
+
+    // HITRACE ADD
+    task->traceId = HiTraceChainGetId();
+    // HITRACE ADD
+
     QoS qos = (attr == nullptr ? QoS() : QoS(attr->qos_));
     FFRTTraceRecord::TaskSubmit<ffrt_normal_task>(qos, &(task->createTime), &(task->fromTid));
 

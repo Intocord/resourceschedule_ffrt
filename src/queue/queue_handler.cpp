@@ -25,6 +25,10 @@
 #include "eventhandler_adapter_queue.h"
 #include "sched/scheduler.h"
 
+// HITRACE ADD
+#include <hitrace/hitracechainc.h>
+// HITRACE ADD
+
 namespace {
 constexpr int PROCESS_NAME_BUFFER_LENGTH = 1024;
 constexpr uint32_t STRING_SIZE_MAX = 128;
@@ -125,6 +129,11 @@ void QueueHandler::Submit(QueueTask* task)
     }
 
     uint64_t gid = task->gid;
+
+    // HITRACE ADD
+    task->traceId = HiTraceChainGetId();
+    // HITRACE ADD
+
     FFRTTraceRecord::TaskSubmit(&(task->createTime), &(task->fromTid));
 #if (FFRT_TRACE_RECORD_LEVEL < FFRT_TRACE_RECORD_LEVEL_1)
     if (queue_->GetQueueType() == ffrt_queue_eventhandler_adapter) {

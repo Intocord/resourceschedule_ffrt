@@ -22,6 +22,10 @@
 #include "sched/execute_ctx.h"
 #include "internal_inc/non_copyable.h"
 
+// HITRACE ADD
+#include <hitrace/hitracechainc.h>
+// HITRACE ADD
+
 namespace ffrt {
 static std::atomic_uint64_t s_gid(0);
 static constexpr uint64_t cacheline_size = 64;
@@ -38,7 +42,9 @@ public:
 #ifdef FFRT_ASYNC_STACKTRACE
     uint64_t stackId = 0;
 #endif
-
+    // HITRACE ADD, TODO decouple from header? 
+    HiTraceIdStruct traceId {0};
+    // HITRACE ADD
     inline int GetQos() const
     {
         return qos_();

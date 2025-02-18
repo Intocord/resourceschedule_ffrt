@@ -45,6 +45,10 @@
 #endif
 #endif
 
+// HITRACE ADD
+#include <hitrace/hitracechainc.h>
+// HITRACE ADD
+
 using namespace ffrt;
 
 static inline void CoStackCheck(CoRoutine* co)
@@ -421,6 +425,20 @@ int CoStart(ffrt::CPUEUTask* task, CoRoutineEnv* coRoutineEnv)
 #ifdef FFRT_TASK_LOCAL_ENABLE
         SwitchTsdToTask(co->task);
 #endif
+
+        // HITRACE ADD
+        bool needClearTraceId = HiTraceChainIsValid(&(task->traceId));
+        if (needClearTraceId) {
+            HiTraceChainSetId(&(task->traceId));
+            if (!HiTraceChainIsFlagEnabled(&(task->traceId),
+                HiTraceFlag::HITRACE_FLAG_DONOT_CREATE_SPAN)) {
+                // TODO, manipulate traceId inside task struct and set it to tls
+                HiTraceIdStruct span = HiTraceChainCreateSpan();
+                HiTraceChainSetId(&span);
+            }
+        }
+        // HITRACE ADD
+
 #ifdef ASAN_MODE
     /* thread to co start */
     __sanitizer_start_switch_fiber((void **)&co->asanFakeStack, GetCoStackAddr(co), co->stkMem.size);
@@ -433,6 +451,13 @@ int CoStart(ffrt::CPUEUTask* task, CoRoutineEnv* coRoutineEnv)
         FFRT_TASK_END();
         ffrt::TaskLoadTracking::End(task); // Todo: deal with CoWait()
         CoStackCheck(co);
+
+        // HITRACE ADD
+        if (needClearTraceId) {
+            task->traceId = HiTraceChainGetId();
+            HiTraceChainClearId();
+        }
+        // HITRACE ADD
 
         // 1. coroutine task done, exit normally, need to exec next coroutine task
         if (co->isTaskDone) {
