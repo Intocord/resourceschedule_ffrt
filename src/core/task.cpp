@@ -270,9 +270,9 @@ API_ATTRIBUTE((visibility("default")))
 void *ffrt_alloc_auto_managed_function_storage_base(ffrt_function_kind_t kind)
 {
     if (kind == ffrt_function_kind_general) {
-        return ffrt::TaskFactory::Alloc()->func_storage;
+        return ffrt::TaskFactory<ffrt::CPUEUTask>::Alloc()->func_storage;
     }
-    return ffrt::SimpleAllocator<ffrt::QueueTask>::AllocMem()->func_storage;
+    return ffrt::TaskFactory<ffrt::QueueTask>::Alloc()->func_storage;
 }
 
 API_ATTRIBUTE((visibility("default")))
@@ -416,11 +416,11 @@ API_ATTRIBUTE((visibility("default")))
 int ffrt_set_cpu_worker_max_num(ffrt_qos_t qos, uint32_t num)
 {
     if (num == 0 || num > ffrt::QOS_WORKER_MAXNUM) {
-        FFRT_LOGE("qos[%d] worker num[%d] is valid.", qos, num);
+        FFRT_LOGE("qos[%d] worker num[%u] is invalid.", qos, num);
         return -1;
     }
     if (ffrt::GetFuncQosMap() == nullptr) {
-        FFRT_LOGE("FuncQosMap has not regist");
+        FFRT_LOGE("qos[%d] worker num[%u] is invalid.", qos, num);
         return -1;
     }
     ffrt::QoS _qos = ffrt::GetFuncQosMap()(qos);
@@ -485,7 +485,7 @@ int ffrt_this_task_update_qos(ffrt_qos_t qos)
     }
 
     FFRT_COND_DO_ERR((curTask->type != ffrt_normal_task), return 1, "update qos task type invalid");
-    if (_qos() == curTask->qos) {
+    if (_qos() == curTask->qos_) {
         FFRT_LOGW("the target qos is equal to current qos, no need update");
         return 0;
     }
@@ -539,7 +539,7 @@ int64_t ffrt_this_queue_get_id()
 API_ATTRIBUTE((visibility("default")))
 int ffrt_skip(ffrt_task_handle_t handle)
 {
-    FFRT_COND_DO_ERR((handle == nullptr), return ffrt_error_inval, "input ffrt task handle is invalid");
+    FFRT_COND_DO_ERR((handle == nullptr), return ffrt_error_inval, "input ffrt task handle is invalid.");
     return ffrt::FFRTFacade::GetDMInstance().onSkip(handle);
 }
 
@@ -561,7 +561,7 @@ void ffrt_executor_task_submit(ffrt_executor_task_t* task, const ffrt_task_attr_
 API_ATTRIBUTE((visibility("default")))
 void ffrt_executor_task_register_func(ffrt_executor_task_func func, ffrt_executor_task_type_t type)
 {
-    FFRT_COND_DO_ERR((func == nullptr), return, "function handler should not be empty");
+    FFRT_COND_DO_ERR((func == nullptr), return, "function handler should not be empty.");
     ffrt::FuncManager* func_mg = ffrt::FuncManager::Instance();
     func_mg->insert(type, func);
 }
@@ -653,6 +653,16 @@ uint64_t ffrt_get_cur_cached_task_id(void)
     }
 
     return gid;
+}
+
+API_ATTRIBUTE((visibility("default")))
+void ffrt_set_sched_mode(ffrt_qos_t qos, ffrt_sched_mode mode)
+{
+    if (mode == ffrt_sched_energy_saving_mode) {
+        FFRT_LOGE("Currently, the energy saving mode is unavailable.");
+        return;
+    }
+    ffrt::CPUManagerStrategy::SetSchedMode(ffrt::QoS(qos), (ffrt::sched_mode_type)mode);
 }
 
 API_ATTRIBUTE((visibility("default")))

@@ -81,7 +81,7 @@ uint8_t ffrt_epoll_get_count(ffrt_qos_t qos)
         return 0;
     }
 
-    return ffrt::FFRTFacade::GetPPInstance().GetPoller(pollerQos).GetPollCount();
+    return ffrt::FFRTFacade::GetPPInstance().GetPoller(pollerQos).GetPollCount() % UINT8_MAX;
 }
 
 API_ATTRIBUTE((visibility("default")))
@@ -93,5 +93,5 @@ uint64_t ffrt_epoll_get_wait_time(void* taskHandle)
     }
 
     auto task = reinterpret_cast<ffrt::CPUEUTask*>(taskHandle);
-    return ffrt::FFRTFacade::GetPPInstance().GetPoller(task->qos).GetTaskWaitTime(task);
+    return ffrt::FFRTFacade::GetPPInstance().GetPoller(task->qos_).GetTaskWaitTime(task);
 }

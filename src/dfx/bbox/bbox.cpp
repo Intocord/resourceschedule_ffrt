@@ -75,7 +75,7 @@ static inline void SaveCurrent()
     if (t) {
         if (t->type == ffrt_normal_task || t->type == ffrt_queue_task) {
             FFRT_BBOX_LOG("signal %s triggered: source tid %d, task id %lu, qos %d, name %s",
-                g_cur_signame, g_cur_tid, t->gid, t->qos(), t->label.c_str());
+                g_cur_signame, g_cur_tid, t->gid, t->qos_(), t->label.c_str());
         }
     }
 }
@@ -119,7 +119,7 @@ static inline void SaveWorkerStatus()
         std::shared_lock<std::shared_mutex> lck(workerGroup[i].tgMutex);
         for (auto& thread : workerGroup[i].threads) {
             SaveLocalFifoStatus(i, thread.first);
-            CPUEUTask* t = thread.first->curTask;
+            TaskBase* t = thread.first->curTask;
             if (t == nullptr) {
                 FFRT_BBOX_LOG("qos %d: worker tid %d is running nothing", i, thread.first->Id());
                 continue;
@@ -164,8 +164,8 @@ static inline void SaveKeyStatus()
 
 static inline void SaveNormalTaskStatus()
 {
-    TaskFactory::LockMem();
-    auto unfree = TaskFactory::GetUnfreedMem();
+    TaskFactory<CPUEUTask>::LockMem();
+    auto unfree = TaskFactory<CPUEUTask>::GetUnfreedMem();
     auto apply = [&](const char* tag, const std::function<bool(CPUEUTask*)>& filter) {
         std::vector<CPUEUTask*> tmp;
         for (auto task : unfree) {
@@ -182,7 +182,7 @@ static inline void SaveNormalTaskStatus()
         for (auto t : tmp) {
             if (t->type == ffrt_normal_task) {
                 FFRT_BBOX_LOG("<%zu/%lu> id %lu qos %d name %s", idx,
-                    tmp.size(), t->gid, t->qos(), t->label.c_str());
+                    tmp.size(), t->gid, t->qos_(), t->label.c_str());
                 idx++;
             }
             if (t->coRoutine && (t->coRoutine->status.load() == static_cast<int>(CoStatus::CO_NOT_FINISH))
@@ -191,7 +191,7 @@ static inline void SaveNormalTaskStatus()
                     std::string dumpInfo;
                     DumpTask(t, dumpInfo, 1);
 #else
-                CoStart(t, GetCoEnv());
+                    CoStart(t, GetCoEnv());
 #endif // FFRT_CO_BACKTRACE_OH_ENABLE
             }
         }
@@ -207,13 +207,13 @@ static inline void SaveNormalTaskStatus()
     apply("pending task", [](CPUEUTask* t) {
         return t->state == TaskState::PENDING;
     });
-    TaskFactory::UnlockMem();
+    TaskFactory<CPUEUTask>::UnlockMem();
 }
 
 static inline void SaveQueueTaskStatus()
 {
-    std::lock_guard lk(SimpleAllocator<QueueTask>::Instance()->lock);
-    auto unfreeQueueTask = SimpleAllocator<QueueTask>::getUnfreedMem();
+    TaskFactory<QueueTask>::LockMem();
+    auto unfreeQueueTask = TaskFactory<QueueTask>::GetUnfreedMem();
     auto applyqueue = [&](const char* tag, const std::function<bool(QueueTask*)>& filter) {
         std::vector<QueueTask*> tmp;
         for (auto task : unfreeQueueTask) {
@@ -244,6 +244,7 @@ static inline void SaveQueueTaskStatus()
         return (t->GetFinishStatus() == false) && t->coRoutine &&
             t->coRoutine->status.load() == static_cast<int>(CoStatus::CO_NOT_FINISH);
     });
+    TaskFactory<QueueTask>::UnlockMem();
 }
 
 static std::atomic_uint g_bbox_tid_is_dealing {0};
@@ -289,7 +290,7 @@ void RecordDebugInfo(void)
     FFRT_BBOX_LOG("<<<=== ffrt debug log start ===>>>");
 
     if ((t != nullptr) && (t->type == ffrt_normal_task || t->type == ffrt_queue_task)) {
-        FFRT_BBOX_LOG("debug log: tid %d, task id %lu, qos %d, name %s", gettid(), t->gid, t->qos(), t->label.c_str());
+        FFRT_BBOX_LOG("debug log: tid %d, task id %lu, qos %d, name %s", gettid(), t->gid, t->qos_(), t->label.c_str());
     }
     SaveKeyStatus();
     FFRT_BBOX_LOG("<<<=== ffrt debug log finish ===>>>");
@@ -479,7 +480,6 @@ std::string SaveTaskCounterInfo(void)
 
 void AppendTaskInfo(std::ostringstream& oss, TaskBase* task)
 {
-#if (FFRT_TRACE_RECORD_LEVEL >= FFRT_TRACE_RECORD_LEVEL_1)
     if (task->fromTid) {
         oss << " fromTid " << task->fromTid;
     }
@@ -489,7 +489,6 @@ void AppendTaskInfo(std::ostringstream& oss, TaskBase* task)
     if (task->executeTime) {
         oss << " executeTime " << FormatDateString(task->executeTime);
     }
-#endif
 }
 
 std::string SaveKeyInfo(void)
@@ -507,6 +506,56 @@ std::string SaveKeyInfo(void)
     return oss.str();
 }
 
+void DumpThreadTaskInfo(WorkerThread* thread, int qos, std::ostringstream& ss)
+{
+    TaskBase* t = thread->curTask;
+    pid_t tid = thread->Id();
+    if (t == nullptr) {
+        ss << "        qos " << qos << ": worker tid " << tid << " is running nothing" << std::endl;
+        return;
+    }
+
+    switch (thread->curTaskType_) {
+        case ffrt_normal_task: {
+            TaskFactory<CPUEUTask>::LockMem();
+            auto cpuTask = reinterpret_cast<CPUEUTask*>(t);
+            if ((!TaskFactory<CPUEUTask>::HasBeenFreed(cpuTask)) && (cpuTask->state != TaskState::EXITED)) {
+                ss << "        qos " << qos << ": worker tid " << tid << " normal task is running, task id "
+                    << t->gid << " name " << t->GetLabel().c_str();
+                AppendTaskInfo(ss, t);
+            }
+            TaskFactory<CPUEUTask>::UnlockMem();
+            ss << std::endl;
+            return;
+        }
+        case ffrt_queue_task: {
+            {
+                TaskFactory<QueueTask>::LockMem();
+                auto queueTask = reinterpret_cast<QueueTask*>(t);
+                if ((!SimpleAllocator<QueueTask>::HasBeenFreed(queueTask)) && (!queueTask->GetFinishStatus())) {
+                    ss << "        qos " << qos << ": worker tid " << tid << " queue task is running, task id "
+                        << t->gid << " name " << t->GetLabel().c_str();
+                    AppendTaskInfo(ss, t);
+                }
+                TaskFactory<QueueTask>::UnlockMem();
+            }
+            ss << std::endl;
+            return;
+        }
+        case ffrt_io_task: {
+            ss << "        qos " << qos << ": worker tid " << tid << " io task is running" << std::endl;
+            return;
+        }
+        case ffrt_invalid_task: {
+            return;
+        }
+        default: {
+            ss << "        qos " << qos << ": worker tid " << tid << " uv task is running" << std::endl;
+            return;
+        }
+    }
+}
+
 std::string SaveWorkerStatusInfo(void)
 {
     std::ostringstream ss;
@@ -518,28 +567,8 @@ std::string SaveWorkerStatusInfo(void)
         std::vector<int> tidArr;
         std::shared_lock<std::shared_mutex> lck(workerGroup[i].tgMutex);
         for (auto& thread : workerGroup[i].threads) {
-            CPUEUTask* t = thread.first->curTask;
             tidArr.push_back(thread.first->Id());
-            if (t == nullptr) {
-                ss << "        qos " << i << ": worker tid " << thread.first->Id()
-                   << " is running nothing" << std::endl;
-                continue;
-            }
-            if (t->type == ffrt_normal_task || t->type == ffrt_queue_task) {
-                ss << "        qos " << i << ": worker tid " << thread.first->Id()
-                    << " is running, task id " << t->gid << " name " << t->label.c_str();
-                AppendTaskInfo(ss, t);
-                ss << std::endl;
-            }
-            if (t->type != ffrt_normal_task && t->type != ffrt_queue_task && t->type != ffrt_invalid_task) {
-                ss << "        qos " << i << ": worker tid " << thread.first->Id();
-                if (t->type == ffrt_io_task) {
-                    ss << " io task is running";
-                } else {
-                    ss << " uv task is running";
-                }
-                ss << std::endl;
-            }
+            DumpThreadTaskInfo(thread.first, i, ss);
         }
         if (tidArr.size() == 0) {
             continue;
@@ -562,8 +591,8 @@ std::string SaveNormalTaskStatusInfo(void)
 {
     std::string ffrtStackInfo;
     std::ostringstream ss;
-    TaskFactory::LockMem();
-    auto unfree = TaskFactory::GetUnfreedMem();
+    TaskFactory<CPUEUTask>::LockMem();
+    auto unfree = TaskFactory<CPUEUTask>::GetUnfreedMem();
     auto apply = [&](const char* tag, const std::function<bool(CPUEUTask*)>& filter) {
         std::vector<CPUEUTask*> tmp;
         for (auto task : unfree) {
@@ -582,7 +611,7 @@ std::string SaveNormalTaskStatusInfo(void)
             ss.str("");
             if (t->type == ffrt_normal_task) {
                 ss << "        <" << idx++ << "/" << tmp.size() << ">" << "stack: task id " << t->gid << ",qos "
-                    << t->qos() << ",name " << t->label.c_str();
+                    << t->qos_() << ",name " << t->label.c_str();
                 AppendTaskInfo(ss, t);
                 ss << std::endl;
             }
@@ -608,7 +637,7 @@ std::string SaveNormalTaskStatusInfo(void)
     apply("ready task", [](CPUEUTask* t) {
         return t->state == TaskState::READY;
     });
-    TaskFactory::UnlockMem();
+    TaskFactory<CPUEUTask>::UnlockMem();
 
     return ffrtStackInfo;
 }

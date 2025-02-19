@@ -96,9 +96,6 @@ public:
     {return false;}
     virtual void WorkerRetiredSimplified(WorkerThread* thread) = 0;
     void NotifyTaskPicked(const WorkerThread* thread);
-    /* strategy options for task pick up */
-    virtual CPUEUTask* PickUpTaskFromGlobalQueue(WorkerThread* thread) = 0;
-    CPUEUTask* PickUpTaskFromLocalQueue(WorkerThread* thread);
 
     /* strategy options for worker wait action */
     virtual WorkerAction WorkerIdleAction(const WorkerThread* thread) = 0;
@@ -106,7 +103,7 @@ public:
     void WorkerSetup(WorkerThread* thread);
     PollerRet TryPoll(const WorkerThread* thread, int timeout = -1);
     unsigned int StealTaskBatch(WorkerThread* thread);
-    virtual CPUEUTask* PickUpTaskBatch(WorkerThread* thread) = 0;
+    virtual TaskBase* PickUpTaskBatch(WorkerThread* thread) = 0;
     std::atomic_uint64_t stealWorkers[QoS::MaxNum()] = {0};
     friend class CPUManagerStrategy;
 };

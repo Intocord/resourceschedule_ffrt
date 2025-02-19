@@ -52,6 +52,9 @@ PollerProxy& PollerProxy::Instance()
 int Poller::AddFdEvent(int op, uint32_t events, int fd, void* data, ffrt_poller_cb cb) noexcept
 {
     auto wakeData = std::make_unique<WakeDataWithCb>(fd, data, cb, ExecuteCtx::Cur()->task);
+    if (ExecuteCtx::Cur()->task && ExecuteCtx::Cur()->task->type == ffrt_normal_task) {
+        ExecuteCtx::Cur()->task->pollerEnable = true;
+    }
     void* ptr = static_cast<void*>(wakeData.get());
     if (ptr == nullptr || wakeData == nullptr) {
         FFRT_LOGE("Construct WakeDataWithCb instance failed! or wakeData is nullptr");
@@ -598,7 +601,6 @@ void Poller::ExecuteTimerCb(TimePoint timer) noexcept
         timerMap_.erase(iter);
         timerEmpty_.store(timerMap_.empty());
 
-        timerMutex_.unlock();
         if (data.cb != nullptr) {
             timerMutex_.unlock();
             data.cb(data.data);
@@ -756,7 +758,7 @@ ffrt_timer_query_t Poller::GetTimerStatus(int handle) noexcept
     return ffrt_timer_notfound;
 }
 
-uint8_t Poller::GetPollCount() noexcept
+uint64_t Poller::GetPollCount() noexcept
 {
     return pollerCount_;
 }

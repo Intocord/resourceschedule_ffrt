@@ -21,6 +21,7 @@
 #include "sync/sync.h"
 #include "ffrt_trace.h"
 #include "tm/cpu_task.h"
+#include "tm/task_factory.h"
 #include "dfx/perf/ffrt_perf.h"
 
 namespace ffrt {
@@ -37,7 +38,6 @@ public:
     CPUEUTask* PickNextTask()
     {
         CPUEUTask* task = que->DeQueue();
-        FFRT_PERF_TASK_NUM(qos, RQSize());
         return task;
     }
 
@@ -48,7 +48,6 @@ public:
             que->EnQueue(task);
             ret = true;
         }
-        FFRT_PERF_TASK_NUM(qos, RQSize());
         return ret;
     }
 
@@ -59,13 +58,11 @@ public:
             que->EnQueueNode(node);
             ret = true;
         }
-        FFRT_PERF_TASK_NUM(qos, RQSize());
         return ret;
     }
 
     bool RemoveNode(LinkedList* node)
     {
-        FFRT_PERF_TASK_NUM(qos, RQSize());
         bool ret = false;
         {
             que->RmQueueNode(node);
