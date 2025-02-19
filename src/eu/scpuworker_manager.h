@@ -13,21 +13,21 @@
  * limitations under the License.
  */
 
-#ifndef FFRT_SCPUWORKER_MANAGER_HPP
-#define FFRT_SCPUWORKER_MANAGER_HPP
-#include "eu/cpuworker_manager.h"
-
-namespace ffrt {
-class SCPUWorkerManager : public CPUWorkerManager {
-public:
-    SCPUWorkerManager();
-    ~SCPUWorkerManager() override;
-    WorkerAction WorkerIdleAction(const WorkerThread* thread) override;
-    void WorkerRetiredSimplified(WorkerThread* thread) override;
-    void WorkerPrepare(WorkerThread* thread) override;
-    void WakeupWorkers(const QoS& qos) override;
-private:
-    void AddDelayedTask(int qos);
-};
-} // namespace ffrt
-#endif
+ #ifndef FFRT_SCPUWORKER_MANAGER_HPP
+ #define FFRT_SCPUWORKER_MANAGER_HPP
+ #include "eu/cpuworker_manager.h"
+ 
+ namespace ffrt {
+ class SCPUWorkerManager : public CPUWorkerManager {
+ public:
+     SCPUWorkerManager();
+     ~SCPUWorkerManager() override;
+     WorkerAction WorkerIdleAction(const WorkerThread* thread) override;
+     void WorkerRetiredSimplified(WorkerThread* thread) override;
+     void WorkerPrepare(WorkerThread* thread) override;
+     void WakeupWorkers(const QoS& qos) override;
+ private:
+     void AddDelayedTask(int qos);
+ };
+ } // namespace ffrt
+ #endif

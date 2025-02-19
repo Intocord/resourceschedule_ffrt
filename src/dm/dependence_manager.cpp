@@ -21,7 +21,7 @@ DependenceManager& DependenceManager::Instance()
 {
     return SingletonRegister<DependenceManager>::Instance();
 }
-
+ 
 void DependenceManager::RegistInsCb(SingleInsCB<DependenceManager>::Instance &&cb)
 {
     SingletonRegister<DependenceManager>::RegistInsCb(std::move(cb));
