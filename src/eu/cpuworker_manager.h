@@ -80,7 +80,7 @@ public:
     void WorkerJoinTg(const QoS& qos, pid_t pid);
 
     CPUMonitor* monitor = nullptr;
-    bool tearDown = false;
+    std::atomic_bool tearDown = false;
     WorkerSleepCtl sleepCtl[QoS::MaxNum()];
     void WorkerLeaveTg(const QoS& qos, pid_t pid);
     uint8_t polling_[QoS::MaxNum()] = {0};
@@ -97,7 +97,7 @@ public:
     virtual void WorkerRetiredSimplified(WorkerThread* thread) = 0;
     void NotifyTaskPicked(const WorkerThread* thread);
     /* strategy options for task pick up */
-    CPUEUTask* PickUpTaskFromGlobalQueue(WorkerThread* thread);
+    virtual CPUEUTask* PickUpTaskFromGlobalQueue(WorkerThread* thread) = 0;
     CPUEUTask* PickUpTaskFromLocalQueue(WorkerThread* thread);
 
     /* strategy options for worker wait action */
@@ -106,7 +106,7 @@ public:
     void WorkerSetup(WorkerThread* thread);
     PollerRet TryPoll(const WorkerThread* thread, int timeout = -1);
     unsigned int StealTaskBatch(WorkerThread* thread);
-    CPUEUTask* PickUpTaskBatch(WorkerThread* thread);
+    virtual CPUEUTask* PickUpTaskBatch(WorkerThread* thread) = 0;
     std::atomic_uint64_t stealWorkers[QoS::MaxNum()] = {0};
     friend class CPUManagerStrategy;
 };

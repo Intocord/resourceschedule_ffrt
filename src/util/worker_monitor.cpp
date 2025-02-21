@@ -40,6 +40,7 @@ constexpr  unsigned int RECORD_POLLER_INFO_FREQ = 120;
 constexpr int SAMPLING_TIMES_PER_SEC = 1000 * 1000 / MONITOR_SAMPLING_CYCLE_US;
 constexpr uint64_t TIMEOUT_MEMSHRINK_CYCLE_US = 60 * 1000 * 1000;
 constexpr int RECORD_IPC_INFO_TIME_THRESHOLD = 600;
+constexpr int BACKTRACE_TASK_QOS = 7;
 constexpr char IPC_STACK_NAME[] = "libipc_common";
 constexpr char TRANSACTION_PATH[] = "/proc/transaction_proc";
 constexpr char CONF_FILEPATH[] = "/etc/ffrt/worker_monitor.conf";
@@ -51,8 +52,13 @@ namespace ffrt {
 WorkerMonitor::WorkerMonitor()
 {
     // 获取当前进程名称
-    char processName[PROCESS_NAME_BUFFER_LENGTH];
+    char processName[PROCESS_NAME_BUFFER_LENGTH] = "";
     GetProcessName(processName, PROCESS_NAME_BUFFER_LENGTH);
+    if (strlen(processName) == 0) {
+        FFRT_LOGW("Get process name failed, skip worker monitor.");
+        skipSampling_ = true;
+        return;
+    }
 
     // 从配置文件读取黑名单比对
     std::string skipProcess;
@@ -67,10 +73,39 @@ WorkerMonitor::WorkerMonitor()
     } else {
         FFRT_LOGW("worker_monitor.conf does not exist or file permission denied");
     }
+    watchdogWaitEntry_.cb = ([this](WaitEntry* we) { CheckWorkerStatus(); });
+    memReleaseWaitEntry_.cb = ([this](WaitEntry* we) {
+        std::lock_guard lock(mutex_);
+        if (skipSampling_) {
+            return;
+        }
+
+        WorkerGroupCtl* workerGroup = FFRTFacade::GetEUInstance().GetGroupCtl();
+        {
+            bool noWorkerThreads = true;
+            std::lock_guard submitTaskLock(submitTaskMutex_);
+            for (int i = 0; i < QoS::MaxNum(); i++) {
+                std::shared_lock<std::shared_mutex> lck(workerGroup[i].tgMutex);
+                if (!workerGroup[i].threads.empty()) {
+                    noWorkerThreads = false;
+                    break;
+                }
+            }
+            if (noWorkerThreads) {
+                CoRoutineReleaseMem();
+                memReleaseTaskExit_ = true;
+                return;
+            }
+        }
+
+        CoRoutineReleaseMem();
+        SubmitMemReleaseTask();
+    });
 }
 
 WorkerMonitor::~WorkerMonitor()
 {
+    FFRT_LOGW("WorkerMonitor destruction enter");
     std::lock_guard lock(mutex_);
     skipSampling_ = true;
 }
@@ -101,7 +136,6 @@ void WorkerMonitor::SubmitTask()
 void WorkerMonitor::SubmitSamplingTask()
 {
     watchdogWaitEntry_.tp = std::chrono::steady_clock::now() + std::chrono::microseconds(MONITOR_SAMPLING_CYCLE_US);
-    watchdogWaitEntry_.cb = ([this](WaitEntry* we) { CheckWorkerStatus(); });
     if (!DelayedWakeup(watchdogWaitEntry_.tp, &watchdogWaitEntry_, watchdogWaitEntry_.cb)) {
         FFRT_LOGW("Set delayed worker failed.");
     }
@@ -110,33 +144,6 @@ void WorkerMonitor::SubmitSamplingTask()
 void WorkerMonitor::SubmitMemReleaseTask()
 {
     memReleaseWaitEntry_.tp = std::chrono::steady_clock::now() + std::chrono::microseconds(TIMEOUT_MEMSHRINK_CYCLE_US);
-    memReleaseWaitEntry_.cb = ([this](WaitEntry* we) {
-        std::lock_guard lock(mutex_);
-        if (skipSampling_) {
-            return;
-        }
-
-        WorkerGroupCtl* workerGroup = FFRTFacade::GetEUInstance().GetGroupCtl();
-        {
-            bool noWorkerThreads = true;
-            std::lock_guard submitTaskLock(submitTaskMutex_);
-            for (int i = 0; i < QoS::MaxNum(); i++) {
-                std::shared_lock<std::shared_mutex> lck(workerGroup[i].tgMutex);
-                if (!workerGroup[i].threads.empty()) {
-                    noWorkerThreads = false;
-                    break;
-                }
-            }
-            if (noWorkerThreads) {
-                CoRoutineReleaseMem();
-                samplingTaskExit_ = true;
-                return;
-            }
-        }
-
-        CoRoutineReleaseMem();
-        SubmitMemReleaseTask();
-    });
     if (!DelayedWakeup(memReleaseWaitEntry_.tp, &memReleaseWaitEntry_, memReleaseWaitEntry_.cb)) {
         FFRT_LOGW("Set delayed worker failed.");
     }
@@ -189,8 +196,12 @@ void WorkerMonitor::CheckWorkerStatus()
         }
     }
 
-    for (const auto& timeoutFunction : timeoutFunctions) {
-        RecordSymbolAndBacktrace(timeoutFunction);
+    if (timeoutFunctions.size() > 0) {
+        FFRTFacade::GetDWInstance().SubmitAsyncTask([this, timeoutFunctions] {
+            for (const auto& timeoutFunction : timeoutFunctions) {
+                RecordSymbolAndBacktrace(timeoutFunction);
+            }
+        });
     }
 
     SubmitSamplingTask();
@@ -261,8 +272,6 @@ void WorkerMonitor::RecordSymbolAndBacktrace(const TimeoutFunctionInfo& timeoutF
             RecordIpcInfo(dumpInfo, timeoutFunction.workerInfo_.tid_);
         }
     }
-
-    RecordKeyInfo(dumpInfo);
 #endif
 #ifdef FFRT_SEND_EVENT
     if (timeoutFunction.executionTime_ == HISYSEVENT_TIMEOUT_SEC) {
