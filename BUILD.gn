@@ -112,6 +112,10 @@ config("ffrt_inner_config") {
     "-DTASKSTAT_LOG_ENABLE=0",
   ]
 
+  if (ffrt_enable_hitrace_chain) {
+    ffrt_inner_cflags += [ "-DENABLE_HITRACE_CHAIN" ]
+  }
+
   cflags_cc = ffrt_inner_cflags
 }
 
@@ -215,6 +219,10 @@ ohos_shared_library("libffrt") {
       "hilog:libhilog",
       "hisysevent:libhisysevent",
     ]
+
+    if (ffrt_enable_hitrace_chain) {
+      external_deps += [ "hitrace:libhitracechain" ]
+    }
 
     defines = []
 
