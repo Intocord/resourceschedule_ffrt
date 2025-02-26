@@ -446,9 +446,9 @@ int CoStart(ffrt::CPUEUTask* task, CoRoutineEnv* coRoutineEnv)
         FFRT_TASK_END();
 #ifdef ENABLE_HITRACE_CHAIN
         //task->traceId_ = HiTraceChainGetId();
-        if (task->traceId_.valid == HITRACE_ID_VALID) {
+        //if (task->traceId_.valid == HITRACE_ID_VALID) {
             HiTraceChainClearId();
-        }
+        //}
 #endif
         ffrt::TaskLoadTracking::End(task); // Todo: deal with CoWait()
         CoStackCheck(co);
