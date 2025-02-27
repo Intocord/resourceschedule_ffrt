@@ -46,6 +46,7 @@
 #endif
 
 using namespace ffrt;
+using namespace OHOS::HiviewDFX;
 
 static inline void CoStackCheck(CoRoutine* co)
 {
@@ -421,8 +422,11 @@ int CoStart(ffrt::CPUEUTask* task, CoRoutineEnv* coRoutineEnv)
         FFRTSetStackId(task->stackId);
 #endif
 #ifdef ENABLE_HITRACE_CHAIN
-        if (task->traceId_.valid == HITRACE_ID_VALID) {
-            HiTraceChainRestoreId(&task->traceId_);
+        //if (task->traceId_.valid == HITRACE_ID_VALID) {
+            //HiTraceChainRestoreId(&task->traceId_);
+        //}
+        if (task->traceId_.IsValid()) {
+            HiTraceChain::Restore(task->traceId_);
         }
 #endif
         FFRT_TASK_BEGIN(task->label, task->gid);
@@ -445,9 +449,13 @@ int CoStart(ffrt::CPUEUTask* task, CoRoutineEnv* coRoutineEnv)
 #endif
         FFRT_TASK_END();
 #ifdef ENABLE_HITRACE_CHAIN
-        task->traceId_ = HiTraceChainGetId();
-        if (task->traceId_.valid == HITRACE_ID_VALID) {
-            HiTraceChainClearId();
+        //task->traceId_ = HiTraceChainGetId();
+        //if (task->traceId_.valid == HITRACE_ID_VALID) {
+            //HiTraceChainClearId();
+        //}
+        task->traceId_ = HiTraceChain::GetId();
+        if (task->traceId_.IsValid()) {
+            HiTraceChain::ClearId();
         }
 #endif
         ffrt::TaskLoadTracking::End(task); // Todo: deal with CoWait()

@@ -21,7 +21,8 @@
 #include "qos.h"
 #include "sched/execute_ctx.h"
 #include "internal_inc/non_copyable.h"
-#include "hitrace/hitracechainc.h"
+//#include "hitrace/hitracechainc.h"
+#include "hitrace/trace.h"
 
 namespace ffrt {
 static std::atomic_uint64_t s_gid(0);
@@ -40,7 +41,8 @@ public:
     uint64_t stackId = 0;
 #endif
 #ifdef ENABLE_HITRACE_CHAIN
-    struct HiTraceIdStruct traceId_;
+    //struct HiTraceIdStruct traceId_;
+    OHOS::HiviewDFX::HiTraceId traceId_;
 #endif
 
     inline int GetQos() const

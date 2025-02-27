@@ -24,6 +24,7 @@
 #ifdef FFRT_ASYNC_STACKTRACE
 #include "dfx/async_stack/ffrt_async_stack.h"
 #endif
+using namespace OHOS::HiviewDFX;
 
 namespace ffrt {
 
@@ -97,8 +98,11 @@ void SDependenceManager::onSubmit(bool has_handle, ffrt_task_handle_t &handle, f
         new (task)SCPUEUTask(attr, parent, ++parent->childNum, QoS());
     }
 #ifdef ENABLE_HITRACE_CHAIN
-    if (HiTraceChainGetId().valid == HITRACE_ID_VALID) {
-        task->traceId_ = HiTraceChainCreateSpan();
+    //if (HiTraceChainGetId().valid == HITRACE_ID_VALID) {
+        //task->traceId_ = HiTraceChainCreateSpan();
+    //}
+    if (HiTraceChain::GetId().IsValid()) {
+        task->traceId_ = HiTraceChain::CreateSpan();
     }
 #endif
     FFRT_SUBMIT_MARKER(task->gid);
