@@ -453,7 +453,7 @@ int CoStart(ffrt::CPUEUTask* task, CoRoutineEnv* coRoutineEnv)
         //if (task->traceId_.valid == HITRACE_ID_VALID) {
             //HiTraceChainClearId();
         //}
-        task->traceId_ = HiTraceChain::GetId();
+        HiTraceChain::GetId();
         if (task->traceId_.IsValid()) {
             HiTraceChain::ClearId();
         }
