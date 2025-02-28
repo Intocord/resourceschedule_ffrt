@@ -98,11 +98,8 @@ void SDependenceManager::onSubmit(bool has_handle, ffrt_task_handle_t &handle, f
         new (task)SCPUEUTask(attr, parent, ++parent->childNum, QoS());
     }
 #ifdef ENABLE_HITRACE_CHAIN
-    //if (HiTraceChainGetId().valid == HITRACE_ID_VALID) {
-        //task->traceId_ = HiTraceChainCreateSpan();
-    //}
-    if (HiTraceChain::GetId().IsValid()) {
-        task->traceId_ = HiTraceChain::CreateSpan();
+    if (HiTraceChainGetId().valid == HITRACE_ID_VALID) {
+        task->traceId_ = HiTraceChainCreateSpan();
     }
 #endif
     FFRT_SUBMIT_MARKER(task->gid);

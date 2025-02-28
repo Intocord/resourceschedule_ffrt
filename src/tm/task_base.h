@@ -41,8 +41,7 @@ public:
     uint64_t stackId = 0;
 #endif
 #ifdef ENABLE_HITRACE_CHAIN
-    //struct HiTraceIdStruct traceId_;
-    OHOS::HiviewDFX::HiTraceId traceId_;
+    struct HiTraceIdStruct traceId_{0};
 #endif
 
     inline int GetQos() const

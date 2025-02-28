@@ -121,11 +121,8 @@ void QueueHandler::Submit(QueueTask* task)
     FFRT_COND_DO_ERR((task == nullptr), return, "input invalid, serial task is nullptr");
 
 #ifdef ENABLE_HITRACE_CHAIN
-    //if (HiTraceChainGetId().valid == HITRACE_ID_VALID) {
-        //task->traceId_ = HiTraceChainCreateSpan();
-    //}
-    if (HiTraceChain::GetId().IsValid()) {
-        task->traceId_ = HiTraceChain::CreateSpan();
+    if (HiTraceChainGetId().valid == HITRACE_ID_VALID) {
+        task->traceId_ = HiTraceChainCreateSpan();
     }
 #endif
     // if qos not specified, qos of the queue is inherited by task
