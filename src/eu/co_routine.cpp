@@ -448,7 +448,7 @@ int CoStart(ffrt::CPUEUTask* task, CoRoutineEnv* coRoutineEnv)
 #endif
         FFRT_TASK_END();
 #ifdef ENABLE_HITRACE_CHAIN
-        if (co->status.load() == static_cast<int>(CoStatus::CO_UNINITIALIZED)) {
+        if (co->status.load() != static_cast<int>(CoStatus::CO_UNINITIALIZED)) {
             task->traceId_ = HiTraceChainGetId();
             if (task->traceId_.valid == HITRACE_ID_VALID) {
                 HiTraceChainClearId();
