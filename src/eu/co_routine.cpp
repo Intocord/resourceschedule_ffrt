@@ -46,7 +46,6 @@
 #endif
 
 using namespace ffrt;
-using namespace OHOS::HiviewDFX;
 
 static inline void CoStackCheck(CoRoutine* co)
 {

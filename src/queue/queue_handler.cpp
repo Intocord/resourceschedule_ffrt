@@ -31,7 +31,6 @@ constexpr uint32_t STRING_SIZE_MAX = 128;
 constexpr uint32_t TASK_DONE_WAIT_UNIT = 10;
 constexpr uint64_t SCHED_TIME_ACC_ERROR_US = 5000; // 5ms
 }
-using namespace OHOS::HiviewDFX;
 
 namespace ffrt {
 QueueHandler::QueueHandler(const char* name, const ffrt_queue_attr_t* attr, const int type)

@@ -24,7 +24,6 @@
 #ifdef FFRT_ASYNC_STACKTRACE
 #include "dfx/async_stack/ffrt_async_stack.h"
 #endif
-using namespace OHOS::HiviewDFX;
 
 namespace ffrt {
 
