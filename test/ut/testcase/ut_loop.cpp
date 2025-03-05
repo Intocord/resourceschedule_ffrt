@@ -265,3 +265,59 @@ HWTEST_F(LoopTest, ffrt_add_and_remove_fd, TestSize.Level1)
     GlobalMockObject::verify();
 #endif
 }
+
+const int ERR_CODE_1 = 1;
+const int ERR_CODE_2 = 2;
+const int ERR_CODE_3 = 3;
+const uint32_t TASK_DELAY_TIME = 1000;
+const uint64_t SLEEP_TIME = 2000;
+
+HWTEST_F(LoopTest, ffrt_loop_0001, TestSize.Level1)
+{
+    ffrt_queue_attr_t queue_attr;
+    (void)ffrt_queue_attr_init(&queue_attr);
+    ffrt_queue_t queue_handle = ffrt_queue_create(ffrt_queue_concurrent, "test_queue", &queue_attr);
+    auto loop = ffrt_loop_create(queue_handle);
+    ffrt_task_attr_t task_attr;
+    (void)ffrt_task_attr_init(&task_attr);
+    ffrt_task_attr_set_delay(&task_attr, TASK_DELAY_TIME);
+    int result1 = 0;
+    const int loopCnt = 1000;
+    std::function<void()>&& basicFunc1 = [&result1]() { for (int i = 0; i < loopCnt; ++i) {result1 += 1;}};
+    ffrt_task_handle_t task1 = ffrt_queue_submit_h(queue_handle,
+        create_function_wrapper(basicFunc1, ffrt_function_kind_queue), &task_attr);
+    pthread_t thread;
+    pthread_create(&thread, 0, ThreadFunc, loop);
+    int result2 = 0;
+    const int addnum = 20;
+    std::function<void()>&& basicFunc2 = [&result2]() {result2 += addnum;};
+    ffrt_task_handle_t task2 = ffrt_queue_submit_h(queue_handle,
+        create_function_wrapper(basicFunc2, ffrt_function_kind_queue), nullptr);
+    ffrt_queue_wait(task1);
+    ffrt_queue_wait(task2);
+    int result = 0;
+    if (result1 != loopCnt || result2 != addnum) {
+        result = ERR_CODE_1;
+    }
+    int result3 = 0;
+    std::function<void()>&& basicFunc3 = [&result3]() {result3 += addnum;};
+    std::function<void()> &&SleepFunc = [] () { usleep(SLEEP_TIME); };
+    ffrt_task_handle_t sleepTask = ffrt_queue_submit_h(queue_handle, create_function_wrapper(SleepFunc,
+        ffrt_function_kind_queue), nullptr);
+    ffrt_task_handle_t task3 = ffrt_queue_submit_h(queue_handle, create_function_wrapper(basicFunc3,
+        ffrt_function_kind_queue), nullptr);
+    int ret = ffrt_queue_cancel(task3);
+    if (ret != 0 || result3 != 0) {
+        result = ERR_CODE_2;
+    }
+    ffrt_queue_wait(sleepTask);
+    ffrt_loop_stop(loop);
+    pthread_join(thread, nullptr);
+    int destoryRet = ffrt_loop_destroy(loop);
+    if (destoryRet != 0) {
+        result = ERR_CODE_3;
+    }
+    ffrt_queue_attr_destroy(&queue_attr);
+    ffrt_queue_destroy(queue_handle);
+    EXPECT_EQ(result, 0);
+}
