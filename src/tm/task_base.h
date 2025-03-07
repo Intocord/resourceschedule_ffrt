@@ -67,7 +67,7 @@ public:
     uint64_t stackId = 0;
 #endif
 #ifdef OHOS_STANDARD_SYSTEM
-    struct HiTraceIdStruct traceId_{0};
+    struct HiTraceIdStruct traceId_ = {};
 #endif
 
     inline int GetQos() const
