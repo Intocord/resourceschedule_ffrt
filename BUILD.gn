@@ -110,7 +110,6 @@ config("ffrt_inner_config") {
     "-DUSE_OHOS_QOS",
     "-DOHOS_STANDARD_SYSTEM",
     "-DTASKSTAT_LOG_ENABLE=0",
-    "-DENABLE_HITRACE_CHAIN",
   ]
 
   cflags_cc = ffrt_inner_cflags
@@ -224,6 +223,9 @@ ohos_shared_library("libffrt") {
       defines += [ "FFRT_ASYNC_STACKTRACE" ]
       sources += [ "src/dfx/async_stack/ffrt_async_stack.cpp" ]
     }
+
+    external_deps += [ "hitrace:libhitracechain" ]
+    defines += [ "HAVE_HITRACE_CHAIN" ]
 
     output_extension = "so"
     symlink_target_name = [ "libffrt.z.so" ]

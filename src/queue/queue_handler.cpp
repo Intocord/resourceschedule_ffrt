@@ -119,7 +119,7 @@ void QueueHandler::Submit(QueueTask* task)
     FFRT_COND_DO_ERR((queue_ == nullptr), return, "cannot submit, [queueId=%u] constructed failed", GetQueueId());
     FFRT_COND_DO_ERR((task == nullptr), return, "input invalid, serial task is nullptr");
 
-#ifdef ENABLE_HITRACE_CHAIN
+#ifdef OHOS_STANDARD_SYSTEM
     if (HiTraceChainGetId().valid == HITRACE_ID_VALID) {
         task->traceId_ = HiTraceChainCreateSpan();
     }

@@ -220,7 +220,7 @@ static inline void CoSwitch(CoCtx* from, CoCtx* to)
 
 static inline void CoExit(CoRoutine* co, bool isNormalTask)
 {
-#ifdef ENABLE_HITRACE_CHAIN
+#ifdef OHOS_STANDARD_SYSTEM
     HiTraceChainClearId();
 #endif
 #ifdef FFRT_TASK_LOCAL_ENABLE
@@ -431,7 +431,7 @@ int CoStart(ffrt::CPUEUTask* task, CoRoutineEnv* coRoutineEnv)
 #ifdef FFRT_TASK_LOCAL_ENABLE
         SwitchTsdToTask(co->task);
 #endif
-#ifdef ENABLE_HITRACE_CHAIN
+#ifdef OHOS_STANDARD_SYSTEM
         if (task->traceId_.valid == HITRACE_ID_VALID) {
             HiTraceChainRestoreId(&task->traceId_);
         }
@@ -447,7 +447,7 @@ int CoStart(ffrt::CPUEUTask* task, CoRoutineEnv* coRoutineEnv)
 		__sanitizer_finish_switch_fiber(co->asanFakeStack, (const void **)&co->asanFiberAddr, &co->asanFiberSize);
 #endif
         FFRT_TASK_END();
-#ifdef ENABLE_HITRACE_CHAIN
+#ifdef OHOS_STANDARD_SYSTEM
         if (co->status.load() != static_cast<int>(CoStatus::CO_UNINITIALIZED)) {
             task->traceId_ = HiTraceChainGetId();
             if (task->traceId_.valid == HITRACE_ID_VALID) {
