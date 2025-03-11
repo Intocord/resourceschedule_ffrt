@@ -54,12 +54,6 @@ void ffrt_submit_coroutine(void* co, ffrt_coroutine_ptr_t exec, ffrt_function_t 
     FFRT_LOGE("io function does not support delay");
 }
 
-API_ATTRIBUTE((visibility("default")))
-void* ffrt_get_current_task(void)
-{
-    return reinterpret_cast<void*>(ffrt::ExecuteCtx::Cur()->exec_task);
-}
-
 // API used to schedule stackless coroutine task
 API_ATTRIBUTE((visibility("default")))
 void ffrt_wake_coroutine(void* task)

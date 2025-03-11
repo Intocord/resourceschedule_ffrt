@@ -587,7 +587,11 @@ int ffrt_executor_task_cancel(ffrt_executor_task_t* task, const ffrt_qos_t qos)
 API_ATTRIBUTE((visibility("default")))
 void* ffrt_get_cur_task(void)
 {
-    return ffrt::ExecuteCtx::Cur()->task;
+    // Cur()->task代表normal_task和queue_task类型的任务; Cur()->exec_task代表uv_task和io_task类型的任务
+    if (ffrt::ExecuteCtx::Cur()->task != nullptr) {
+        return ffrt::ExecuteCtx::Cur()->task;
+    }
+    return reinterpret_cast<void*>(ffrt::ExecuteCtx::Cur()->exec_task);
 }
 
 API_ATTRIBUTE((visibility("default")))
