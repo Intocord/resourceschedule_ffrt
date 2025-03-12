@@ -74,10 +74,10 @@ ffrt_coroutine_ret_t stackless_coroutine(void* co)
     printf("stacklesscoroutine %d\n", stacklesscoroutine->count);
     stacklesscoroutine->count++;
     if (stacklesscoroutine->count < BLOCKED_COUNT) {
-        ffrt_wake_coroutine(ffrt_get_current_task());
+        ffrt_wake_coroutine(ffrt_get_cur_task());
         return ffrt_coroutine_pending;
     } else if (stacklesscoroutine->count == BLOCKED_COUNT) {
-        ffrt_wake_coroutine(ffrt_get_current_task());
+        ffrt_wake_coroutine(ffrt_get_cur_task());
         return ffrt_coroutine_pending;
     } else {
         return ffrt_coroutine_ready;
@@ -115,7 +115,7 @@ HWTEST_F(CoroutineTest, coroutine_submit_succ, TestSize.Level1)
 HWTEST_F(CoroutineTest, coroutine_submit_fail, TestSize.Level1)
 {
     // get_task_001
-    EXPECT_EQ(ffrt_get_current_task(), nullptr);
+    EXPECT_EQ(ffrt_get_cur_task(), nullptr);
 
     ffrt_task_attr_t attr;
     ffrt_task_attr_init(&attr);
