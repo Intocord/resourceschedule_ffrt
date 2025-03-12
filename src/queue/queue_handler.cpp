@@ -64,7 +64,7 @@ QueueHandler::QueueHandler(const char* name, const ffrt_queue_attr_t* attr, cons
         FFRT_LOGW("failed to set [queueId=%u] name due to invalid name or length.", GetQueueId());
     }
 
-    FFRTFacade::GetQMInstance().RegisterQueue(GetQueueId(), this);
+    FFRTFacade::GetQMInstance().RegisterQueue(this);
     FFRT_LOGI("construct %s succ, qos[%d]", name_.c_str(), qos_);
 }
 
@@ -213,7 +213,7 @@ int QueueHandler::Cancel(const char* name)
     int ret = queue_->Remove(name);
     if (ret <= 0) {
         FFRT_LOGD("cancel task %s failed, task may have been executed", name);
-    } else if {
+    } else {
         trafficRecord_.DoneTraffic(ret);
     }
 
@@ -300,7 +300,7 @@ void QueueHandler::Deliver()
 {
     deliverCnt_.fetch_add(1);
     {
-        std::unique_lock lock(mutex);
+        std::unique_lock lock(mutex_);
         curTask_ = queue_->GetHeadTask();
     }
     QueueTask* task = queue_->Pull();
@@ -390,14 +390,14 @@ void QueueHandler::RunTimeOutCallback(QueueTask* task)
     }
 }
 
-std::string StatusToString(coTaskStatus status) {
+std::string StatusToString(CoTaskStatus status) {
     static const std::unordered_map<CoTaskStatus, std::string> statusMap = {
         {CoTaskStatus::PENDING,    "PENDING"},
         {CoTaskStatus::ENQUEUED,    "ENQUEUED"},
         {CoTaskStatus::DEQUEUED,    "DEQUEUED"},
         {CoTaskStatus::POPED,    "POPED"},
-        {CoTaskStatus::EXECUTING, "EXECUTING"},
-        {CoTaskStatus::CANCELED,    "CANCELED"},
+        {CoTaskStatus::EXECUTING,    "EXECUTING"},
+        {CoTaskStatus::CANCELED,    "CANCELED"}
     };
 
     auto it = statusMap.find(status);
@@ -414,7 +414,7 @@ std::string QueueHandler::GetDfxInfo() const
         ss << "Current task: task name[" << curTask_->label.c_str() << "], gid=[" << curTask_->gid <<
             "], with delay of[" << curTask_->GetDelay() << "]us, qos[" << curTask_->GetQos() <<
             "], current task status[" << StatusToString(curTaskStatus) << "], start at[" <<
-            FormatDataToString(curTaskTime) << "], last status[" << StatusToString(preTaskStatus) <<
+            FormatDateToString(curTaskTime) << "], last status[" << StatusToString(preTaskStatus) <<
             "], remain t_cnt=" << queue_->GetMapSize();
     }
     return ss.str();
@@ -448,7 +448,8 @@ std::pair<uint64_t, uint64_t> QueueHandler::EvaluateTaskTimeout(uint64_t timeout
 void QueueHandler::ReportTaskTimeout(uint64_t timeoutUs, std::stringstream& ss)
 {
     ss.str("");
-    ss << GetDfxInfo() << ", timeout for[" << timeoutUs / MIN_TIEMOUT_THRESHOLD_US << "]s, reported count: " << timeoutTask_.timeoutCnt;
+    ss << GetDfxInfo() << ", timeout for[" << timeoutUs / MIN_TIMEOUT_THRESHOLD_US <<
+        "]s, reported count: " << timeoutTask_.timeoutCnt;
     FFRT_LOGE("%s", ss.str().c_str());
 #ifdef FFRT_SEND_EVENT
     if (timeoutTask_.timeoutCnt == 1) {

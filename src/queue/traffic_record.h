@@ -54,3 +54,5 @@ private:
     int recordIndex_ = 0;
 };
 } // namespace ffrt
+
+#endif // FFRT_QUEUE_TRAFFIC_RECORD_H

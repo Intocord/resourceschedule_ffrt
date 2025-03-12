@@ -24,11 +24,11 @@
 #include "util/time_format.h"
 
 namespace {
-constexpr uint32_t NOEN_TASK_ACTIVE = 0;
+constexpr uint32_t NONE_TASK_ACTIVE = 0;
 constexpr uint32_t US_PER_MS = 1000;
 constexpr uint64_t QUEUE_INFO_INITIAL_CAPACITY = 64;
 constexpr uint64_t ALLOW_ACC_ERROR_US = 10 * US_PER_MS; // 10ms
-constexpr uint64_t MIN_TIMEOUT_THRESHOLD_US = 1000 * US_PER_MS; //1s
+constexpr uint64_t MIN_TIMEOUT_THRESHOLD_US = 1000 * US_PER_MS; // 1s
 }
 
 namespace ffrt {
@@ -38,8 +38,8 @@ QueueMonitor::QueueMonitor()
     we_ = new (SimpleAllocator<WaitUntilEntry>::AllocMem()) WaitUntilEntry();
     uint64_t timeout = ffrt_task_timeout_get_threshold() * US_PER_MS;
     timeoutUs_ = timeout;
-    if (timeout < MIN_TIMEOUT_THERSHOLD_US) {
-        FFRT_LOGE("invalid watchdog timeout [%llu] us, using is instead", timeout);
+    if (timeout < MIN_TIMEOUT_THRESHOLD_US) {
+        FFRT_LOGE("invalid watchdog timeout [%llu] us, using 1s instead", timeout);
         timeoutUs_ = MIN_TIMEOUT_THRESHOLD_US;
     }
     FFRT_LOGI("QueueMonitor ctor leave, watchdog timeout of %llu us has been set", timeoutUs_);
@@ -67,8 +67,8 @@ void QueueMonitor::RegisterQueue(QueueHandler* queue)
 
 void QueueMonitor::DeregisterQueue(QueueHandler* queue)
 {
-    std::shared_lock lock(infoMutex_);
-    auto it = std::find(queuedInfo_.begin(), queuesInfo_.end(), queue);
+    std::unique_lock lock(infoMutex_);
+    auto it = std::find(queuesInfo_.begin(), queuesInfo_.end(), queue);
     if (it != queuesInfo_.end()) {
         queuesInfo_.erase(it);
     }
@@ -78,7 +78,7 @@ void QueueMonitor::UpdateQueueInfo()
 {
     std::shared_lock lock(infoMutex_);
     if (suspendAlarm_.exchange(false)) {
-        uint64_t alarmTime = static_cast<uint64_t>(std::chrono::time_point_cast<std::charono::microseconds>(
+        uint64_t alarmTime = static_cast<uint64_t>(std::chrono::time_point_cast<std::chrono::microseconds>(
             std::chrono::steady_clock::now()).time_since_epoch().count()) + timeoutUs_;
         SetAlarm(alarmTime);
     }
@@ -115,7 +115,7 @@ void QueueMonitor::CheckTimeout(uint64_t& nextTaskStart)
 {
     std::unique_lock lock(infoMutex_);
 
-    // 未来ALLOW_ACC_ERR0R_US可能超时的任务，一起上报
+    // 未来ALLOW_ACC_ERROR_US可能超时的任务，一起上报
     uint64_t now = ConvertTscToSteadyClockCount(TimeStampCntvct());
     uint64_t minStart = now - ((timeoutUs_ - ALLOW_ACC_ERROR_US));
     for (auto& queueInfo : queuesInfo_) {

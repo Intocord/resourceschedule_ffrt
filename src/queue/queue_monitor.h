@@ -47,7 +47,7 @@ private:
     WaitUntilEntry* we_ = nullptr;
     uint64_t timeoutUs_ = 0;
     bool exitMark_ = false;
-    std::stringstream timeoutNSG_;
+    std::stringstream timeoutMSG_;
     std::shared_mutex infoMutex_;
     std::atomic_bool suspendAlarm_ = {true};
     std::vector<QueueHandler*> queuesInfo_;

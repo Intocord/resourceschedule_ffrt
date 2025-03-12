@@ -49,8 +49,9 @@ inline QueueTask* ffrt_queue_submit_base(ffrt_queue_t queue, ffrt_function_heade
     handler->Submit(task);
     return task;
 }
+
 constexpr uint64_t MIN_TRAFFIC_INTERVAL_US = 1000000;
-constexpr uint64_t MAX_TRAFFIC_INTERVAL_US = 60000000;
+constexpr uint64_t MAX_TRAFFIC_INTERVAL_US = 600000000;
 constexpr uint64_t DEFAULT_TRAFFIC_INTERVAL_US = 6000000;
 } // namespace
 
@@ -112,7 +113,7 @@ void ffrt_queue_attr_set_traffic_interval(ffrt_queue_attr_t* attr, uint64_t traf
     if ((trafficInterval < MIN_TRAFFIC_INTERVAL_US || trafficInterval > MAX_TRAFFIC_INTERVAL_US) && (trafficInterval != 0)) {
         FFRT_LOGE("Invalid time interval, default of 6s is used");
         (reinterpret_cast<ffrt::queue_attr_private*>(attr))->trafficRecordInterval_ = DEFAULT_TRAFFIC_INTERVAL_US;
-    } else if {
+    } else {
         (reinterpret_cast<ffrt::queue_attr_private*>(attr))->trafficRecordInterval_ = trafficInterval;
     }
 }

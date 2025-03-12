@@ -23,8 +23,8 @@ const std::chrono::steady_clock::time_point steady_base = std::chrono::steady_cl
 const uint64_t freq = ffrt::Arm64CntFrq();
 #endif
 }
-namespace {
-uint64_t ConvertTsToSteadyClockCount(uint64_t cntCt) {
+namespace ffrt {
+uint64_t ConvertTscToSteadyClockCount(uint64_t cntCt) {
 #if defined(__aarch64__)
     const uint64_t delta_tsc = cntCt - tsc_base;
     constexpr int Ratio = 1000 * 1000;

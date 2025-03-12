@@ -21,13 +21,13 @@
 
 namespace {
 constexpr uint64_t DEFAULT_TIME_INTERVAL = 6000000;
-constexpr uint32_t REPORT_INTERVAL = 6000000; // 60s
+constexpr uint32_t REPORT_INTERVAL = 60000000; // 60s
 constexpr uint32_t MIN_OVERLOAD_INTERVAL = 15;
-constexpr uint32_t INTERVAL_RECORD_LIMIT = 16;
+constexpr uint32_t INITIAL_RECORD_LIMIT = 16;
 constexpr uint32_t MAX_RECORD_LIMIT = 128;
 }
 
-namepace ffrt {
+namespace ffrt {
 std::vector<std::pair<uint64_t, std::string>> TrafficRecord::trafficRecordInfo;
 TrafficRecord::TrafficRecord()
 {
@@ -85,7 +85,7 @@ void TrafficRecord::CalculateTraffic(QueueHandler* handler, const uint64_t& time
     if (inflows > outflows && (submitCnt_ - doneCnt_ > MIN_OVERLOAD_INTERVAL * (reportInterval / timeInterval_))
         && handler->GetTaskCnt() > MIN_OVERLOAD_INTERVAL) {
             std::stringstream ss;
-            ss << "[" << handler->GetName().c_str() << "]overload over[" << ConvertCntvcToUs(reportInterval) / 1000 <<
+            ss << "[" << handler->GetName().c_str() << "]overload over[" << ConvertCntvctToUs(reportInterval) / 1000 <<
                 "]ms, in[" << inflows << "], out[" << outflows << "], subcnt[" << submitCnt_.load() << "], doncnt[" <<
                 doneCnt_.load() << "]";
             FFRT_LOGW("%s", ss.str().c_str());
@@ -99,11 +99,11 @@ void TrafficRecord::CalculateTraffic(QueueHandler* handler, const uint64_t& time
             }
 
             if (submitCnt_ - doneCnt_ > outflows && handler->GetQueueDueCount() > outflows) {
-                if (time - lastReportTime_ > REPORTT_INTERVAL) {
+                if (time - lastReportTime_ > REPORT_INTERVAL) {
                     ReportOverload(ss);
                     lastReportTime_ = time;
                 }
-                FFRT_LOGE("Queue overload syswaring is triggerred, duecnt %lu", handler->GetQueueDueCount());
+                FFRT_LOGE("Queue overload syswarning is triggerred, duecnt %lu", handler->GetQueueDueCount());
             }
         }
 }
@@ -118,7 +118,7 @@ void TrafficRecord::DetectCountThreshold()
     }
 }
 
-void TrafficRecord::ReportOverload(std::stirngstream& ss)
+void TrafficRecord::ReportOverload(std::stringstream& ss)
 {
 #ifdef FFRT_SEND_EVENT
     std::string senarioName = "QUEUE_TASK_OVERLOAD";
@@ -132,7 +132,7 @@ std::string TrafficRecord::DumpTrafficInfo()
     if (trafficRecordInfo.size() != 0) {
         for (auto it = trafficRecordInfo.rbegin(); it != trafficRecordInfo.rend(); ++it) {
             auto& record = *it;
-            ss << "{" << FormatDateToString(record.first) << ", " << record.second << "}\n";
+            ss << "{" << FormatDateToString(record.first) << ", " << record.second << "} \n";
         }
     } else {
         ss << "Queue Traffic Record Empty";

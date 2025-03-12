@@ -18,7 +18,8 @@
 #include <chrono>
 #include <string>
 #include <securec.h>
-#include "dfx/log.ffrt_log.api.h"
+#include "dfx/log/ffrt_log_api.h"
+
 namespace ffrt {
 typedef enum {
     millisecond,
@@ -102,7 +103,7 @@ static std::string FormatDateString4CntCt(uint64_t cntCtTimeStamp, time_unit_t t
     return FormatDateString4SystemClock(globalTp + us, timeUnit);
 }
 
-static inline std::string FormatDataToString(uint64_t timeStamp)
+static inline std::string FormatDateToString(uint64_t timeStamp)
 {
 #if defined(__aarch64__)
     return FormatDateString4CntCt(timeStamp, microsecond);
@@ -117,13 +118,26 @@ static inline uint64_t TimeStampCntvct(void)
     // 在arm环境下获取当前的CPU cycle数的时间戳，单位纳秒颗粒度
     return Arm64CntCt();
 #else
-     // 在arm环境下获取std的时间戳，单位微秒
-     return static_cast<uint64_t>(std::chrono::timeout_point_cast<std::chrono::microseconds>(
+    // 在非arm环境下获取std的时间戳，单位微秒
+     return static_cast<uint64_t>(std::chrono::time_point_cast<std::chrono::microseconds>(
         std::chrono::steady_clock::now()).time_since_epoch().count());
 #endif
 }
 
 static inline uint64_t ConvertCntvctToUs(uint64_t cntCt)
+{
+    // 将获取到的CPU cycle数转成微秒数
+#if defined(__aarch64__)
+    uint64_t freq = Arm64CntFrq();
+    constexpr int Ratio = 1000 * 1000;
+
+    return static_cast<uint64_t>((cntCt * Ratio) / freq);
+#else
+    return cntCt;
+#endif
+}
+
+static inline uint64_t ConvertUsToCntvct(uint64_t time)
 {
     // 将微秒数转成CPU cycle数
 #if defined(__aarch64__)
@@ -136,6 +150,6 @@ static inline uint64_t ConvertCntvctToUs(uint64_t cntCt)
 #endif
 }
 
-uint64_t ConvertTsToSteadyClockCount(uint64_t cntCt);
+uint64_t ConvertTscToSteadyClockCount(uint64_t cntCt);
 }
 #endif // UTIL_TIME_FORAMT_H
