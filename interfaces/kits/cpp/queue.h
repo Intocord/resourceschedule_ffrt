@@ -94,6 +94,19 @@ public:
         return ffrt_queue_attr_get_callback(this);
     }
 
+    // set traffic record interval of queue
+    inline queue_attr& traffic_interval(uint64_t traffic_interval_us)
+    {
+        ffrt_queue_attr_set_traffic_interval(this, traffic_interval_us);
+        return *this;
+    }
+
+    // get traffic record interval of queue
+    inline uint64_t traffic_interval() const
+    {
+        return ffrt_queue_attr_get_traffic_interval(this);
+    }
+
     // set max concurrency of queue
     inline queue_attr& max_concurrency(const int max_concurrency)
     {
