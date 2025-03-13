@@ -110,7 +110,8 @@ API_ATTRIBUTE((visibility("default")))
 void ffrt_queue_attr_set_traffic_interval(ffrt_queue_attr_t* attr, uint64_t trafficInterval)
 {
     FFRT_COND_DO_ERR((attr == nullptr), return, "input invalid, attr == nullptr");
-    if ((trafficInterval < MIN_TRAFFIC_INTERVAL_US || trafficInterval > MAX_TRAFFIC_INTERVAL_US) && (trafficInterval != 0)) {
+    if ((trafficInterval < MIN_TRAFFIC_INTERVAL_US || trafficInterval >
+        MAX_TRAFFIC_INTERVAL_US) && (trafficInterval != 0)) {
         FFRT_LOGE("Invalid time interval, default of 6s is used");
         (reinterpret_cast<ffrt::queue_attr_private*>(attr))->trafficRecordInterval_ = DEFAULT_TRAFFIC_INTERVAL_US;
     } else {

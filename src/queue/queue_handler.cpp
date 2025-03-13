@@ -269,7 +269,6 @@ void QueueHandler::Dispatch(QueueTask* inTask)
         task->SetStatus(CoTaskStatus::EXECUTING);
 
         f->exec(f);
-        curTask_ = nullptr;
         if (task->createTime != 0) {
             FFRTTraceRecord::TaskDone<ffrt_queue_task>(task->GetQos(), task);
         }
@@ -292,6 +291,7 @@ void QueueHandler::Dispatch(QueueTask* inTask)
             }
         }
         std::unique_lock lock(mutex_);
+        curTask_ = nullptr;
         task->DecDeleteRef();
     }
 }
@@ -390,7 +390,8 @@ void QueueHandler::RunTimeOutCallback(QueueTask* task)
     }
 }
 
-std::string StatusToString(CoTaskStatus status) {
+std::string StatusToString(CoTaskStatus status)
+{
     static const std::unordered_map<CoTaskStatus, std::string> statusMap = {
         {CoTaskStatus::PENDING,    "PENDING"},
         {CoTaskStatus::ENQUEUED,    "ENQUEUED"},
@@ -420,14 +421,14 @@ std::string QueueHandler::GetDfxInfo() const
     return ss.str();
 }
 
-std::pair<uint64_t, uint64_t> QueueHandler::EvaluateTaskTimeout(uint64_t timeoutThreshold, uint64_t timeoutUs, std::stringstream& ss)
+std::pair<uint64_t, uint64_t> QueueHandler::EvaluateTaskTimeout(uint64_t timeoutThreshold,
+    uint64_t timeoutUs, std::stringstream& ss)
 {
     std::unique_lock lock(mutex_);
     if (curTask_ == nullptr) {
         return std::make_pair(INVALID_GID, UINT64_MAX);
     }
     uint64_t curTaskTime = ConvertTscToSteadyClockCount(curTask_->statusTime);
-
     if (curTaskTime == 0 || CheckDelayStatus()) {
         return std::make_pair(INVALID_GID, UINT64_MAX);
     }
@@ -608,4 +609,4 @@ void QueueHandler::ReportTimeout(const std::vector<uint64_t>& timeoutTaskId)
         });
     }
 }
-} //namespace ffrt
+} // namespace ffrt

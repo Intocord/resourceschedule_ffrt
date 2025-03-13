@@ -45,7 +45,8 @@ public:
     void Submit(QueueTask* task);
     void TransferTask(QueueTask* task);
     std::string GetDfxInfo() const;
-    std::pair<uint64_t, uint64_t> EvaluateTaskTimeout(uint64_t timeoutThreshold, uint64_t timeoutUs, std::stringstream& ss);
+    std::pair<uint64_t, uint64_t> EvaluateTaskTimeout(uint64_t timeoutThreshold,
+        uint64_t timeoutUs, std::stringstream& ss);
 
     bool SetLoop(Loop* loop);
     bool ClearLoop();

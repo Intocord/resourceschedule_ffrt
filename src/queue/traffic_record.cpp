@@ -25,6 +25,7 @@ constexpr uint32_t REPORT_INTERVAL = 60000000; // 60s
 constexpr uint32_t MIN_OVERLOAD_INTERVAL = 15;
 constexpr uint32_t INITIAL_RECORD_LIMIT = 16;
 constexpr uint32_t MAX_RECORD_LIMIT = 128;
+constexpr uint32_t US_TO_MS = 1000;
 }
 
 namespace ffrt {
@@ -85,7 +86,8 @@ void TrafficRecord::CalculateTraffic(QueueHandler* handler, const uint64_t& time
     if (inflows > outflows && (submitCnt_ - doneCnt_ > MIN_OVERLOAD_INTERVAL * (reportInterval / timeInterval_))
         && handler->GetTaskCnt() > MIN_OVERLOAD_INTERVAL) {
             std::stringstream ss;
-            ss << "[" << handler->GetName().c_str() << "]overload over[" << ConvertCntvctToUs(reportInterval) / 1000 <<
+            ss << "[" << handler->GetName().c_str() << "]overload over[" <<
+                ConvertCntvctToUs(reportInterval) / US_TO_MS <<
                 "]ms, in[" << inflows << "], out[" << outflows << "], subcnt[" << submitCnt_.load() << "], doncnt[" <<
                 doneCnt_.load() << "]";
             FFRT_LOGW("%s", ss.str().c_str());

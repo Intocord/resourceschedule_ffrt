@@ -119,7 +119,8 @@ void QueueMonitor::CheckTimeout(uint64_t& nextTaskStart)
     uint64_t now = ConvertTscToSteadyClockCount(TimeStampCntvct());
     uint64_t minStart = now - ((timeoutUs_ - ALLOW_ACC_ERROR_US));
     for (auto& queueInfo : queuesInfo_) {
-        std::pair<uint64_t, uint64_t> curTaskTimeStamp = queueInfo->EvaluateTaskTimeout(minStart, timeoutUs_, timeoutMSG_);
+        std::pair<uint64_t, uint64_t> curTaskTimeStamp = queueInfo->EvaluateTaskTimeout(minStart,
+            timeoutUs_, timeoutMSG_);
         if (curTaskTimeStamp.second < UINT64_MAX && curTaskTimeStamp.first != 0) {
             ReportEventTimeout(curTaskTimeStamp.first, timeoutMSG_);
         }

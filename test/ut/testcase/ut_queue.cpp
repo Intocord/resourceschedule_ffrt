@@ -808,7 +808,8 @@ HWTEST_F(QueueTest, ffrt_queue_recordtraffic_normal_corner, TestSize.Level1)
     usleep(1000000);
     ffrt_queue_submit(queue_handle, create_function_wrapper(firstFunc, ffrt_function_kind_queue), &task_attr);
     for (int i = 0; i < 19; i++) {
-        handle = ffrt_queue_submit_h(queue_handle, create_function_wrapper(fastFunc, ffrt_function_kind_queue), &task_attr);
+        handle = ffrt_queue_submit_h(queue_handle, create_function_wrapper(fastFunc,
+            ffrt_function_kind_queue), &task_attr);
     }
     ffrt_queue_wait(handle);
 
@@ -852,7 +853,8 @@ HWTEST_F(QueueTest, ffrt_queue_recordtraffic_delay_trigger, TestSize.Level1)
         ffrt_queue_submit(queue_handle, create_function_wrapper(fastFunc, ffrt_function_kind_queue), &task_attr);
     }
     usleep(1000000);
-    handle = ffrt_queue_submit_h(queue_handle, create_function_wrapper(fastFunc, ffrt_function_kind_queue), &task_attr1);
+    handle = ffrt_queue_submit_h(queue_handle, create_function_wrapper(fastFunc,
+        ffrt_function_kind_queue), &task_attr1);
     ffrt_queue_wait(handle);
     EXPECT_EQ(result, 2);
     ffrt_queue_attr_destroy(&queue_attr);
@@ -869,7 +871,6 @@ void MyCallback(uint64_t id, const char* message, uint32_t length)
  * 测试用例描述 : 串行队列QueueMonitor检测到任务调度超时
  * 操作步骤     : 1、创建队列
  *               2、提交多个任务占满worker，使得新串行任务等待调度
- *               3、提交堆积任务
  * 预期结果    : 成功触发任务调度超时告警
  */
 HWTEST_F(QueueTest, ffrt_queue_monitor_schedule_timeout111, TestSize.Level1)
