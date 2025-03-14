@@ -47,12 +47,6 @@ typedef enum {
     ffrt_stack_protect_strong
 } ffrt_stack_protect_t;
 
-typedef enum {
-    ffrt_thread_attr_storage_size = 64,
-    /* rwlock storage size. */
-    ffrt_rwlock_storage_size = 64,
-} ffrt_inner_storage_size_t;
-
 typedef struct {
     uint32_t storage[(ffrt_thread_attr_storage_size + sizeof(uint32_t) - 1) / sizeof(uint32_t)];
 } ffrt_thread_attr_t;
@@ -66,10 +60,6 @@ typedef struct {
     int vip_prio;
     char cpumap[MAX_CPUMAP_LENGTH];
 } ffrt_os_sched_attr;
-
-typedef struct {
-    long storage;
-} ffrt_rwlockattr_t;
 
 typedef void* ffrt_thread_t;
 
@@ -111,10 +101,6 @@ typedef enum {
     ffrt_timer_not_executed = 0,
     ffrt_timer_executed = 1,
 } ffrt_timer_query_t;
-
-typedef struct {
-    uint32_t storage[(ffrt_rwlock_storage_size + sizeof(uint32_t) - 1) / sizeof(uint32_t)];
-} ffrt_rwlock_t;
 
 typedef enum {
     ffrt_sched_default_mode = 0,
