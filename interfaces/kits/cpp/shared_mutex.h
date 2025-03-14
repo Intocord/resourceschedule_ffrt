@@ -18,6 +18,8 @@
  *
  * @brief Declares the shared_mutex interfaces in C++.
  *
+ * @library libffrt.z.so
+ * @kit FunctionFlowRuntimeKit
  * @version 1.0
  */
 
