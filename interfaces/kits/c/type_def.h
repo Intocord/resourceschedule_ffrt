@@ -124,6 +124,8 @@ typedef enum {
     ffrt_cond_storage_size = 64,
     /** Queue storage size. */
     ffrt_queue_attr_storage_size = 128,
+    /* rwlock storage size. */
+    ffrt_rwlock_storage_size = 64;
 } ffrt_storage_size_t;
 
 /**
@@ -238,6 +240,14 @@ typedef struct {
  */
 typedef struct {
     /** A long integer used to store the mutex attribute. */
+    long storage;
+}ffrt_rwlockattr_t;
+
+typedef struct {
+    uint32_t storage[(ffrt_rwlock_storage_size + sizeof(uint32_t) - 1) / sizeof(uint32_t)];
+} ffrt_rwlock_t;
+
+typedef struct {
     long storage;
 } ffrt_mutexattr_t;
 

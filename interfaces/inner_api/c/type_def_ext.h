@@ -49,8 +49,6 @@ typedef enum {
 
 typedef enum {
     ffrt_thread_attr_storage_size = 64,
-    /* rwlock storage size. */
-    ffrt_rwlock_storage_size = 64,
 } ffrt_inner_storage_size_t;
 
 typedef struct {
@@ -66,10 +64,6 @@ typedef struct {
     int vip_prio;
     char cpumap[MAX_CPUMAP_LENGTH];
 } ffrt_os_sched_attr;
-
-typedef struct {
-    long storage;
-} ffrt_rwlockattr_t;
 
 typedef void* ffrt_thread_t;
 
