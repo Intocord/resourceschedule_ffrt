@@ -124,6 +124,8 @@ typedef enum {
     ffrt_cond_storage_size = 64,
     /** Queue storage size. */
     ffrt_queue_attr_storage_size = 128,
+    /** Ffrt rwlock storage size. */
+    ffrt_rwlock_storage_size = 64,
 } ffrt_storage_size_t;
 
 /**
@@ -278,30 +280,14 @@ typedef struct {
     uint32_t storage[(ffrt_cond_storage_size + sizeof(uint32_t) - 1) / sizeof(uint32_t)];
 } ffrt_cond_t;
 
-/**
- * @brief Defines ffrt thread attribute and rwlock storage size.
- *
- * Describes the value of ffrt thread attribute storage size is 64 ;
- * the value of ffrt rwlock storage size is 64.
- *
- * @since 15
- */
-typedef enum {
-	/** ffrt thread attribute storage size. */
-    ffrt_thread_attr_storage_size = 64,
-    /** ffrt rwlock storage size. */
-    ffrt_rwlock_storage_size = 64,
-} ffrt_inner_storage_size_t;
 
 /**
  * @brief Defines ffrt rwlock attribute storage.
  *
- * Describes ffrt rwlock attribute storage;
- *
  * @since 15
  */
 typedef struct {
-    /** ffrt rwlock attribute. */
+    /** Ffrt rwlock attribute. */
     long storage;
 } ffrt_rwlockattr_t;
 
@@ -309,12 +295,11 @@ typedef struct {
 /**
  * @brief Defines ffrt rwlock array.
  *
- * Describes array of ffrt rwlock;
  *
  * @since 15
  */
 typedef struct {
-    /** ffrt rwlock storage array. */
+    /** Ffrt rwlock storage array. */
     uint32_t storage[(ffrt_rwlock_storage_size + sizeof(uint32_t) - 1) / sizeof(uint32_t)];
 } ffrt_rwlock_t;
 
