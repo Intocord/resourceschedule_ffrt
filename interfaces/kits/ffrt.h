@@ -20,6 +20,7 @@
 #include "cpp/condition_variable.h"
 #include "cpp/sleep.h"
 #include "cpp/queue.h"
+#include "cpp/shared_mutex.h"
 #include "c/timer.h"
 #else
 #include "c/task.h"
@@ -29,5 +30,6 @@
 #include "c/queue.h"
 #include "c/timer.h"
 #include "c/loop.h"
+#include "c/shared_mutex.h"
 #endif
 #endif
