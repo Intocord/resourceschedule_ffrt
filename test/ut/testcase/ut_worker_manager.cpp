@@ -24,18 +24,29 @@
 #define protected public
 #include "eu/worker_manager.h"
 #include "eu/scpuworker_manager.h"
+#include "eu/scpu_monitor.h"
 #include "sched/task_scheduler.h"
 #include "tm/scpu_task.h"
 #include "sched/scheduler.h"
 #undef private
 #undef protected
 #include "../common.h"
+#include "cpp/ffrt_dynamic_graph.h"
+#include "c/ffrt_dynamic_graph.h"
 
 using namespace testing;
 #ifdef HWTEST_TESTING_EXT_ENABLE
 using namespace testing::ext;
 #endif
 using namespace ffrt;
+
+namespace {
+// 返回当前环境是软化还是硬化
+bool CheckSoftwareEnv()
+{
+    return (ffrt_hcs_get_capability(FFRT_HW_DYNAMIC_XPU_NORMAL) == 0) ? true : false;
+}
+}
 
 class WorkerManagerTest : public testing::Test {
 protected:
@@ -153,7 +164,7 @@ HWTEST_F(WorkerManagerTest, CPUMonitorHandleTaskNotifyUltraConservativeTest, Tes
         },
         std::bind(&GetTaskCountStub, std::placeholders::_1),
         std::bind(&SCPUWorkerManager::GetWorkerCount, manager, std::placeholders::_1),
-        CPUMonitor::HandleTaskNotifyUltraConservative,
+        SCPUMonitor::HandleTaskNotifyUltraConservative,
     };
     manager->monitor->ops = std::move(monitorOps);
     WorkerCtrl& workerCtrl = manager->monitor->ctrlQueue[2];
@@ -180,7 +191,7 @@ HWTEST_F(WorkerManagerTest, CPUMonitorHandleTaskNotifyConservativeTest, TestSize
         },
         std::bind(&GetTaskCountStub, std::placeholders::_1),
         std::bind(&SCPUWorkerManager::GetWorkerCount, manager, std::placeholders::_1),
-        CPUMonitor::HandleTaskNotifyConservative,
+        SCPUMonitor::HandleTaskNotifyConservative,
     };
     manager->monitor->ops = std::move(monitorOps);
     WorkerCtrl& workerCtrl = manager->monitor->ctrlQueue[2];
@@ -207,7 +218,7 @@ HWTEST_F(WorkerManagerTest, CPUMonitorHandleTaskNotifyConservativeTest2, TestSiz
         },
         std::bind(&GetTaskCountStub, std::placeholders::_1),
         std::bind(&SCPUWorkerManager::GetWorkerCount, manager, std::placeholders::_1),
-        std::bind(&CPUMonitor::HandleTaskNotifyConservative,
+        std::bind(&SCPUMonitor::HandleTaskNotifyConservative,
             std::placeholders::_1, std::placeholders::_2, TaskNotifyType::TASK_PICKED),
     };
     manager->monitor->ops = std::move(monitorOps);
@@ -224,6 +235,10 @@ HWTEST_F(WorkerManagerTest, CPUMonitorHandleTaskNotifyConservativeTest2, TestSiz
 
 HWTEST_F(WorkerManagerTest, PickUpTaskBatch, TestSize.Level1)
 {
+    if (!CheckSoftwareEnv()) {
+        return;
+    }
+
     CPUWorkerManager* manager = new SCPUWorkerManager();
     CPUManagerStrategy* strategy = new CPUManagerStrategy();
     SCPUEUTask* task1 = new SCPUEUTask(nullptr, nullptr, 0, QoS(qos(0)));

@@ -19,7 +19,6 @@
 #include <vector>
 #include <string>
 #include <utility>
-
 #include "internal_inc/types.h"
 #include "tm/scpu_task.h"
 namespace ffrt {

@@ -64,13 +64,15 @@ static std::string FormatDateString4SystemClock(const std::chrono::system_clock:
 
 static std::string FormatDateString4SteadyClock(uint64_t steadyClockTimeStamp, time_unit_t timeUnit = millisecond)
 {
-    uint64_t referenceTimeStamp = std::chrono::duration_cast<std::chrono::microseconds>(
+    auto referenceTimeStamp = std::chrono::duration_cast<std::chrono::microseconds>(
         std::chrono::steady_clock::now().time_since_epoch()).count();
     auto referenceTp = std::chrono::system_clock::now();
 
-    std::chrono::microseconds us((int64_t)(steadyClockTimeStamp - referenceTimeStamp));
+    std::chrono::microseconds us(static_cast<int64_t>(steadyClockTimeStamp - referenceTimeStamp));
     return FormatDateString4SystemClock(referenceTp + us, timeUnit);
 }
+
+#if defined(__aarch64__)
 
 static inline uint64_t Arm64CntFrq(void)
 {
@@ -90,14 +92,15 @@ static std::string FormatDateString4CntCt(uint64_t cntCtTimeStamp, time_unit_t t
 {
     constexpr int Ratio = 1000 * 1000;
 
-    int64_t referenceFreq = Arm64CntFrq();
+    auto referenceFreq = Arm64CntFrq();
     if (referenceFreq == 0) {
         return "";
     }
     uint64_t referenceCntCt = Arm64CntCt();
     auto globalTp = std::chrono::system_clock::now();
-    std::chrono::microseconds us((int64_t)(cntCtTimeStamp - referenceCntCt) * Ratio / referenceFreq);
+    std::chrono::microseconds us(static_cast<int64_t>(cntCtTimeStamp - referenceCntCt) * Ratio / referenceFreq);
     return FormatDateString4SystemClock(globalTp + us, timeUnit);
 }
+#endif //  __aarch64__
 }
 #endif // UTIL_TIME_FORAMT_H

@@ -38,7 +38,6 @@ const int FAKE_WAKE_UP_ERROR = 4;
 const int WAIT_EVENT_SIZE = 5;
 const int64_t EXECUTION_TIMEOUT_MILISECONDS = 500;
 const int DUMP_MAP_MAX_COUNT = 3;
-constexpr int PROCESS_NAME_BUFFER_LENGTH = 1024;
 constexpr int ASYNC_TASK_SLEEP_MS = 1;
 }
 
@@ -68,9 +67,7 @@ bool DelayedWorker::IsDelayerWorkerThread()
 bool IsDelayedWorkerPreserved()
 {
     std::unordered_set<std::string> whitelist = { "foundation", "com.ohos.sceneboard" };
-    char processName[PROCESS_NAME_BUFFER_LENGTH];
-    GetProcessName(processName, PROCESS_NAME_BUFFER_LENGTH);
-    if (whitelist.find(processName) != whitelist.end()) {
+    if (whitelist.find(GetCurrentProcessName()) != whitelist.end()) {
         return true;
     }
 
@@ -143,7 +140,7 @@ void DelayedWorker::ThreadInit()
                     FFRT_LOGE("timerfd_settime error,ns=%lu,ret= %d.", ns, ret);
                 }
             } else if ((result == 1) && (!preserved)) {
-                if (++noTaskDelayCount_ > 1) {
+                if (++noTaskDelayCount_ > 1 && ffrt::FFRTFacade::GetEUInstance().GetWorkerNum() == 0) {
                     exited_ = true;
                     FFRT_LOGW("delayedWorker exit");
                     break;
@@ -161,7 +158,6 @@ void DelayedWorker::ThreadInit()
             if (nfds == 0) {
                 DumpMap();
             }
-            FFRT_TRACE_END();
 
             if (nfds < 0) {
                 if (errno != FAKE_WAKE_UP_ERROR) {
@@ -261,7 +257,7 @@ int DelayedWorker::HandleWork()
                 DelayedWork w = cur->second;
                 map.erase(cur);
                 lock.unlock();
-                std::function<void(WaitEntry*)> workCb(move(*w.cb));
+                std::function<void(WaitEntry*)> workCb = *w.cb;
                 (workCb)(w.we);
                 lock.lock();
                 FFRT_COND_DO_ERR(toExit, return -1, "HandleWork exit, map size:%d", map.size());
@@ -340,7 +336,6 @@ void DelayedWorker::SubmitAsyncTask(std::function<void()>&& func)
 
         func();
         asyncTaskCnt_.fetch_sub(1);
-        }, {}, {this},
-            ffrt::task_attr().qos(qos_background));
+        }, {}, {this}, ffrt::task_attr().qos(qos_background));
 }
 } // namespace ffrt

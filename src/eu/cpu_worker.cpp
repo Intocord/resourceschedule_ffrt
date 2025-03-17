@@ -23,7 +23,6 @@
 #include "dm/dependence_manager.h"
 #include "dfx/perf/ffrt_perf.h"
 #include "sync/poller.h"
-#include "util/spmc_queue.h"
 #include "util/ffrt_facade.h"
 #include "tm/cpu_task.h"
 #include "tm/queue_task.h"
@@ -189,13 +188,13 @@ void CPUWorker::WorkerLooperDefault(CPUWorker* worker)
         }
 
 run_task:
-    RunTaskLifo(local_task, worker);
-    continue;
+        RunTaskLifo(local_task, worker);
+        continue;
 
 poll_once:
-    if (TryPoll(worker, 0) != PollerRet::RET_NULL) {
-        continue;
-    }
+        if (TryPoll(worker, 0) != PollerRet::RET_NULL) {
+            continue;
+        }
 
 #ifdef FFRT_LOCAL_QUEUE_ENABLE
         // pick up tasks from global queue

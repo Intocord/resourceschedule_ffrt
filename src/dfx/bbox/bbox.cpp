@@ -190,6 +190,9 @@ static inline void SaveNormalTaskStatus()
 #ifdef FFRT_CO_BACKTRACE_OH_ENABLE
                     std::string dumpInfo;
                     DumpTask(t, dumpInfo, 1);
+                    if (!dumpInfo.empty()) {
+                        FFRT_BBOX_LOG("%s", dumpInfo.c_str());
+                    }
 #else
                     CoStart(t, GetCoEnv());
 #endif // FFRT_CO_BACKTRACE_OH_ENABLE
@@ -521,7 +524,7 @@ void DumpThreadTaskInfo(WorkerThread* thread, int qos, std::ostringstream& ss)
             auto cpuTask = reinterpret_cast<CPUEUTask*>(t);
             if ((!TaskFactory<CPUEUTask>::HasBeenFreed(cpuTask)) && (cpuTask->state != TaskState::EXITED)) {
                 ss << "        qos " << qos << ": worker tid " << tid << " normal task is running, task id "
-                    << t->gid << " name " << t->GetLabel().c_str();
+                   << t->gid << " name " << t->GetLabel().c_str();
                 AppendTaskInfo(ss, t);
             }
             TaskFactory<CPUEUTask>::UnlockMem();
@@ -534,7 +537,7 @@ void DumpThreadTaskInfo(WorkerThread* thread, int qos, std::ostringstream& ss)
                 auto queueTask = reinterpret_cast<QueueTask*>(t);
                 if ((!SimpleAllocator<QueueTask>::HasBeenFreed(queueTask)) && (!queueTask->GetFinishStatus())) {
                     ss << "        qos " << qos << ": worker tid " << tid << " queue task is running, task id "
-                        << t->gid << " name " << t->GetLabel().c_str();
+                       << t->gid << " name " << t->GetLabel().c_str();
                     AppendTaskInfo(ss, t);
                 }
                 TaskFactory<QueueTask>::UnlockMem();
