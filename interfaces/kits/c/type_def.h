@@ -125,6 +125,7 @@ typedef enum {
     /** Queue storage size. */
     ffrt_queue_attr_storage_size = 128,
     /* Rwlock storage size.
+	 *
 	 * @since 15
 	 */
     ffrt_rwlock_storage_size = 64,
