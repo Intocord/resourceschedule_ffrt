@@ -1603,22 +1603,42 @@ void ffrt_c_mutex_test()
 }
 ```
 
-### ffrt_rwlockattr_t
+### ffrt_rwlock_t
+
+- FFRT提供的类似std::shared_mutex的实现。
 
 #### 声明
 
 ```c
+typedef enum {
+    ffrt_error = -1,
+    ffrt_success = 0,
+    ffrt_error_nomem = ENOMEM,
+    ffrt_error_timedout = ETIMEDOUT,
+    ffrt_error_busy = EBUSY,
+    ffrt_error_inval = EINVAL
+} ffrt_error_t;
 
-struct ffrt_rwlock_t;
+typedef struct {
+    uint32_t storage[(ffrt_rwlock_storage_size + sizeof(uint32_t) - 1) / sizeof(uint32_t)];
+} ffrt_rwlock_t;
 
-struct ffrt_rwlockattr_t;
+typedef struct {
+    long storage;
+} ffrt_rwlockattr_t;
 
 int ffrt_rwlock_init(ffrt_rwlock_t* rwlock, const ffrt_rwlockattr_t* attr);
+int ffrt_rwlock_wrlock(ffrt_rwlock_t* rwlock);
+int ffrt_rwlock_trywrlock(ffrt_rwlock_t* rwlock);
+int ffrt_rwlock_rdlock(ffrt_rwlock_t* rwlock);
+int ffrt_rwlock_tryrdlock(ffrt_rwlock_t* rwlock);
+int ffrt_rwlock_unlock(ffrt_rwlock_t* rwlock);
+int ffrt_rwlock_destroy(ffrt_rwlock_t* rwlock);
 ```
 
 描述
 
-- 初始化rwlock。
+- 初始化读写锁。
 
 ##### ffrt_rwlock_init
 
@@ -1687,7 +1707,7 @@ FFRT_C_API int ffrt_rwlock_trywrlock(ffrt_rwlock_t* rwlock);
 
 返回值
 
-- `rwlock`不为空且没有其他线程持有读锁或者写锁返回`ffrt_success`，否则返回`ffrt_error_inval。
+- `rwlock`不为空且没有其他线程持有读写锁返回`ffrt_success`，否则返回`ffrt_error_inval。
 
 描述
 
@@ -1705,7 +1725,7 @@ FFRT_C_API int ffrt_rwlock_tryrdlock(ffrt_rwlock_t* rwlock);
 
 返回值
 
-- `rwlock`不为空且没有其他线程持有写锁返回`ffrt_success`，否则返回`ffrt_error_inval。
+- `rwlock`不为空且没有其他线程持有写锁则返回`ffrt_success`，否则返回`ffrt_error_inval。
 
 描述
 
