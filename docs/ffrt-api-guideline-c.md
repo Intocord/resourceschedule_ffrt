@@ -1603,6 +1603,147 @@ void ffrt_c_mutex_test()
 }
 ```
 
+### ffrt_rwlockattr_t
+
+#### 声明
+
+```c
+
+struct ffrt_rwlock_t;
+
+struct ffrt_rwlockattr_t;
+
+int ffrt_rwlock_init(ffrt_rwlock_t* rwlock, const ffrt_rwlockattr_t* attr);
+```
+
+描述
+
+- 初始化rwlock。
+
+##### ffrt_rwlock_init
+
+```c
+FFRT_C_API int ffrt_rwlock_init(ffrt_rwlock_t* rwlock, const ffrt_rwlockattr_t* attr);
+```
+
+参数
+
+- `rwlock`：指向所操作的读写锁指针。
+- `attr`：指向所操作的读写锁属性指针。
+
+返回值
+
+- `rwlock` 和 `attr` 都不为空返回`ffrt_success`，否则返回`ffrt_error_inval`或者阻塞当前任务。
+
+描述
+
+- 获取写锁。
+
+##### ffrt_rwlock_wrlock
+
+```c
+FFRT_C_API int ffrt_rwlock_wrlock(ffrt_rwlock_t* rwlock);
+```
+
+参数
+
+- `rwlock`：指向所操作的读写锁指针。
+
+返回值
+
+- `rwlock`不为空返回`ffrt_success`，否则返回`ffrt_error_inval。
+
+描述
+
+- 获取读锁。
+
+##### ffrt_rwlock_rdlock
+
+```c
+FFRT_C_API int ffrt_rwlock_rdlock(ffrt_rwlock_t* rwlock);
+```
+
+参数
+
+- `rwlock`：指向所操作的读写锁指针。
+
+返回值
+
+- `rwlock`不为空返回`ffrt_success`，否则返回`ffrt_error_inval。
+
+描述
+
+- 尝试获取写锁。
+
+##### ffrt_rwlock_trywrlock
+
+```c
+FFRT_C_API int ffrt_rwlock_trywrlock(ffrt_rwlock_t* rwlock);
+```
+
+参数
+
+- `rwlock`：指向所操作的读写锁指针。
+
+返回值
+
+- `rwlock`不为空且没有其他线程持有读锁或者写锁返回`ffrt_success`，否则返回`ffrt_error_inval。
+
+描述
+
+- 尝试获取读锁。
+
+##### ffrt_rwlock_tryrdlock
+
+```c
+FFRT_C_API int ffrt_rwlock_tryrdlock(ffrt_rwlock_t* rwlock);
+```
+
+参数
+
+- `rwlock`：指向所操作的读写锁指针。
+
+返回值
+
+- `rwlock`不为空且没有其他线程持有写锁返回`ffrt_success`，否则返回`ffrt_error_inval。
+
+描述
+
+- 释放读写锁。
+
+##### ffrt_rwlock_unlock
+
+```c
+FFRT_C_API int ffrt_rwlock_unlock(ffrt_rwlock_t* rwlock);
+```
+
+参数
+
+- `rwlock`：指向所操作的读写锁指针。
+
+返回值
+
+- `rwlock`不为空返回`ffrt_success`，否则返回`ffrt_error_inval。
+
+描述
+
+- 销毁读写锁。
+
+##### ffrt_rwlock_destroy
+
+```c
+FFRT_C_API int ffrt_rwlock_destroy(ffrt_rwlock_t* rwlock);
+```
+
+参数
+
+- `rwlock`：指向所操作的读写锁指针。
+
+返回值
+
+- `rwlock`不为空返回`ffrt_success`，否则返回`ffrt_error_inval。
+
+
 ### ffrt_cond_t
 
 - FFRT提供的类似pthread信号量的性能实现，但不支持类似`PTHREAD_COND_INITIALIZER`的初始化。

@@ -1006,6 +1006,85 @@ void ffrt_mutex_test()
 }
 ```
 
+### shared_mutex
+
+#### 声明
+
+```cpp
+class shared_mutex;
+```
+
+#### 描述
+
+- FFRT提供的类似`std::shared_mutex`的性能实现。
+- 该功能能够避免传统的`std::shared_mutex`在进入睡眠后不释放线程的问题，在使用得当的条件下将会有更好的性能。
+
+#### 方法
+
+##### try_lock
+
+```cpp
+inline bool shared_mutex::try_lock();
+```
+
+返回值
+
+- 获取锁是否成功。
+
+描述
+
+- 尝试获取FFRT读写锁。
+
+##### lock
+
+```cpp
+inline void shared_mutex::lock();
+```
+
+描述
+
+- 获取FFRT读写锁。
+
+##### unlock
+
+```cpp
+inline void shared_mutex::unlock();
+```
+
+描述
+
+- 获取FFRT读写锁。
+
+##### lock_shared
+
+```cpp
+inline void shared_mutex::lock_shared();
+```
+
+描述
+
+- 获取FFRT读锁。
+
+##### try_lock_shared
+
+```cpp
+inline void shared_mutex::try_lock_shared();
+```
+
+描述
+
+- 尝试获取FFRT读锁。
+
+##### unlock_shared
+
+```cpp
+inline void shared_mutex::unlock_shared();
+```
+
+描述
+
+- 释放FFRT读锁。
+
 ### recursive_mutex
 
 #### 声明
