@@ -19,7 +19,7 @@
  *
  * @brief Provides FFRT C APIs.
  *
- * @since 15
+ * @since 18
  */
 
 /**
@@ -30,7 +30,7 @@
  * @library libffrt.z.so
  * @kit FunctionFlowRuntimeKit
  * @syscap SystemCapability.Resourceschedule.Ffrt.Core
- * @since 15
+ * @since 18
 
  */
 
