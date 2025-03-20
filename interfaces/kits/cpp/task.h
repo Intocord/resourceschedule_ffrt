@@ -31,7 +31,6 @@
  * @kit FunctionFlowRuntimeKit
  * @syscap SystemCapability.Resourceschedule.Ffrt.Core
  * @since 10
- * @version 1.0
  */
 
 #ifndef FFRT_API_CPP_TASK_H
@@ -491,7 +490,6 @@ struct function {
  * @tparam T The type of the function closure.
  * @param t A pointer to the function wrapper.
  * @since 10
- * @version 1.0
  */
 template<class T>
 void exec_function_wrapper(void* t)
@@ -508,7 +506,6 @@ void exec_function_wrapper(void* t)
  * @tparam T The type of the function closure.
  * @param t A pointer to the function wrapper.
  * @since 10
- * @version 1.0
  */
 template<class T>
 void destroy_function_wrapper(void* t)
@@ -527,7 +524,6 @@ void destroy_function_wrapper(void* t)
  * @param kind The function kind (optional).
  * @return Returns a pointer to the function wrapper header.
  * @since 10
- * @version 1.0
  */
 template<class T>
 inline ffrt_function_header_t* create_function_wrapper(T&& func,
@@ -551,7 +547,6 @@ inline ffrt_function_header_t* create_function_wrapper(T&& func,
  * @param func Indicates a task executor function closure.
  * @param attr Indicates a task attribute.
  * @since 10
- * @version 1.0
  */
 static inline void submit(std::function<void()>&& func, const task_attr& attr = {})
 {
@@ -565,7 +560,6 @@ static inline void submit(std::function<void()>&& func, const task_attr& attr = 
  * @param in_deps Indicates a pointer to the input dependencies.
  * @param attr Indicates a task attribute.
  * @since 10
- * @version 1.0
  */
 static inline void submit(std::function<void()>&& func, std::initializer_list<dependence> in_deps,
     const task_attr& attr = {})
@@ -582,7 +576,6 @@ static inline void submit(std::function<void()>&& func, std::initializer_list<de
  * @param out_deps Indicates a pointer to the output dependencies.
  * @param attr Indicates a task attribute.
  * @since 10
- * @version 1.0
  */
 static inline void submit(std::function<void()>&& func, std::initializer_list<dependence> in_deps,
     std::initializer_list<dependence> out_deps, const task_attr& attr = {})
@@ -599,7 +592,6 @@ static inline void submit(std::function<void()>&& func, std::initializer_list<de
  * @param in_deps Indicates a pointer to the input dependencies.
  * @param attr Indicates a task attribute.
  * @since 10
- * @version 1.0
  */
 static inline void submit(std::function<void()>&& func, const std::vector<dependence>& in_deps,
     const task_attr& attr = {})
@@ -616,7 +608,6 @@ static inline void submit(std::function<void()>&& func, const std::vector<depend
  * @param out_deps Indicates a pointer to the output dependencies.
  * @param attr Indicates a task attribute.
  * @since 10
- * @version 1.0
  */
 static inline void submit(std::function<void()>&& func, const std::vector<dependence>& in_deps,
     const std::vector<dependence>& out_deps, const task_attr& attr = {})
@@ -632,7 +623,6 @@ static inline void submit(std::function<void()>&& func, const std::vector<depend
  * @param func Indicates a task executor function closure.
  * @param attr Indicates a task attribute.
  * @since 10
- * @version 1.0
  */
 static inline void submit(const std::function<void()>& func, const task_attr& attr = {})
 {
@@ -646,7 +636,6 @@ static inline void submit(const std::function<void()>& func, const task_attr& at
  * @param in_deps Indicates a pointer to the input dependencies.
  * @param attr Indicates a task attribute.
  * @since 10
- * @version 1.0
  */
 static inline void submit(const std::function<void()>& func, std::initializer_list<dependence> in_deps,
     const task_attr& attr = {})
@@ -663,7 +652,6 @@ static inline void submit(const std::function<void()>& func, std::initializer_li
  * @param out_deps Indicates a pointer to the output dependencies.
  * @param attr Indicates a task attribute.
  * @since 10
- * @version 1.0
  */
 static inline void submit(const std::function<void()>& func, std::initializer_list<dependence> in_deps,
     std::initializer_list<dependence> out_deps, const task_attr& attr = {})
@@ -680,7 +668,6 @@ static inline void submit(const std::function<void()>& func, std::initializer_li
  * @param in_deps Indicates a pointer to the input dependencies.
  * @param attr Indicates a task attribute.
  * @since 10
- * @version 1.0
  */
 static inline void submit(const std::function<void()>& func, const std::vector<dependence>& in_deps,
     const task_attr& attr = {})
@@ -697,7 +684,6 @@ static inline void submit(const std::function<void()>& func, const std::vector<d
  * @param out_deps Indicates a pointer to the output dependencies.
  * @param attr Indicates a task attribute.
  * @since 10
- * @version 1.0
  */
 static inline void submit(const std::function<void()>& func, const std::vector<dependence>& in_deps,
     const std::vector<dependence>& out_deps, const task_attr& attr = {})
@@ -715,7 +701,6 @@ static inline void submit(const std::function<void()>& func, const std::vector<d
  * @return Returns a non-null task handle if the task is submitted;
            returns a null pointer otherwise.
  * @since 10
- * @version 1.0
  */
 static inline task_handle submit_h(std::function<void()>&& func, const task_attr& attr = {})
 {
@@ -731,7 +716,6 @@ static inline task_handle submit_h(std::function<void()>&& func, const task_attr
  * @return Returns a non-null task handle if the task is submitted;
            returns a null pointer otherwise.
  * @since 10
- * @version 1.0
  */
 static inline task_handle submit_h(std::function<void()>&& func, std::initializer_list<dependence> in_deps,
     const task_attr& attr = {})
@@ -750,7 +734,6 @@ static inline task_handle submit_h(std::function<void()>&& func, std::initialize
  * @return Returns a non-null task handle if the task is submitted;
            returns a null pointer otherwise.
  * @since 10
- * @version 1.0
  */
 static inline task_handle submit_h(std::function<void()>&& func, std::initializer_list<dependence> in_deps,
     std::initializer_list<dependence> out_deps, const task_attr& attr = {})
@@ -769,7 +752,6 @@ static inline task_handle submit_h(std::function<void()>&& func, std::initialize
  * @return Returns a non-null task handle if the task is submitted;
            returns a null pointer otherwise.
  * @since 10
- * @version 1.0
  */
 static inline task_handle submit_h(std::function<void()>&& func, const std::vector<dependence>& in_deps,
     const task_attr& attr = {})
@@ -788,7 +770,6 @@ static inline task_handle submit_h(std::function<void()>&& func, const std::vect
  * @return Returns a non-null task handle if the task is submitted;
            returns a null pointer otherwise.
  * @since 10
- * @version 1.0
  */
 static inline task_handle submit_h(std::function<void()>&& func, const std::vector<dependence>& in_deps,
     const std::vector<dependence>& out_deps, const task_attr& attr = {})
@@ -806,7 +787,6 @@ static inline task_handle submit_h(std::function<void()>&& func, const std::vect
  * @return Returns a non-null task handle if the task is submitted;
            returns a null pointer otherwise.
  * @since 10
- * @version 1.0
  */
 static inline task_handle submit_h(const std::function<void()>& func, const task_attr& attr = {})
 {
@@ -822,7 +802,6 @@ static inline task_handle submit_h(const std::function<void()>& func, const task
  * @return Returns a non-null task handle if the task is submitted;
            returns a null pointer otherwise.
  * @since 10
- * @version 1.0
  */
 static inline task_handle submit_h(const std::function<void()>& func, std::initializer_list<dependence> in_deps,
     const task_attr& attr = {})
@@ -841,7 +820,6 @@ static inline task_handle submit_h(const std::function<void()>& func, std::initi
  * @return Returns a non-null task handle if the task is submitted;
            returns a null pointer otherwise.
  * @since 10
- * @version 1.0
  */
 static inline task_handle submit_h(const std::function<void()>& func, std::initializer_list<dependence> in_deps,
     std::initializer_list<dependence> out_deps, const task_attr& attr = {})
@@ -860,7 +838,6 @@ static inline task_handle submit_h(const std::function<void()>& func, std::initi
  * @return Returns a non-null task handle if the task is submitted;
            returns a null pointer otherwise.
  * @since 10
- * @version 1.0
  */
 static inline task_handle submit_h(const std::function<void()>& func, const std::vector<dependence>& in_deps,
     const task_attr& attr = {})
@@ -879,7 +856,6 @@ static inline task_handle submit_h(const std::function<void()>& func, const std:
  * @return Returns a non-null task handle if the task is submitted;
            returns a null pointer otherwise.
  * @since 10
- * @version 1.0
  */
 static inline task_handle submit_h(const std::function<void()>& func, const std::vector<dependence>& in_deps,
     const std::vector<dependence>& out_deps, const task_attr& attr = {})
@@ -893,7 +869,6 @@ static inline task_handle submit_h(const std::function<void()>& func, const std:
  * @brief Waits until all submitted tasks are complete.
  *
  * @since 10
- * @version 1.0
  */
 static inline void wait()
 {
@@ -905,7 +880,6 @@ static inline void wait()
  *
  * @param deps Indicates a pointer to the dependent tasks.
  * @since 10
- * @version 1.0
  */
 static inline void wait(std::initializer_list<dependence> deps)
 {
@@ -918,7 +892,6 @@ static inline void wait(std::initializer_list<dependence> deps)
  *
  * @param deps Indicates a pointer to the dependent tasks.
  * @since 10
- * @version 1.0
  */
 static inline void wait(const std::vector<dependence>& deps)
 {
@@ -934,7 +907,6 @@ static inline void wait(const std::vector<dependence>& deps)
  * @return Returns ffrt_success if the stack size set success;
            returns ffrt_error_inval if qos_ or stack_size invalid;
            returns ffrt_error otherwise.
- * @version 1.0
  */
 static inline ffrt_error_t set_worker_stack_size(qos qos_, size_t stack_size)
 {
@@ -952,7 +924,6 @@ namespace this_task {
  * @param qos_ The new QoS level.
  * @return Returns the updated QoS level.
  * @since 10
- * @version 1.0
  */
 static inline int update_qos(qos qos_)
 {
@@ -964,7 +935,6 @@ static inline int update_qos(qos qos_)
  *
  * @return Returns the task ID.
  * @since 10
- * @version 1.0
  */
 static inline uint64_t get_id()
 {
