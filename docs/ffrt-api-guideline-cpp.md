@@ -1029,7 +1029,7 @@ inline bool shared_mutex::try_lock();
 
 返回值
 
-- 获取锁是否成功。
+- 尝试获取锁是否成功。
 
 描述
 
@@ -1053,7 +1053,7 @@ inline void shared_mutex::unlock();
 
 描述
 
-- 获取FFRT读写锁。
+- 释放FFRT读写锁。
 
 ##### lock_shared
 
@@ -1084,6 +1084,58 @@ inline void shared_mutex::unlock_shared();
 描述
 
 - 释放FFRT读锁。
+
+#### 样例
+
+```cpp
+#include "ffrt.h"
+
+void ffrt_shared_mutex_test()
+{
+    int x = 0;
+    ffrt::shared_mutex smut;
+
+    ffrt::submit(
+        [&]() {
+            smut.lock();
+            ffrt::this_task::sleep_for(10ms);
+            x++;
+            EXPECT_EQ(x,1);
+            smut.unlock();
+        },
+        {},{});
+
+    ffrt::submit(
+        [&]() {
+            ffrt::this_task::sleep_for(2ms);
+            smut.lock_shared();
+            EXPECT_EQ(x,1);
+            smut.unlock();
+        },
+        {},{});
+
+    ffrt::submit(
+        [&]() {
+            ffrt::this_task::sleep_for(2ms);
+            if(smut.try_lock()){
+                x++:
+                smut.unlock();
+            }
+            EXPECT_EQ(x,0);
+        },
+        {},{});
+
+    ffrt::submit(
+        [&]() {
+            ffrt::this_task::sleep_for(2ms);
+            if(smut.try_lock_shared()){
+                smut.unlock_shared();
+            }
+            EXPECT_EQ(x,0);
+        },
+        {},{});
+}
+```
 
 ### recursive_mutex
 

@@ -1619,13 +1619,9 @@ typedef enum {
     ffrt_error_inval = EINVAL
 } ffrt_error_t;
 
-typedef struct {
-    uint32_t storage[(ffrt_rwlock_storage_size + sizeof(uint32_t) - 1) / sizeof(uint32_t)];
-} ffrt_rwlock_t;
+struct ffrt_rwlock_t;
 
-typedef struct {
-    long storage;
-} ffrt_rwlockattr_t;
+struct ffrt_rwlockattr_t;
 
 int ffrt_rwlock_init(ffrt_rwlock_t* rwlock, const ffrt_rwlockattr_t* attr);
 int ffrt_rwlock_wrlock(ffrt_rwlock_t* rwlock);
@@ -1636,9 +1632,16 @@ int ffrt_rwlock_unlock(ffrt_rwlock_t* rwlock);
 int ffrt_rwlock_destroy(ffrt_rwlock_t* rwlock);
 ```
 
-描述
+#### 描述
 
-- 初始化读写锁。
+- 该接口支持在FFRT任务内部调用，也支持在FFRT任务外部调用。
+- 该接口能够避免pthread传统的`pthread_rwlock_t`在ffrt使用场景下睡眠不释放线程的问题，在使用得当的条件下将会有更好的性能。
+- C API 中的`ffrt_rwlock_t`需要用户调用`ffrt_rwlock_init`和`ffrt_rwlock_destroy`显式创建和销毁，否则其行为是未定义的。
+- C API 中的`ffrt_rwlockattr_t`需要用户调用`ffrt_rwlock_init`时此参数传参必须为空指针。
+- C API 中的`ffrt_rwlock_t`对象的置空和销毁由用户完成，对同一个`ffrt_rwlock_t`仅能调用一次`ffrt_rwlock_destroy`，重复对同一个 ffrt_mutex_t 调用`ffrt_rwlock_destroy`，其行为是未定义的。
+- 在`ffrt_rwlock_destroy`之后再对`ffrt_rwlock_t`进行访问，其行为是未定义的。
+
+#### 方法
 
 ##### ffrt_rwlock_init
 
@@ -1657,7 +1660,7 @@ FFRT_C_API int ffrt_rwlock_init(ffrt_rwlock_t* rwlock, const ffrt_rwlockattr_t* 
 
 描述
 
-- 获取写锁。
+- 初始化读写锁。
 
 ##### ffrt_rwlock_wrlock
 
@@ -1675,7 +1678,7 @@ FFRT_C_API int ffrt_rwlock_wrlock(ffrt_rwlock_t* rwlock);
 
 描述
 
-- 获取读锁。
+- 对指定读写锁加写锁操作。
 
 ##### ffrt_rwlock_rdlock
 
@@ -1693,7 +1696,7 @@ FFRT_C_API int ffrt_rwlock_rdlock(ffrt_rwlock_t* rwlock);
 
 描述
 
-- 尝试获取写锁。
+- 对指定读写锁加读锁操作。
 
 ##### ffrt_rwlock_trywrlock
 
@@ -1711,7 +1714,7 @@ FFRT_C_API int ffrt_rwlock_trywrlock(ffrt_rwlock_t* rwlock);
 
 描述
 
-- 尝试获取读锁。
+- 对指定的读写锁进行尝试加写锁操作。
 
 ##### ffrt_rwlock_tryrdlock
 
@@ -1729,7 +1732,7 @@ FFRT_C_API int ffrt_rwlock_tryrdlock(ffrt_rwlock_t* rwlock);
 
 描述
 
-- 释放读写锁。
+- 对指定的读写锁进行尝试加读锁操作。
 
 ##### ffrt_rwlock_unlock
 
@@ -1747,7 +1750,7 @@ FFRT_C_API int ffrt_rwlock_unlock(ffrt_rwlock_t* rwlock);
 
 描述
 
-- 销毁读写锁。
+- 对指定的读写锁进行解锁操作。
 
 ##### ffrt_rwlock_destroy
 
@@ -1762,6 +1765,60 @@ FFRT_C_API int ffrt_rwlock_destroy(ffrt_rwlock_t* rwlock);
 返回值
 
 - `rwlock`不为空返回`ffrt_success`，否则返回`ffrt_error_inval。
+
+描述
+
+- 对指定的读写锁进行销毁操作。
+
+#### 样例
+
+```c
+#include "ffrt.h"
+
+void ffrt_c_shared_mutex_test()
+{
+    ffrt_rwlock_t rwlock;
+    int x = 0;
+    int ret = ffrt_rwlock_init(&rwlock, nullptr);
+    EXPECT_EQ(ret, ffrt_success);
+    ffrt::submit([&]() {
+        ffrt_rwlock_wrlock(&rwlock);
+        ffrt_usleep(10);
+        x++;
+        EXPECT_EQ(x,1);
+        ffrt_rwlock_unlock(&rwlock);
+    },{},{});
+
+    ffrt::submit([&]() {
+        ffrt_usleep(2);
+        ffrt_rwlock_rdlock(&rwlock);
+        EXPECT_EQ(x,1);
+        ffrt_rwlock_unlock(&rwlock);
+    },{},{});
+
+    ffrt::submit([&]() {
+        ffrt_usleep(2);
+        if(ffrt_rwlock_trywrlock(&wrlock)){
+            x++;
+            ffrt_rwlock_unlock(&rwlock);
+        }
+        EXPECT_EQ(x,0);
+    },{},{});
+
+    ffrt::submit([&]() {
+        ffrt_usleep(2);
+        if(ffrt_rwlock_tryrdlock(&wrlock)){
+            ffrt_rwlock_unlock(&rwlock);
+        }
+        EXPECT_EQ(x,0);
+    },{},{});
+
+    ffrt::wait();
+
+    ffrt_rwlock_destroy(&rwlock);
+
+}
+```
 
 
 ### ffrt_cond_t
