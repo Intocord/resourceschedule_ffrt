@@ -1610,15 +1610,6 @@ void ffrt_c_mutex_test()
 #### 声明
 
 ```c
-typedef enum {
-    ffrt_error = -1,
-    ffrt_success = 0,
-    ffrt_error_nomem = ENOMEM,
-    ffrt_error_timedout = ETIMEDOUT,
-    ffrt_error_busy = EBUSY,
-    ffrt_error_inval = EINVAL
-} ffrt_error_t;
-
 struct ffrt_rwlock_t;
 
 struct ffrt_rwlockattr_t;
