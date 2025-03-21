@@ -222,7 +222,7 @@ FFRT_C_API ffrt_queue_t ffrt_get_main_queue(void);
  * @brief Gets the application worker(ArkTs) thread queue.
  *
  * @return Returns application worker(ArkTs) thread queue.
- * @deprecated since 15
+ * @deprecated since 18
  * @since 12
  */
 FFRT_C_API ffrt_queue_t ffrt_get_current_queue(void);

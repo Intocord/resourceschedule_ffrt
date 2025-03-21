@@ -1016,7 +1016,7 @@ class shared_mutex;
 
 #### 描述
 
-- FFRT提供的类似`std::shared_mutex`的性能实现。
+- FFRT提供类似`std::shared_mutex`的性能实现，在使用中要区分读锁和写锁。
 - 该功能能够避免传统的`std::shared_mutex`在进入睡眠后不释放线程的问题，在使用得当的条件下将会有更好的性能。
 
 #### 方法
@@ -1029,7 +1029,7 @@ inline bool shared_mutex::try_lock();
 
 返回值
 
-- 尝试获取锁是否成功。
+- 获取锁是否成功。
 
 描述
 

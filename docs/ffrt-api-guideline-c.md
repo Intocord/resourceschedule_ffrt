@@ -1629,7 +1629,7 @@ int ffrt_rwlock_destroy(ffrt_rwlock_t* rwlock);
 - 该接口能够避免pthread传统的`pthread_rwlock_t`在ffrt使用场景下睡眠不释放线程的问题，在使用得当的条件下将会有更好的性能。
 - C API 中的`ffrt_rwlock_t`需要用户调用`ffrt_rwlock_init`和`ffrt_rwlock_destroy`显式创建和销毁，否则其行为是未定义的。
 - C API 中的`ffrt_rwlockattr_t`需要用户调用`ffrt_rwlock_init`时此参数传参必须为空指针。
-- C API 中的`ffrt_rwlock_t`对象的置空和销毁由用户完成，对同一个`ffrt_rwlock_t`仅能调用一次`ffrt_rwlock_destroy`，重复对同一个 `ffrt_rwlock_t`调用`ffrt_rwlock_destroy`，其行为是未定义的。
+- C API 中的`ffrt_rwlock_t`对象的置空和销毁由用户完成，对同一个`ffrt_rwlock_t`仅能调用一次`ffrt_rwlock_destroy`，重复对同一个`ffrt_rwlock_t`调用`ffrt_rwlock_destroy`，其行为是未定义的。
 - 在`ffrt_rwlock_destroy`之后再对`ffrt_rwlock_t`进行访问，其行为是未定义的。
 
 #### 方法
@@ -1809,7 +1809,6 @@ void ffrt_c_shared_mutex_test()
     ffrt::wait();
 
     ffrt_rwlock_destroy(&rwlock);
-
 }
 ```
 
