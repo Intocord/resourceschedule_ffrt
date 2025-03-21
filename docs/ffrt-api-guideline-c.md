@@ -1765,6 +1765,8 @@ FFRT_C_API int ffrt_rwlock_destroy(ffrt_rwlock_t* rwlock);
 
 ```c
 #include "c/shared_mutex.h"
+#include "c/sleep.h"
+#include "c/task.h"
 
 void ffrt_c_shared_mutex_test()
 {
