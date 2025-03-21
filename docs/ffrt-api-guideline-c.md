@@ -1434,7 +1434,7 @@ void ffrt_c_mutexattr_test()
 
 ### ffrt_mutex_t
 
-- FFRT 提供的类似pthread mutex的性能实现，但不支持类似`PTHREAD_MUTEX_INITIALIZER`的初始化。
+- FFRT 提供的类似pthread_mutex_t的性能实现，但不支持类似`PTHREAD_MUTEX_INITIALIZER`的初始化。
 
 #### 声明
 
@@ -1465,7 +1465,7 @@ int ffrt_mutex_destroy(ffrt_mutex_t* mutex);
 - 该接口能够避免pthread传统的`pthread_mutex_t`在抢不到锁时陷入内核态的问题，在使用得当的条件下将会有更好的性能。
 - C API 中的`ffrt_mutexattr_t`需要用户调用`ffrt_mutexattr_init`和`ffrt_mutexattr_destroy`显示创建和销毁，否则其行为是未定义的。
 - C API 中的`ffrt_mutex_t`需要用户调用`ffrt_mutex_init`和`ffrt_mutex_destroy`显式创建和销毁，否则其行为是未定义的。
-- C API 中的`ffrt_mutex_t`对象的置空和销毁由用户完成，对同一个`ffrt_mutex_t`仅能调用一次`ffrt_mutex_destroy`，重复对同一个 ffrt_mutex_t 调用`ffrt_mutex_destroy`，其行为是未定义的。
+- C API 中的`ffrt_mutex_t`对象的置空和销毁由用户完成，对同一个`ffrt_mutex_t`仅能调用一次`ffrt_mutex_destroy`，重复对同一个 `ffrt_mutex_t`调用`ffrt_mutex_destroy`，其行为是未定义的。
 - C API 中的同一个`ffrt_mutexattr_t`只能调用一次`ffrt_mutexattr_init`和`ffrt_mutexattr_destroy`，重复调用其行为是未定义的。
 - 用户需要在调用`ffrt_mutex_init`之后和调用`ffrt_mutex_destroy`之前显示调用`ffrt_mutexattr_destroy`。
 - 在`ffrt_mutex_destroy`之后再对`ffrt_mutex_t`进行访问，其行为是未定义的。
@@ -1605,7 +1605,7 @@ void ffrt_c_mutex_test()
 
 ### ffrt_rwlock_t
 
-- FFRT提供的类似std::shared_mutex的实现。
+- FFRT提供的类似pthread_rwlock_t的性能实现。
 
 #### 声明
 
@@ -1629,7 +1629,7 @@ int ffrt_rwlock_destroy(ffrt_rwlock_t* rwlock);
 - 该接口能够避免pthread传统的`pthread_rwlock_t`在ffrt使用场景下睡眠不释放线程的问题，在使用得当的条件下将会有更好的性能。
 - C API 中的`ffrt_rwlock_t`需要用户调用`ffrt_rwlock_init`和`ffrt_rwlock_destroy`显式创建和销毁，否则其行为是未定义的。
 - C API 中的`ffrt_rwlockattr_t`需要用户调用`ffrt_rwlock_init`时此参数传参必须为空指针。
-- C API 中的`ffrt_rwlock_t`对象的置空和销毁由用户完成，对同一个`ffrt_rwlock_t`仅能调用一次`ffrt_rwlock_destroy`，重复对同一个 ffrt_mutex_t 调用`ffrt_rwlock_destroy`，其行为是未定义的。
+- C API 中的`ffrt_rwlock_t`对象的置空和销毁由用户完成，对同一个`ffrt_rwlock_t`仅能调用一次`ffrt_rwlock_destroy`，重复对同一个 `ffrt_rwlock_t`调用`ffrt_rwlock_destroy`，其行为是未定义的。
 - 在`ffrt_rwlock_destroy`之后再对`ffrt_rwlock_t`进行访问，其行为是未定义的。
 
 #### 方法
@@ -1647,7 +1647,7 @@ FFRT_C_API int ffrt_rwlock_init(ffrt_rwlock_t* rwlock, const ffrt_rwlockattr_t* 
 
 返回值
 
-- `rwlock` 和 `attr` 都不为空返回`ffrt_success`，否则返回`ffrt_error_inval`或者阻塞当前任务。
+- `rwlock`和`attr` 都不为空返回`ffrt_success`，否则返回`ffrt_error_inval`或者阻塞当前任务。
 
 描述
 
@@ -1755,7 +1755,7 @@ FFRT_C_API int ffrt_rwlock_destroy(ffrt_rwlock_t* rwlock);
 
 返回值
 
-- `rwlock`不为空返回`ffrt_success`，否则返回`ffrt_error_inval。
+- `rwlock`不为空返回`ffrt_success`，否则返回`ffrt_error_inval`。
 
 描述
 
@@ -1764,7 +1764,7 @@ FFRT_C_API int ffrt_rwlock_destroy(ffrt_rwlock_t* rwlock);
 #### 样例
 
 ```c
-#include "ffrt.h"
+#include "c/shared_mutex.h"
 
 void ffrt_c_shared_mutex_test()
 {
