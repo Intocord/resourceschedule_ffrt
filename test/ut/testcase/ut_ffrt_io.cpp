@@ -703,10 +703,18 @@ HWTEST_F(ffrtIoTest, ffrt_epoll_wait_valid_with_thread_mode, TestSize.Level1)
     EXPECT_EQ(0, result);
 }
 
+HWTEST_F(ffrtIoTest, ffrt_epoll_get_count_zero, TestSize.Level1)
+{
+    ffrt_qos_t qos = ffrt_qos_default;
+    int ret = ffrt_epoll_get_count(qos);
+    EXPECT_EQ(ret, 0);
+}
+
 HWTEST_F(ffrtIoTest, ffrt_epoll_get_count, TestSize.Level1)
 {
     ffrt_qos_t qos = ffrt_qos_default;
-
+    // calling poll once will increase the epoll count
+    ffrt::FFRTFacade::GetPPInstance().GetPoller(qos).PollOnce(0);
     int ret = ffrt_epoll_get_count(qos);
     EXPECT_NE(ret, 0);
 }
