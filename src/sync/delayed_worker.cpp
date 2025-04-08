@@ -305,6 +305,10 @@ bool DelayedWorker::dispatch(const TimePoint& to, WaitEntry* we, const std::func
 bool DelayedWorker::remove(const TimePoint& to, WaitEntry* we)
 {
     std::lock_guard lg(lock);
+    if (toExit) {
+        FFRT_LOGE("DelayedWorker destroy, remove failed");
+        return false;
+    }
 
     auto range = map.equal_range(to);
     for (auto it = range.first; it != range.second; ++it) {

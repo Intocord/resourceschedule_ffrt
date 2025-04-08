@@ -43,7 +43,10 @@ constexpr int BACKTRACE_TASK_QOS = 7;
 constexpr char IPC_STACK_NAME[] = "libipc_common";
 constexpr char TRANSACTION_PATH[] = "/proc/transaction_proc";
 constexpr char CONF_FILEPATH[] = "/etc/ffrt/worker_monitor.conf";
-const std::vector<int> TIMEOUT_RECORD_CYCLE_LIST = { 1, 3, 5, 10, 30, 60, 10 * 60, 30 * 60 };
+const std::vector<int> TIMEOUT_RECORD_CYCLE_LIST = {
+    1000 * 1000, 3 * 1000 * 1000, 5 * 1000 * 1000, 10 * 1000 * 1000,
+    60 * 1000 * 1000, 10 * 60 * 1000 * 1000, 30 * 60 * 1000 * 1000
+};
 unsigned int g_samplingTaskCount = 0;
 }
 

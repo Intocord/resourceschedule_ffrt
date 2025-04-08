@@ -99,6 +99,16 @@ public:
         return schedTimeout_;
     }
 
+    inline void SetMonitorTask(WaitUntilEntry* monitorWe)
+    {
+        this->monitorWe_ = monitorWe;
+    }
+
+    inline WaitUntilEntry* GetMonitorTask()
+    {
+        return monitorWe_;
+    }
+
     uint8_t func_storage[ffrt_auto_managed_function_storage_size];
 
 private:
@@ -114,6 +124,7 @@ private:
     bool onWait_ = {false};
 
     ffrt_queue_priority_t prio_ = ffrt_queue_priority_low;
+    WaitUntilEntry* monitorWe_ = nullptr;
 };
 } // namespace ffrt
 
