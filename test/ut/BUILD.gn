@@ -41,6 +41,10 @@ ffrt_ut_base_external_deps = [
   "hitrace:libhitracechain",
 ]
 
+if (ffrt_enable_hitrace_chain) {
+  ffrt_ut_base_external_deps += [ "hitrace:libhitracechain" ]
+}
+
 config("ffrt_test_config") {
   include_dirs = [
     "../../src",

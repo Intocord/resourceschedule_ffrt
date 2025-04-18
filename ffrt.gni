@@ -16,4 +16,5 @@ declare_args() {
   ffrt_task_local_enable = false
   ffrt_allocator_mmap_size = "8 * 1024 * 1024"
   ffrt_stack_size = "1 << 20"
+  ffrt_enable_hitrace_chain = false
 }
