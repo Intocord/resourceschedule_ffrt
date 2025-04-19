@@ -193,26 +193,26 @@ HWTEST_F(SyncTest, set_legacy_mode_within_nested_task, TestSize.Level1)
     ffrt::submit([&]() {
         ffrt_this_task_set_legacy_mode(true);
         ffrt_this_task_set_legacy_mode(true);
-        ffrt::CPUEUTask* ctx = ffrt::ExecuteCtx::Cur()->task;
+        ffrt::CPUEUTask* ctx = static_cast<ffrt::CPUEUTask*>(ffrt::ExecuteCtx::Cur()->task);
         bool result = ffrt::LegacyMode(ctx);
         EXPECT_TRUE(result);
         ffrt::submit([&]() {
             ffrt_this_task_set_legacy_mode(true);
-            ffrt::CPUEUTask* ctx = ffrt::ExecuteCtx::Cur()->task;
+            ffrt::CPUEUTask* ctx = static_cast<ffrt::CPUEUTask*>(ffrt::ExecuteCtx::Cur()->task);
             bool result = ffrt::LegacyMode(ctx);
             EXPECT_TRUE(result);
             x++;
             EXPECT_EQ(x, 1);
             ffrt_this_task_set_legacy_mode(false);
             ffrt_this_task_set_legacy_mode(false);
-            ctx = ffrt::ExecuteCtx::Cur()->task;
+            ctx = static_cast<ffrt::CPUEUTask*>(ffrt::ExecuteCtx::Cur()->task);
             int legacycount = ctx->legacyCountNum;
             EXPECT_EQ(legacycount, -1);
             }, {}, {}, ffrt::task_attr().qos(3));
         ffrt::wait();
         ffrt_this_task_set_legacy_mode(false);
         ffrt_this_task_set_legacy_mode(false);
-        ctx = ffrt::ExecuteCtx::Cur()->task;
+        ctx = static_cast<ffrt::CPUEUTask*>(ffrt::ExecuteCtx::Cur()->task);
         int legacycount = ctx->legacyCountNum;
         EXPECT_EQ(legacycount, 0);
         }, {}, {}, ffrt::task_attr().qos(3));
