@@ -59,9 +59,11 @@ protected:
 HWTEST_F(CoreTest, task_ctx_success_01, TestSize.Level1)
 {
     auto func1 = ([]() {std::cout << std::endl << " push a task " << std::endl;});
-    SCPUEUTask *task1 = new SCPUEUTask(nullptr, nullptr, 0, QoS(static_cast<int>(qos_user_interactive)));
+    task_attr_private attr;
+    attr.qos_ = qos_user_interactive;
+    SCPUEUTask *task1 = new SCPUEUTask(&attr, nullptr, 0);
     auto func2 = ([]() {std::cout << std::endl << " push a task " << std::endl;});
-    SCPUEUTask *task2 = new SCPUEUTask(nullptr, task1, 0, QoS());
+    SCPUEUTask *task2 = new SCPUEUTask(nullptr, task1, 0);
     QoS qos = QoS(static_cast<int>(qos_inherit));
     task2->SetQos(qos);
     EXPECT_EQ(task2->qos_, static_cast<int>(qos_user_interactive));
@@ -76,7 +78,7 @@ HWTEST_F(CoreTest, task_ctx_success_01, TestSize.Level1)
  */
 HWTEST_F(CoreTest, ThreadWaitAndNotifyMode, TestSize.Level1)
 {
-    SCPUEUTask* task = new SCPUEUTask(nullptr, nullptr, 0, QoS());
+    SCPUEUTask* task = new SCPUEUTask(nullptr, nullptr, 0);
 
     // when executing task is nullptr
     EXPECT_EQ(ThreadWaitMode(nullptr), true);
@@ -85,7 +87,7 @@ HWTEST_F(CoreTest, ThreadWaitAndNotifyMode, TestSize.Level1)
     EXPECT_EQ(ThreadWaitMode(task), true);
 
     // when executing task in legacy mode
-    SCPUEUTask* parent = new SCPUEUTask(nullptr, nullptr, 0, QoS());
+    SCPUEUTask* parent = new SCPUEUTask(nullptr, nullptr, 0);
     task->parent = parent;
     task->legacyCountNum = 1;
     EXPECT_EQ(ThreadWaitMode(task), true);
@@ -239,7 +241,7 @@ HWTEST_F(CoreTest, WaitFailWhenReuseHandle, TestSize.Level1)
  */
 HWTEST_F(CoreTest, ffrt_task_get_tid_test, TestSize.Level1)
 {
-    ffrt::CPUEUTask* task = new ffrt::SCPUEUTask(nullptr, nullptr, 0, ffrt::QoS(2));
+    ffrt::CPUEUTask* task = new ffrt::SCPUEUTask(nullptr, nullptr, 0);
     ffrt::QueueTask* queueTask = new ffrt::QueueTask(nullptr);
     pthread_t tid = ffrt_task_get_tid(task);
     EXPECT_EQ(tid, 0);
@@ -319,9 +321,17 @@ TaskFactory<T>& TaskFactory<T>::Instance()
 
 namespace TmTest {
 class MyTask : public ffrt::TaskBase {
+public:
+    MyTask() : ffrt::TaskBase(ffrt_invalid_task, nullptr) {}
 private:
     void FreeMem() override { ffrt::TaskFactory<MyTask>::Free(this); }
+    void Submit() override {}
+    void Ready() override {}
+    void Pop() override {}
+    void Cancel() override {}
+    void Finish() override {}
     void Execute() override {}
+    void SetQos(const QoS& newQos) override {}
     std::string GetLabel() const override { return "my-task"; }
 };
 
