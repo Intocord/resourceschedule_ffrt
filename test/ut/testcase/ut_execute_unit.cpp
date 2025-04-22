@@ -19,7 +19,6 @@
 
 #include "internal_inc/config.h"
 #include "eu/cpu_worker.h"
-#include "eu/cpu_monitor.h"
 #include "core/entity.h"
 #include "sched/scheduler.h"
 #include "../common.h"
