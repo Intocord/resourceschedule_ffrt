@@ -105,6 +105,7 @@ int FFRTAuthEnable(unsigned int uid, unsigned int uaFlag, unsigned int status)
     data.uid = uid;
     data.rtgUaFlag = uaFlag;
     data.qosUaFlag = AF_QOS_ALL;
+    data.sesUaFlag = 0;
     data.status = status;
     data.type = AUTH_ENABLE;
 
@@ -130,6 +131,7 @@ int FFRTAuthSwitch(unsigned int uid, unsigned int rtgFlag, unsigned int qosFlag,
     data.uid = uid;
     data.rtgUaFlag = rtgFlag;
     data.qosUaFlag = qosFlag;
+    data.sesUaFlag = 0;
     data.status = status;
     data.type = AUTH_SWITCH;
 
@@ -154,6 +156,7 @@ int FFRTAuthDelete(unsigned int uid)
 
     data.uid = uid;
     data.type = AUTH_DELETE;
+    data.sesUaFlag = 0;
 
     ret = ioctl(fd, BASIC_AUTH_CTRL_OPERATION, &data);
     if (ret < 0) {
@@ -178,6 +181,7 @@ int FFRTAuthPause(unsigned int uid)
     data.type = AUTH_SWITCH;
     data.rtgUaFlag = 0;
     data.qosUaFlag = AF_QOS_DELEGATED;
+    data.sesUaFlag = 0;
     data.status = AUTH_STATUS_BACKGROUND;
 
     ret = ioctl(fd, BASIC_AUTH_CTRL_OPERATION, &data);
@@ -201,6 +205,7 @@ int FFRTAuthGet(unsigned int uid, unsigned int *uaFlag, unsigned int *status)
 
     data.uid = uid;
     data.type = AUTH_GET;
+    data.sesUaFlag = 0;
 
     ret = ioctl(fd, BASIC_AUTH_CTRL_OPERATION, &data);
     if (ret < 0) {

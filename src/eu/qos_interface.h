@@ -35,6 +35,7 @@ struct AuthCtrlData {
     unsigned int type;
     unsigned int rtgUaFlag;
     unsigned int qosUaFlag;
+    unsigned int sesUaFlag;
     unsigned int status;
 };
 
