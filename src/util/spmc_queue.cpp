@@ -16,7 +16,6 @@
 #include "spmc_queue.h"
 #include <cstdlib>
 #include "dfx/log/ffrt_log_api.h"
-
 namespace ffrt {
 SpmcQueue::~SpmcQueue()
 {
@@ -104,7 +103,7 @@ unsigned int SpmcQueue::PopHeadToAnotherQueue(SpmcQueue& dstQueue, unsigned int 
 
         int ret = dstQueue.PushTail(element);
         if (ret != 0) {
-            func(element, qos);
+            func(element);
             return pushCount;
         }
 
