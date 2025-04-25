@@ -228,6 +228,9 @@ ohos_shared_library("libffrt") {
       sources += [ "src/dfx/async_stack/ffrt_async_stack.cpp" ]
     }
 
+    external_deps += [ "hitrace:libhitracechain" ]
+    defines += [ "HAVE_HITRACE_CHAIN" ]
+
     output_extension = "so"
     symlink_target_name = [ "libffrt.z.so" ]
     part_name = "ffrt"
