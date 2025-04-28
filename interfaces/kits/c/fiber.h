@@ -37,7 +37,7 @@ FFRT_C_API int ffrt_fiber_init(ffrt_fiber_t* fiber, void(*func)(void*), void* ar
  * @brief Switch fiber.
  *
  * @param from Indicates save current state to "from" fiber.
- * @param to Indicates restore "to" fiber. 
+ * @param to Indicates restore "to" fiber.
  * @since 20
  */
 FFRT_C_API void ffrt_fiber_switch(ffrt_fiber_t* from, ffrt_fiber_t* to);
