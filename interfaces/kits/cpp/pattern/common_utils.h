@@ -12,6 +12,24 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+ /**
+ * @addtogroup FFRT
+ * @{
+ *
+ * @brief Provides FFRT C++ APIs.
+ *
+ * @since 20
+ */
+/**
+ * @file common_util.h
+ *
+ * @brief Declares the common utils.
+ *
+ * @library libffrt.z.so
+ * @kit FunctionFlowRuntimeKit
+ * @syscap SystemCapability.Resourceschedule.Ffrt.Core
+ * @since 20
+ */
 #ifndef FFRT_COMMON_UTILS_H
 #define FFRT_COMMON_UTILS_H
 
@@ -26,8 +44,6 @@
 #include <chrono>
 #include <atomic>
 #include "c/fiber.h"
-
-// extent for developer
 #ifndef FFRT_LOGE
 #define FFRT_LOGE(fmt, ...)
 #endif
