@@ -57,7 +57,7 @@
 #define FFRT_TRACE_SCOPE(fmt, ...)
 #endif
 
-namespace ffrt{
+namespace ffrt {
 static constexpr uint64_t cacheline_size = 64;
 
 /**
@@ -94,14 +94,14 @@ static inline constexpr uint64_t align2n(uint64_t x)
  * @since 20
  */
 struct futex {
-
     /**
     * @brief Wait the lock notify.
     *
     * @param uaddr Indicates lock address.
     * @since 20
     */
-    static inline void wait(int* uaddr, int val) {
+    static inline void wait(int* uaddr, int val)
+    {
         FFRT_LOGD("futex wait in %p", uaddr);
         int r = call(uaddr, FUTEX_WAIT_PRIVATE, val, nullptr, 0);
         FFRT_LOGD("futex wait %p ret %d", uaddr, r);
@@ -113,13 +113,15 @@ struct futex {
     * @param uaddr Indicates lock address.
     * @since 20
     */
-    static inline void wake(int* uaddr, int num) {
+    static inline void wake(int* uaddr, int num)
+    {
         int r = call(uaddr, FUTEX_WAKE_PRIVATE, num, nullptr, 0);
         FFRT_LOGD("futex wake %p ret %d", uaddr, r);
     }
 
 private:
-    static inline int call(int* uaddr, int op, int val, const struct timespec* timeout, int bitset) {
+    static inline int call(int* uaddr, int op, int val, const struct timespec* timeout, int bitset)
+    {
         return syscall(SYS_futex, uaddr, op, val, timeout, NULL, bitset);
     }
 };
@@ -131,13 +133,16 @@ private:
 struct atomic_wait : std::atomic<int> {
     using std::atomic<int>::atomic;
     using std::atomic<int>::operator=;
-    inline void wait(int val) {
+    inline void wait(int val)
+    {
         futex::wait((int*)this, val);
     }
-    inline auto notify_one() {
+    inline auto notify_one()
+    {
         futex::wake((int*)this, 1);
     }
-    inline void notify_all() {
+    inline void notify_all()
+    {
         futex::wake((int*)this, INT_MAX);
     }
 };
@@ -155,14 +160,17 @@ struct ref_obj {
     struct ptr {
         ptr() {}
         ptr(void* p) : p((T*)p) {}
-        ~ptr() {
+        ~ptr()
+        {
             reset();
         }
 
-        inline ptr(ptr const& h) {
+        inline ptr(ptr const& h)
+        {
             *this = h;
         }
-        inline ptr& operator=(ptr const& h) {
+        inline ptr& operator=(ptr const& h)
+        {
             if (this != &h) {
                 p = h.p;
                 if (p) {
@@ -172,10 +180,12 @@ struct ref_obj {
             return *this;
         }
 
-        inline ptr(ptr&& h) {
+        inline ptr(ptr&& h)
+        {
             *this = std::move(h);
         }
-        inline ptr& operator=(ptr&& h) {
+        inline ptr& operator=(ptr&& h)
+        {
             if (this != &h) {
                 if (p) {
                     p->dec_ref();
@@ -185,22 +195,28 @@ struct ref_obj {
             }
             return *this;
         }
-        constexpr inline T* get() {
+        constexpr inline T* get()
+        {
             return p;
         }
-        constexpr inline const T* get() const {
+        constexpr inline const T* get() const
+        {
             return p;
         }
-        constexpr inline T* operator -> () {
+        constexpr inline T* operator -> ()
+        {
             return p;
         }
-        constexpr inline const T* operator -> () const {
+        constexpr inline const T* operator -> () const
+        {
             return p;
         }
-        inline operator void* () const {
+        inline operator void* () const
+        {
             return p;
         }
-        inline void reset() {
+        inline void reset()
+        {
             if (p) {
                 p->dec_ref();
                 p = nullptr;
@@ -211,22 +227,27 @@ struct ref_obj {
     };
 
     template<class... Args>
-    static inline ptr make(Args&& ... args) {
+    static inline ptr make(Args&& ... args)
+    {
         auto p = new T(std::forward<Args>(args)...);
         FFRT_LOGD("%s new %p", __PRETTY_FUNCTION__, p);
         return ptr(p);
     }
 
     template<class... Args>
-    static ptr& singleton(Args&& ... args) {
+    static ptr& singleton(Args&& ... args)
+    {
         static ptr s = make(std::forward<Args>(args)...);
         return s;
     }
 
-    inline void inc_ref() {
+    inline void inc_ref()
+    {
         ref.fetch_add(1, std::memory_order_relaxed);
     }
-    inline void dec_ref() {
+
+    inline void dec_ref()
+    {
         if (ref.fetch_sub(1, std::memory_order_relaxed) == 1) {
             FFRT_LOGD("%s delete %p", __PRETTY_FUNCTION__, this);
             delete (T*)this;
@@ -238,7 +259,8 @@ private:
 
 template <typename T>
 struct mpmc_queue : non_copyable {
-    mpmc_queue(uint64_t cap) : capacity(align2n(cap)), mask(capacity - 1) {
+    mpmc_queue(uint64_t cap) : capacity(align2n(cap)), mask(capacity - 1)
+    {
         if (std::is_pod_v<Item>) {
             q = (Item*)malloc(sizeof(Item) * capacity);
         } else {
@@ -253,50 +275,28 @@ struct mpmc_queue : non_copyable {
         iread_.store(0, std::memory_order_relaxed);
     }
 
-    ~mpmc_queue() {
+    ~mpmc_queue()
+    {
         if (std::is_pod_v<Item>) {
             free(q);
         } else {
             delete [] q;
         }
     }
-    inline uint64_t size() const {
+    inline uint64_t size() const
+    {
         auto head = iread_.load(std::memory_order_relaxed);
         return iwrite_.load(std::memory_order_relaxed) - head;
     }
 
-    inline bool try_push(const T& data) {
-        Item* i;
-        auto iwrite = iwrite_.load(std::memory_order_relaxed);
-        for (;;) {
-            i = &q[iwrite & mask];
-            if (i->iwrite_exp.load(std::memory_order_relaxed) != iwrite) { // is full
-                return false;
-            }
-            if ((iwrite_.compare_exchange_weak(iwrite, iwrite + 1, std::memory_order_relaxed))) {
-                break;
-            }
-        }
-        i->data = data;
-        i->iread_exp.store(iwrite, std::memory_order_release);
-        return true;
+    inline bool try_push(const T& data)
+    {
+        return _try_push(data);
     }
 
-    inline bool try_pop(T& result) {
-        Item* i;
-        auto iread = iread_.load(std::memory_order_relaxed);
-        for (;;) {
-            i = &q[iread & mask];
-            if (i->iread_exp.load(std::memory_order_relaxed) != iread) { // is empty
-                return false;
-            }
-            if (iread_.compare_exchange_weak(iread, iread + 1, std::memory_order_relaxed)) {
-                break;
-            }
-        }
-        result = i->data;
-        i->iwrite_exp.store(iread + capacity, std::memory_order_release);
-        return true;
+    inline bool try_pop(T& result)
+    {
+        return _try_pop(result);
     }
 private:
     uint64_t capacity;
@@ -310,6 +310,42 @@ private:
     alignas(cacheline_size) Item* q;
     alignas(cacheline_size) std::atomic<uint64_t> iwrite_; // global write index
     alignas(cacheline_size) std::atomic<uint64_t> iread_; // global read index
+
+    bool _try_push(const T& data)
+    {
+        Item* i;
+        auto iwrite = iwrite_.load(std::memory_order_relaxed);
+        for (;;) {
+            i = &q[iwrite & mask];
+            if (i->iwrite_exp.load(std::memory_order_relaxed) != iwrite) {
+                return false;
+            }
+            if ((iwrite_.compare_exchange_weak(iwrite, iwrite + 1, std::memory_order_relaxed))) {
+                break;
+            }
+        }
+        i->data = data;
+        i->iread_exp.store(iwrite, std::memory_order_release);
+        return true;
+    }
+
+    bool _try_pop(T& result)
+    {
+        Item* i;
+        auto iread = iread_.load(std::memory_order_relaxed);
+        for (;;) {
+            i = &q[iread & mask];
+            if (i->iread_exp.load(std::memory_order_relaxed) != iread) {
+                return false;
+            }
+            if (iread_.compare_exchange_weak(iread, iread + 1, std::memory_order_relaxed)) {
+                break;
+            }
+        }
+        result = i->data;
+        i->iwrite_exp.store(iread + capacity, std::memory_order_release);
+        return true;
+    }
 };
 
 using func_ptr = void(*)(void*);
@@ -322,10 +358,10 @@ template<template<class> class Queue>
 struct runnable_queue : Queue<ptr_task> {
     runnable_queue(uint64_t depth, const std::string& name) : Queue<ptr_task>(depth), name(name) {}
 
-    inline bool try_run() {
+    inline bool try_run()
+    {
         ptr_task job;
         auto suc = this->try_pop(job);
-
         if (!suc) {
             return false;
         }
@@ -336,7 +372,8 @@ struct runnable_queue : Queue<ptr_task> {
     }
 
     template <int policy>
-    inline void push(func_ptr f, void* p) {
+    inline void push(func_ptr f, void* p)
+    {
         uint64_t us = 1;
         while (!this->try_push({f, p})) {
             if constexpr(policy == 0) {
@@ -355,11 +392,13 @@ struct runnable_queue : Queue<ptr_task> {
 struct clock {
     using stamp = std::chrono::time_point<std::chrono::high_resolution_clock>;
 
-    static inline stamp now() {
+    static inline stamp now()
+    {
         return std::chrono::high_resolution_clock::now();
     }
 
-    static inline uint64_t ns(const stamp& from, stamp to = now()) {
+    static inline uint64_t ns(const stamp& from, stamp to = now())
+    {
         return uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(to - from).count());
     }
 };
@@ -377,7 +416,8 @@ struct fiber : non_copyable {
     * @brief Get context.
     * @since 20
     */
-    static __attribute__((noinline)) thread_env& env() {
+    static __attribute__((noinline)) thread_env& env()
+    {
         static thread_local thread_env ctx;
         return ctx;
     }
@@ -390,18 +430,18 @@ struct fiber : non_copyable {
     * @return The context.
     * @since 20
     */
-    static inline fiber* init(std::function<void()>&& f, void* stack, size_t stack_size) {
+    static inline fiber* init(std::function<void()>&& f, void* stack, size_t stack_size)
+    {
         if (stack == nullptr || stack_size < sizeof(fiber) + min_stack_size) {
             return nullptr;
         }
         auto c = new (stack) fiber(std::forward<std::function<void()>>(f), stack_size);
         if (ffrt_fiber_init(&c->fb, (void(*)(void*))fiber_entry, c, (char*)stack + sizeof(fiber),
-                stack_size - sizeof(fiber))) {
+            stack_size - sizeof(fiber))) {
             c->~fiber<UsageId, FiberLocal, ThreadLocal>();
             return nullptr;
         }
 
-        FFRT_LOGD("job %lu create", c->id);
         return c;
     }
 
@@ -413,7 +453,8 @@ struct fiber : non_copyable {
     * @return The context.
     * @since 20
     */
-    inline void destroy() {
+    inline void destroy()
+    {
         FFRT_LOGD("job %lu destroy", id);
         this->~fiber<UsageId, FiberLocal, ThreadLocal>();
     }
@@ -423,16 +464,15 @@ struct fiber : non_copyable {
     * @return Start fiber.
     * @since 20
     */
-    inline bool start() {
+    inline bool start()
+    {
         bool done;
         auto& e = fiber::env();
 
         do {
             e.cond = nullptr;
             e.cur = this;
-            FFRT_LOGD("job %lu switch in", id);
             ffrt_fiber_switch(&link, &fb);
-            FFRT_LOGD("job %lu switch out", id);
             done = this->done;
         } while (e.cond && !(e.cond)(this));
         e.cond = nullptr;
@@ -446,7 +486,8 @@ struct fiber : non_copyable {
     * @since 20
     */
     template<bool is_final = false>
-    static inline void suspend(thread_env& e, bool (*cond)(void*) = nullptr) {
+    static inline void suspend(thread_env& e, bool (*cond)(void*) = nullptr)
+    {
         auto j = e.cur;
         if constexpr(is_final) {
             j->done = true; // set flag
@@ -470,7 +511,8 @@ struct fiber : non_copyable {
         suspend<is_final>(fiber::env(), cond);
     }
 
-    FiberLocal& local() {
+    FiberLocal& local()
+    {
         return local_;
     }
 
@@ -478,12 +520,14 @@ struct fiber : non_copyable {
 private:
     static constexpr uint64_t min_stack_size = 32;
 
-    fiber(std::function<void()>&& f, size_t stack_size) {
+    fiber(std::function<void()>&& f, size_t stack_size)
+    {
         fn = std::forward<std::function<void()>>(f);
         id = idx.fetch_add(1, std::memory_order_relaxed);
     }
 
-    static void fiber_entry(fiber* c) {
+    static void fiber_entry(fiber* c)
+    {
         c->fn();
         c->fn = nullptr; // release closure
         suspend<true>();
