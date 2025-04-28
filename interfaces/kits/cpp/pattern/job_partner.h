@@ -49,52 +49,64 @@ namespace ffrt {
  */
 struct job_partner_attr {
     /** QoS level */
-    inline job_partner_attr& qos(qos q) {
+    inline job_partner_attr& qos(qos q)
+    {
         this->qos_ = q;
         return *this;
     }
     /** Max number of partner workers */
-    inline job_partner_attr& max_num(uint64_t v) {
+    inline job_partner_attr& max_num(uint64_t v)
+    {
         this->max_num_ = v;
         return *this;
     }
     /** The waterline of jobs */
-    inline job_partner_attr& scale(uint64_t v) {
+    inline job_partner_attr& scale(uint64_t v)
+    {
         this->scale_ = v;
         return *this;
     }
     /** The waterline's offset */
-    inline job_partner_attr& offset(uint64_t v) {
+    inline job_partner_attr& offset(uint64_t v)
+    {
         this->offset_ = v;
         return *this;
     }
     /** Last partner worker's idle time */
-    inline job_partner_attr& busy(uint64_t us) {
+    inline job_partner_attr& busy(uint64_t us)
+    {
         this->busy_us_ = us;
         return *this;
     }
     /** The depth of job queue */
-    inline job_partner_attr& queue_depth(uint64_t depth) {
+    inline job_partner_attr& queue_depth(uint64_t depth)
+    {
         this->queue_depth_ = depth;
         return *this;
     }
 
-    inline int qos() const {
+    inline int qos() const
+    {
         return this->qos_;
     }
-    inline uint64_t max_num() const {
+    inline uint64_t max_num() const
+    {
         return this->max_num_;
     }
-    inline uint64_t scale() const {
+    inline uint64_t scale() const
+    {
         return this->scale_;
     }
-    inline uint64_t offset() const {
+    inline uint64_t offset() const
+    {
         return this->offset_;
     }
-    inline uint64_t busy() const {
+    inline uint64_t busy() const
+    {
         return this->busy_us_;
     }
-    inline uint64_t queue_depth() const {
+    inline uint64_t queue_depth() const
+    {
         return this->queue_depth_;
     }
 
@@ -115,14 +127,13 @@ private:
 
 /**
  * @brief job_partner
- * 
+ *
  * Provide the function of submitting tasks and waiting for task completion
- * 
+ *
  * @since 20
 */
 template <int UsageId = 0>
 struct job_partner : ref_obj<job_partner<UsageId>>, non_copyable {
-
     /**
     * @brief Retrieve the job_partner instance in the current thread.
     *
@@ -130,7 +141,8 @@ struct job_partner : ref_obj<job_partner<UsageId>>, non_copyable {
     * @return Returns job_partner instance.
     * @since 20
     */
-    static __attribute__((noinline)) auto& get_partner_of_this_thread(const job_partner_attr& attr = {}) {
+    static __attribute__((noinline)) auto& get_partner_of_this_thread(const job_partner_attr& attr = {})
+    {
         static thread_local auto s = ref_obj<job_partner<UsageId>>::make(attr);
         return s;
     }
@@ -146,7 +158,8 @@ struct job_partner : ref_obj<job_partner<UsageId>>, non_copyable {
     * @since 20
     */
     template <bool boost = true>
-    inline int submit(std::function<void()>&& job, void* stack, size_t stack_size) {
+    inline int submit(std::function<void()>&& job, void* stack, size_t stack_size)
+    {
         auto p = job_t::init(std::forward<std::function<void()>>(job), stack, stack_size);
         if (p == nullptr) {
             FFRT_LOGE("job initialize failed, maybe invalid stack_size");
@@ -167,7 +180,8 @@ struct job_partner : ref_obj<job_partner<UsageId>>, non_copyable {
     * @since 20
     */
     template <bool boost = true>
-    inline void submit(std::function<void()>&& job) {
+    inline void submit(std::function<void()>&& job)
+    {
         auto p = new non_suspendable_job_t(std::forward<std::function<void()>>(job), this);
         FFRT_LOGD("non-suspendable job submit: %p", p);
         submit<boost>(non_suspendable_job_func, p);
@@ -181,7 +195,8 @@ struct job_partner : ref_obj<job_partner<UsageId>>, non_copyable {
     * @param job Indicates a job executor function closure.
     * @since 20
     */
-    static inline void submit_to_master(std::function<void()>&& job) {
+    static inline void submit_to_master(std::function<void()>&& job)
+    {
         auto& e = job_t::env();
         auto j = e.cur;
         if (j == nullptr || j->local().partner == e.tl.token) {
@@ -200,7 +215,173 @@ struct job_partner : ref_obj<job_partner<UsageId>>, non_copyable {
     * @since 20
     */
     template<bool help_partner = true, uint64_t master_delay_us = 100>
-    inline int wait() {
+    inline int wait()
+    {
+        return _wait<help_partner, master_delay_us>();
+    }
+
+    /**
+    * @brief Judge current thread is job_partner master or not.
+    *
+    * @return Returns <b>ture</b> is job_partner master;
+            returns <b>false</b> is not job_partner master.
+    * @since 20
+    */
+    inline bool this_thread_is_master()
+    {
+        return job_t::env().tl.token == this;
+    }
+
+private:
+    friend ref_obj<job_partner>;
+    struct fls {
+        std::function<void()> master_f;
+        job_partner* partner;
+    };
+    struct tls {
+        void* token = nullptr;
+    };
+    using job_t = fiber<UsageId, fls, tls>;
+
+    struct non_suspendable_job_t {
+        non_suspendable_job_t(std::function<void()>&& fn, job_partner* p)
+            : fn(std::forward<std::function<void()>>(fn)), partner(p) {}
+        std::function<void()> fn;
+        job_partner* partner;
+    };
+
+    job_partner(const job_partner_attr& attr = {})
+        : name("partner<" + std::to_string(UsageId) + ">" + std::to_string(syscall(SYS_gettid))),
+        attr(attr), partner_q(attr.queue_depth(), name + "_pq"), master_q(attr.queue_depth(), name + "_mq")
+    {
+        concurrency_name = name + "_cc#";
+        partner_num_name = name + "_p#";
+        job_t::env().tl.token = this;
+    }
+
+    template <bool boost>
+    void submit(func_ptr f, void* p)
+    {
+        auto concurrency = job_num.fetch_add(1, std::memory_order_relaxed) + 1;
+        FFRT_TRACE_INT64(concurrency_name.c_str(), concurrency);
+        partner_q.template push<1>(f, p);
+
+        auto wn = partner_num.load(std::memory_order_relaxed);
+        if (boost || attr.offset()) {
+            if (wn < attr.max_num() && partner_q.size() > wn * attr.scale() + attr.offset()) {
+                job_partner_task();
+            }
+        } else {
+            if (wn == 0) {
+                job_partner_task();
+            }
+        }
+    }
+
+    template<class Env>
+    void submit_to_master(Env& e, job_t* p, std::function<void()>&& job)
+    {
+        FFRT_LOGD("job %lu submit to master", (p ? p->id : -1UL));
+        p->local().master_f = std::forward<std::function<void()>>(job);
+        p->suspend(e, submit_to_master_suspend_func);
+    }
+
+    static bool submit_to_master_suspend_func(void* p)
+    {
+        auto partner = ((job_t*)p)->local().partner;
+        partner->master_q.template push<0>(master_run_func, p);
+        partner->notify_master();
+        return true;
+    }
+
+    inline void notify_master()
+    {
+        if (master_wait.exchange(1) == 0) {
+            master_wait.notify_one();
+        }
+    }
+
+    void job_partner_task()
+    {
+        auto partner_n = partner_num.fetch_add(1) + 1;
+        FFRT_TRACE_INT64(partner_num_name.c_str(), partner_n);
+        FFRT_TRACE_SCOPE("%s add task", name.c_str());
+
+        ref_obj<job_partner<UsageId>>::inc_ref();
+        ffrt::submit([this] {
+            auto wn = partner_num.load(std::memory_order_relaxed);
+            if (wn < attr.max_num() && partner_q.size() > wn * attr.scale() + attr.offset()) {
+                job_partner_task();
+            }
+_re_run_partner:
+            while (partner_q.try_run());
+            if (partner_num.load() == 1 && attr.busy() > 0) { // last partner delay
+                FFRT_TRACE_SCOPE("stall");
+                auto s = clock::now();
+                while (clock::ns(s) < attr.busy() * 1000) {
+                    if (partner_q.try_run()) {
+                        goto _re_run_partner;
+                    }
+                    wfe();
+                }
+            }
+            auto partner_n = partner_num.fetch_sub(1) - 1;
+            FFRT_TRACE_INT64(partner_num_name.c_str(), partner_n);
+            if (partner_q.try_run()) {
+                auto partner_n = partner_num.fetch_add(1) + 1;
+                FFRT_TRACE_INT64(partner_num_name.c_str(), partner_n);
+                goto _re_run_partner;
+            }
+            ref_obj<job_partner<UsageId>>::dec_ref();
+            }, {}, {}, task_attr().qos(attr.qos()).name(name.c_str()));
+    }
+
+    static void suspendable_job_func(void* p_)
+    {
+        auto p = (job_t*)p_;
+        FFRT_LOGD("run partner job %lu", p->id);
+        FFRT_TRACE_SCOPE("pjob%lu", p->id);
+        if (p->start()) { // job done
+            auto partner = p->local().partner;
+            auto concurrency = partner->job_num.fetch_sub(1, std::memory_order_acquire) - 1;
+            FFRT_TRACE_INT64(partner->concurrency_name.c_str(), concurrency);
+            if (concurrency == 0) {
+                partner->notify_master();
+            }
+            p->destroy();
+        }
+    }
+
+    static void non_suspendable_job_func(void* p_)
+    {
+        auto p = (non_suspendable_job_t*)p_;
+        FFRT_LOGD("run non-suspendable job %p", p);
+        FFRT_TRACE_SCOPE("nsjob");
+        (p->fn)();
+        auto partner = p->partner;
+        auto concurrency = partner->job_num.fetch_sub(1, std::memory_order_acquire) - 1;
+        FFRT_TRACE_INT64(partner->concurrency_name.c_str(), concurrency);
+        if (concurrency == 0) {
+            partner->notify_master();
+        }
+        delete p;
+    }
+
+    static void master_run_func(void* p_)
+    {
+        auto p = (job_t*)p_;
+        {
+            FFRT_LOGD("run master job %lu", p->id);
+            FFRT_TRACE_SCOPE("mjob%lu", p->id);
+            p->local().master_f();
+            p->local().master_f = nullptr;
+        }
+        p->local().partner->partner_q.template push<1>(suspendable_job_func, p);
+    }
+
+    template<bool help_partner = true, uint64_t master_delay_us = 100>
+    int _wait()
+    {
         if (!this_thread_is_master()) {
             FFRT_LOGE("wait only can be called on master thread");
             return 1;
@@ -242,149 +423,6 @@ _begin_consume_master_job:
 
         FFRT_LOGD("wait success");
         return 0;
-    }
-
-    // 判断当前线程是否为当前job_partner的master
-    inline bool this_thread_is_master() {
-        return job_t::env().tl.token == this;
-    }
-
-private:
-    friend ref_obj<job_partner>;
-    struct fls {
-        std::function<void()> master_f;
-        job_partner* partner;
-    };
-    struct tls {
-        void* token = nullptr;
-    };
-    using job_t = fiber<UsageId, fls, tls>;
-
-    struct non_suspendable_job_t {
-        non_suspendable_job_t(std::function<void()>&& fn, job_partner* p) :
-            fn(std::forward<std::function<void()>>(fn)), partner(p) {}
-        std::function<void()> fn;
-        job_partner* partner;
-    };
-
-    job_partner(const job_partner_attr& attr = {}) :
-        name("partner<" + std::to_string(UsageId) + ">" + std::to_string(syscall(SYS_gettid))),
-        attr(attr), partner_q(attr.queue_depth(), name + "_pq"), master_q(attr.queue_depth(), name + "_mq") {
-        concurrency_name = name + "_cc#";
-        partner_num_name = name + "_p#";
-        job_t::env().tl.token = this;
-    }
-
-    template <bool boost>
-    inline void submit(func_ptr f, void* p) {
-        auto concurrency = job_num.fetch_add(1, std::memory_order_relaxed) + 1;
-        FFRT_TRACE_INT64(concurrency_name.c_str(), concurrency);
-        partner_q.template push<1>(f, p);
-
-        auto wn = partner_num.load(std::memory_order_relaxed);
-        if (boost || attr.offset()) {
-            if (wn < attr.max_num() && partner_q.size() > wn * attr.scale() + attr.offset()) {
-                job_partner_task();
-            }
-        } else {
-            if (wn == 0) {
-                job_partner_task();
-            }
-        }
-    }
-
-    template<class Env>
-    inline void submit_to_master(Env& e, job_t* p, std::function<void()>&& job) {
-        FFRT_LOGD("job %lu submit to master", (p ? p->id : -1UL));
-        p->local().master_f = std::forward<std::function<void()>>(job);
-        p->suspend(e, submit_to_master_suspend_func);
-    }
-
-    static bool submit_to_master_suspend_func(void* p) {
-        auto partner = ((job_t*)p)->local().partner;
-        partner->master_q.template push<0>(master_run_func, p);
-        partner->notify_master();
-        return true;
-    }
-
-    inline void notify_master() {
-        if (master_wait.exchange(1) == 0) {
-            master_wait.notify_one();
-        }
-    }
-
-    inline void job_partner_task() {
-        auto partner_n = partner_num.fetch_add(1) + 1;
-        FFRT_TRACE_INT64(partner_num_name.c_str(), partner_n);
-        FFRT_TRACE_SCOPE("%s add task", name.c_str());
-
-        ref_obj<job_partner<UsageId>>::inc_ref();
-        ffrt::submit([this] {
-            auto wn = partner_num.load(std::memory_order_relaxed);
-            if (wn < attr.max_num() && partner_q.size() > wn * attr.scale() + attr.offset()) {
-                job_partner_task();
-            }
-_re_run_partner:
-            while (partner_q.try_run());
-            if (partner_num.load() == 1 && attr.busy() > 0) { // last partner delay
-                FFRT_TRACE_SCOPE("stall");
-                auto s = clock::now();
-                while (clock::ns(s) < attr.busy() * 1000) {
-                    if (partner_q.try_run()) {
-                        goto _re_run_partner;
-                    }
-                    wfe();
-                }
-            }
-            auto partner_n = partner_num.fetch_sub(1) - 1;
-            FFRT_TRACE_INT64(partner_num_name.c_str(), partner_n);
-            if (partner_q.try_run()) {
-                auto partner_n = partner_num.fetch_add(1) + 1;
-                FFRT_TRACE_INT64(partner_num_name.c_str(), partner_n);
-                goto _re_run_partner;
-            }
-            ref_obj<job_partner<UsageId>>::dec_ref();
-        }, {}, {}, task_attr().qos(attr.qos()).name(name.c_str()));
-    }
-
-    static void suspendable_job_func(void* p_) {
-        auto p = (job_t*)p_;
-        FFRT_LOGD("run partner job %lu", p->id);
-        FFRT_TRACE_SCOPE("pjob%lu", p->id);
-        if (p->start()) { // job done
-            auto partner = p->local().partner;
-            auto concurrency = partner->job_num.fetch_sub(1, std::memory_order_acquire) - 1;
-            FFRT_TRACE_INT64(partner->concurrency_name.c_str(), concurrency);
-            if (concurrency == 0) {
-                partner->notify_master();
-            }
-            p->destroy();
-        }
-    }
-
-    static void non_suspendable_job_func(void* p_) {
-        auto p = (non_suspendable_job_t*)p_;
-        FFRT_LOGD("run non-suspendable job %p", p);
-        FFRT_TRACE_SCOPE("nsjob");
-        (p->fn)();
-        auto partner = p->partner;
-        auto concurrency = partner->job_num.fetch_sub(1, std::memory_order_acquire) - 1;
-        FFRT_TRACE_INT64(partner->concurrency_name.c_str(), concurrency);
-        if (concurrency == 0) {
-            partner->notify_master();
-        }
-        delete p;
-    }
-
-    static void master_run_func(void* p_) {
-        auto p = (job_t*)p_;
-        {
-            FFRT_LOGD("run master job %lu", p->id);
-            FFRT_TRACE_SCOPE("mjob%lu", p->id);
-            p->local().master_f();
-            p->local().master_f = nullptr;
-        }
-        p->local().partner->partner_q.template push<1>(suspendable_job_func, p);
     }
 
     std::string name;
