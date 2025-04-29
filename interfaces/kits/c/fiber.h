@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2023 Huawei Device Co., Ltd.
+ * Copyright (c) 2025 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -24,8 +24,8 @@
  * @param fiber Indicates a pointer to the fiber.
  * @param func Indicates a function pointer when fiber start to run.
  * @param arg Indicates a function argument.
- * @param stack Indicates a function pointer when fiber start to run.
- * @param stack_size Indicates a function argument.
+ * @param stack Indicates the function address.
+ * @param stack_size Indicates the function size.
  * @return Returns <b>ffrt_success</b> if the fiber is initialized;
            returns <b>ffrt_error</b> otherwise.
  * @since 20
