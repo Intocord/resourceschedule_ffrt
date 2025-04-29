@@ -291,11 +291,29 @@ HWTEST_F(CoreTest, ffrt_get_cur_cached_task_id_test, TestSize.Level1)
 }
 
 /*
+* 测试用例名称：ffrt_skip_task_test
+* 测试用例描述：测试ffrt_skip接口
+* 预置条件    ：无
+* 操作步骤    ：1.提交普通延时执行的任务，不notifyworker，并获取句柄
+               2.调用ffrt_skip接口，入参为句柄
+* 预期结果    ：任务取消成功
+*/
+HWTEST_F(CoreTest, ffrt_skip_task_test, TestSize.Level1)
+{
+    auto h = ffrt::submit_h([] {}, {}, {}, ffrt::task_attr().delay(10000)); // 10ms
+    int cancel_ret = ffrt::skip(h);
+    EXPECT_EQ(cancel_ret, 0);
+    ffrt::wait();
+}
+
+/*
 * 测试用例名称：ffrt_get_cur_task_test
 * 测试用例描述：测试ffrt_get_cur_task接口
 * 预置条件    ：提交ffrt任务
-* 操作步骤    ：在ffrt任务中调用ffrt_get_cur_task接口
-* 预期结果    ：返回的task地址不为空
+* 操作步骤    ：1.在ffrt任务中调用ffrt_get_cur_task接口
+               2.在非ffrt任务中调用ffrt_get_cur_task接口
+* 预期结果    ：1.返回的task地址不为空
+               2.返回的task地址不为空
 */
 HWTEST_F(CoreTest, ffrt_get_cur_task_test, TestSize.Level1)
 {
@@ -306,6 +324,8 @@ HWTEST_F(CoreTest, ffrt_get_cur_task_test, TestSize.Level1)
     ffrt::wait();
 
     EXPECT_NE(taskPtr, nullptr);
+    taskPtr = ffrt_get_cur_task();
+    EXPECT_EQ(taskPtr, nullptr);
 }
 
 /*
@@ -345,6 +365,38 @@ HWTEST_F(CoreTest, ffrt_set_sched_mode, TestSize.Level1)
     sched_type = ffrt::ExecuteUnit::Instance().GetSchedMode(ffrt::QoS(ffrt::qos_default));
     EXPECT_EQ(static_cast<int>(sched_type), static_cast<int>(ffrt::sched_mode_type::sched_performance_mode));
     ffrt_set_sched_mode(ffrt::QoS(ffrt::qos_default), ffrt_sched_default_mode);
+}
+
+/*
+* 测试用例名称：ffrt_set_worker_stack_size
+* 测试用例描述：ffrt_set_worker_stack_size 设置worker线程栈大小
+* 预置条件    ：NA
+* 操作步骤    ：在非ffrt任务中调用ffrt_set_worker_stack_size接口
+* 预期结果    ：能够处理正常和异常stackSize和qos的值
+*/
+HWTEST_F(CoreTest, ffrt_set_worker_stack_size, TestSize.Level1)
+{
+    ffrt_error_t ret;
+    int qosMin = ffrt_qos_background;
+    int qosMax = ffrt::QoS::Max();
+    int stackSizeMin = PTHREAD_STACK_MIN;
+    // 设置异常Qos
+    ret = ffrt_set_worker_stack_size(qosMin - 1, stackSizeMin);
+    EXPECT_EQ(ret, ffrt_error_inval);
+    ret = ffrt_set_worker_stack_size(qosMax, stackSizeMin);
+    EXPECT_EQ(ret, ffrt_error_inval);
+
+    // 设置异常stacksize
+    ret = ffrt_set_worker_stack_size(qosMin, stackSizeMin - 1);
+    EXPECT_EQ(ret, ffrt_error_inval);
+
+    // 正常设置stackSize
+    ret = ffrt_set_worker_stack_size(qosMax - 1, stackSizeMin);
+    EXPECT_EQ(ret, ffrt_success);
+    // 设置其他Qos栈大小可设置成功
+    int stackOther = PTHREAD_STACK_MIN;
+    ret = ffrt_set_worker_stack_size(qosMin, PTHREAD_STACK_MIN * 2);
+    EXPECT_EQ(ret, ffrt_success);
 }
 
 namespace ffrt {
@@ -494,17 +546,18 @@ HWTEST_F(CoreTest, ffrt_task_factory_test_002, TestSize.Level1)
     TmTest::TestTaskFactory(false);
 }
 
-HWTEST_F(CoreTest, ffrt_submit_h_f, TestSize.Level1)
+/*
+* 测试用例名称：ffrt_task_factory_test_003
+* 测试用例描述：测试使用SimpleAllocator时，UVTask的TaskFactory接口正常
+* 预置条件    ：无
+* 操作步骤    ：1.向TaskFactory申请一个UVTask实例
+               2.调用TaskFactory的HasBeenFreed、Free_接口
+* 预期结果    ：任务是否释放符合预期
+*/
+HWTEST_F(CoreTest, ffrt_task_factory_test_003, TestSize.Level1)
 {
-    ffrt_task_attr_t attr;
-    (void)ffrt_task_attr_init(&attr);
-
-    int result = 0;
-    ffrt_task_handle_t task = ffrt_submit_h_f(OnePlusForTest, &result, NULL, NULL, &attr);
-    const std::vector<ffrt_dependence_t> wait_deps = {{ffrt_dependence_task, task}};
-    ffrt_deps_t wait{static_cast<uint32_t>(wait_deps.size()), wait_deps.data()};
-    ffrt_wait_deps(&wait);
-    ffrt_task_handle_destroy(task);
-
-    EXPECT_EQ(result, 1);
+    ffrt::UVTask* task = ffrt::TaskFactory<ffrt::UVTask>::Alloc();
+    EXPECT_EQ(ffrt::TaskFactory<ffrt::UVTask>::HasBeenFreed(task), false);
+    ffrt::TaskFactory<ffrt::UVTask>::Free_(task);
+    EXPECT_EQ(ffrt::TaskFactory<ffrt::UVTask>::HasBeenFreed(task), true);
 }

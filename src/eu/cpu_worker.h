@@ -107,8 +107,6 @@ public:
         return domain_id;
     }
 #endif
-        this->worker_mgr = worker_mgr;
-        localFifo.Init(LOCAL_QUEUE_SIZE);
 #ifdef FFRT_PTHREAD_ENABLE
     void Start(void*(*ThreadFunc)(void*), void* args)
     {

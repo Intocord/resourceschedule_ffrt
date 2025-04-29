@@ -329,8 +329,8 @@ void ExecuteUnit::WorkerRetired(CPUWorker *thread)
         }
 #endif
         worker = nullptr;
+        workerNum.fetch_sub(1);
     }
-    workerNum.fetch_sub(1);
 }
 
 PollerRet ExecuteUnit::TryPoll(const CPUWorker *thread, int timeout)
