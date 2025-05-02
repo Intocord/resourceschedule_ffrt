@@ -208,7 +208,7 @@ void QueueHandler::CancelAndWait()
 
 bool QueueHandler::CheckExecutingTask()
 {
-    std::unique_lock lock(mutex_);
+    std::lock_guard lock(mutex_);
     return curTask_ != nullptr && curTask_->curStatus == CoTaskStatus::EXECUTING;
 }
 
@@ -315,7 +315,7 @@ void QueueHandler::Deliver()
 {
     deliverCnt_.fetch_add(1);
     {
-        std::unique_lock lock(mutex_);
+        std::lock_guard lock(mutex_);
         curTask_ = queue_->GetHeadTask();
     }
     QueueTask* task = queue_->Pull();
