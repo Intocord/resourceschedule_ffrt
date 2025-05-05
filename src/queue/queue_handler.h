@@ -94,11 +94,6 @@ public:
         return queue_->GetDueTaskCount();
     }
 
-    inline QueueTask* GetCurTask()
-    {
-        std::unique_lock lock(mutex_);
-        return curTask_;
-    }
 
     inline bool CheckDelayStatus()
     {
@@ -140,9 +135,16 @@ private:
 
     inline void SetCurTask(QueueTask* task)
     {
-        std::unique_lock lock(mutex_);
+        std::lock_guard lock(mutex_);
         curTask_ = task;
     }
+
+    inline QueueTask* GetCurTask()
+    {
+        std::lock_guard lock(mutex_);
+        return curTask_;
+    }
+
 
     // queue info
     std::string name_;
