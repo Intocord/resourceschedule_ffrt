@@ -144,8 +144,6 @@ private:
         std::lock_guard lock(mutex_);
         return curTask_;
     }
-
-
     // queue info
     std::string name_;
     int qos_ = qos_default;

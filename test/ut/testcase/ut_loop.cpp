@@ -198,7 +198,7 @@ HWTEST_F(LoopTest, loop_run_destroy_success, TestSize.Level1)
     pthread_create(&thread, 0, ThreadFunc, loop);
 
     ffrt_loop_stop(loop);
-    pthread_join(thread, NULL);
+    pthread_join(thread, nullptr);
     int ret = ffrt_loop_destroy(loop);
     EXPECT_EQ(ret, 0);
 
