@@ -377,6 +377,23 @@ HWTEST_F(QueueTest, ffrt_queue_dfx_api_0004, TestSize.Level1)
 }
 
 /*
+ * 测试用例名称 : get_queue_id_from_task
+ * 测试用例描述 : 从队列任务中读取queueid
+ * 操作步骤     : 1、创建串行队列，提交任务
+ *               2、在任务中读取queueid
+ * 预期结果    : 读取queueid成功
+ */
+HWTEST_F(QueueTest, get_queue_id_from_task, TestSize.Level1)
+{
+    queue* testQueue = new queue("test_queue");
+    auto t = testQueue->submit_h([] {
+        (void)ffrt::get_queue_id();
+    }, {});
+    testQueue->wait(t);
+    delete testQueue;
+}
+
+/*
  * 测试用例名称 : ffrt_task_attr_set_queue_priority
  * 测试用例描述 : 测试 ffrt_task_attr_set_queue_priority
  * 操作步骤     : 1、调用ffrt_task_attr_set_queue_priority接口设置队列优先级
