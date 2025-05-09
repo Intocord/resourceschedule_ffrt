@@ -104,13 +104,12 @@ __attribute__((constructor)) static void ffrt_init()
         ffrt::SimpleAllocator<ffrt::SCPUEUTask>::LockMem,
         ffrt::SimpleAllocator<ffrt::SCPUEUTask>::UnlockMem);
     ffrt::SchedulerFactory::RegistCb(
-        [] () -> ffrt::TaskScheduler* { return new ffrt::STaskSchedule(); },
+        [] () -> ffrt::TaskScheduler* { return new ffrt::STaskScheduler(); },
         [] (ffrt::TaskScheduler* schd) { delete schd; });
     CoRoutineFactory::RegistCb(
         [] (ffrt::CoTask* task, CoWakeType type) -> void {CoWake(task, type);});
     ffrt::DependenceManager::RegistInsCb(ffrt::SDependenceManager::Instance);
     ffrt::ExecuteUnit::RegistInsCb(ffrt::SExecuteUnit::Instance);
-    ffrt::FFRTScheduler::RegistInsCb(ffrt::SFFRTScheduler::Instance);
     ffrt::SetFuncQosMap(ffrt::QoSMap);
     ffrt::SetFuncQosMax(ffrt::QoSMax);
 }

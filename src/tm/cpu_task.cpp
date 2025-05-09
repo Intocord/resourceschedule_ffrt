@@ -105,13 +105,13 @@ void CPUEUTask::Execute()
     if (!USE_COROUTINE) {
         FFRTFacade::GetDMInstance().onTaskDone(this);
     } else {
+        this->coRoutine->isTaskDone = true;
         /*
             if we call onTaskDone inside coroutine, the memory of task may be recycled.
             1.recycled memory can be used by another submit
             2.task->coRoutine will be recyled and used by another task
             In this scenario, CoStart will crash.
             Because it needs to use task and it's coRoutine to perform some action after task finished.
-         
         */
     }
 }

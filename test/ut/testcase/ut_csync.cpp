@@ -496,7 +496,7 @@ HWTEST_F(SyncTest, conditionTestDataRace, TestSize.Level1)
     th1.join();
 }
 
-HWTEST_F(SyncTest, sharedMutexTestInit, TestSize.Level)
+HWTEST_F(SyncTest, sharedMutexTestInit, TestSize.Level1)
 {
     // init when attr is not nullptr,
     int x = 0;

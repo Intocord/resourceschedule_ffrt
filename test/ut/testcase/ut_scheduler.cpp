@@ -134,6 +134,46 @@ HWTEST_F(SchedulerTest, ffrt_sched_local_push_pop, TestSize.Level1)
 }
 
 /*
+ * 测试用例名称 : ffrt_sched_local_steal
+ * 测试用例描述 : TaskSchduler, 开启本地队列后偷任务
+ * 预置条件    ：无
+ * 操作步骤     : 1.初始化STaskScheduler
+ *               2.push任务到localQueue后保存到本地队列容器中
+ *               3.调用PopTask触发偷取任务
+ * 预期结果    : 偷取任务成功
+ */
+HWTEST_F(SchedulerTest, ffrt_sched_local_steal, TestSize.Level1)
+{
+    STaskScheduler scheduler;
+    scheduler.SetTaskSchedMode(TaskSchedMode::LOCAL_TASK_SCHED_MODE);
+
+    int taskCount = 10;
+
+    SpmcQueue localQueue;
+    localQueue.Init(128);
+
+    for (int i = 0; i < taskCount; i++) {
+        TaskBase* task = new SCPUEUTask(nullptr, nullptr, 0);
+        localQueue.PushTail(task);
+    }
+
+    scheduler.localQueues.emplace(syscall(SYS_gettid) + 1, &localQueue);
+
+    EXPECT_GE(scheduler.GetTotalTaskCnt(), taskCount);
+
+    EXPECT_GE(scheduler.GetPriorityTaskCnt(), 0);
+
+    TaskBase* task = scheduler.PopTask();
+
+    while (task != nullptr) {
+        delete task;
+        task = scheduler.PopTask();
+    }
+
+    EXPECT_EQ(scheduler.GetLocalTaskCnt(), 0);
+}
+
+/*
  * 测试用例名称 : ffrt_sched_local_priority
  * 测试用例描述 : TaskSchduler, 开启本地队列后向优先槽推任务
  * 预置条件    ：无
@@ -194,14 +234,14 @@ HWTEST_F(SchedulerTest, task_runqueue_pop_to_another_fail_test, TestSize.Level1)
     anotherQueue.head_ = 0;
     anotherQueue.capacity_ = localSize;
 
-    for (int i = 0; i < taskCout; i++) {
+    for (int i = 0; i < taskCount; i++) {
         TaskBase* task = new SCPUEUTask(nullptr, nullptr, 0);
         localQueue.PushTail(task);
     }
 
-    int pushCount = localQueue.PopHeadToAnotherQueue(anotherQueue, taskCout, PushTest);
+    int pushCount = localQueue.PopHeadToAnotherQueue(anotherQueue, taskCount, PushTest);
 
-    EXPECT_EQ(localQueue.GetLength(), taskCout - 1);
+    EXPECT_EQ(localQueue.GetLength(), taskCount - 1);
     EXPECT_EQ(anotherQueue.GetLength(), 0);
     EXPECT_EQ(pushCount, 0);
 

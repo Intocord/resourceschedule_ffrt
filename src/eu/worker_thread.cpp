@@ -36,7 +36,8 @@ constexpr int RT_PRIO_MAX = 139;
 namespace ffrt {
 void CPUWorker::WorkerSetup()
 {
-    static int threadIndex[QoS::MaxNum()] = {0};
+    static std::atomic<int> threadIndex[QoS::MaxNum()] = {0};
+    int tid = threadIndex[qos()].fetch_add(1, std::memory_order_relaxed);
     std::string qosStr = std::to_string(qos());
     std::string threadName = std::string(WORKER_THREAD_NAME_PREFIX) + qosStr +
         std::string(WORKER_THREAD_SYMBOL) + std::to_string(tid);
