@@ -503,7 +503,7 @@ int ffrt_set_cpu_worker_max_num(ffrt_qos_t qos, uint32_t num)
         FFRT_LOGE("qos[%d] is invalid.", qos);
         return -1;
     }
-    ffrt::CPUMonitor *monitor = ffrt::FFRTFacade::GetEUInstance().GetCPUMonitor();
+    auto monitor = ffrt::FFRTFacade::GetEUInstance().GetCPUMonitor();
     return monitor->SetWorkerMaxNum(_qos, num);
 }
 
@@ -741,7 +741,7 @@ API_ATTRIBUTE((visibility("default")))
 int ffrt_enable_worker_escape(uint64_t one_stage_interval_ms, uint64_t two_stage_interval_ms,
     uint64_t three_stage_interval_ms, uint64_t one_stage_worker_num, uint64_t two_stage_worker_num)
 {
-    ffrt::CPUMonitor* monitor = ffrt::FFRTFacade::GetEUInstance().GetCPUMonitor();
+    auto monitor = ffrt::FFRTFacade::GetEUInstance().GetCPUMonitor();
     return monitor->SetEscapeEnable(one_stage_interval_ms, two_stage_interval_ms,
         three_stage_interval_ms, one_stage_worker_num, two_stage_worker_num);
 }

@@ -59,7 +59,7 @@ public:
     virtual void NotifyLocalTaskAdded(const QoS& qos) = 0;
     virtual void NotifyWorkers(const QoS& qos, int number) = 0;
     virtual std::mutex* GetSleepCtl(int qos) = 0;
-    virtual CPUMonitor* GetCPUMonitor() = 0;
+    virtual std::shared_ptr<CPUMonitor> GetCPUMonitor() = 0;
 
     WorkerGroupCtl* GetGroupCtl()
     {

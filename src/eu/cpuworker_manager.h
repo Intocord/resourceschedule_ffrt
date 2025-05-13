@@ -67,7 +67,7 @@ public:
     {
         return stealWorkers[qos].load(std::memory_order_relaxed);
     }
-    CPUMonitor* GetCPUMonitor() override
+    std::shared_ptr<CPUMonitor> GetCPUMonitor() override
     {
         return monitor;
     }
@@ -79,7 +79,7 @@ public:
     int GetWorkerCount(const QoS& qos);
     void WorkerJoinTg(const QoS& qos, pid_t pid);
 
-    CPUMonitor* monitor = nullptr;
+    std::shared_ptr<CPUMonitor> monitor = nullptr;
     std::atomic_bool tearDown = false;
     WorkerSleepCtl sleepCtl[QoS::MaxNum()];
     void WorkerLeaveTg(const QoS& qos, pid_t pid);
