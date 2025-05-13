@@ -182,7 +182,7 @@ void QueueHandler::Submit(QueueTask* task)
 void QueueHandler::Cancel()
 {
     FFRT_COND_DO_ERR((queue_ == nullptr), return, "cannot cancel, [queueId=%u] constructed failed", GetQueueId());
-    std::unique_lock lock(mutex_);
+    std::lock_guard lock(mutex_);
     if (queue_->GetHeadTask() == curTask_) {
         curTask_ = nullptr;
     }
@@ -199,7 +199,7 @@ void QueueHandler::CancelAndWait()
         std::this_thread::sleep_for(std::chrono::microseconds(TASK_DONE_WAIT_UNIT));
         desWaitCnt_++;
         if (desWaitCnt_ == TASK_WAIT_COUNT) {
-            std::unique_lock lock(mutex_);
+            std::lock_guard lock(mutex_);
             FFRT_LOGI("Queue Destruct blocked for 5s, %s", GetDfxInfo().c_str());
             desWaitCnt_ = 0;
         }
@@ -208,7 +208,7 @@ void QueueHandler::CancelAndWait()
 
 bool QueueHandler::CheckExecutingTask()
 {
-    std::unique_lock lock(mutex_);
+    std::lock_guard lock(mutex_);
     return curTask_ != nullptr && curTask_->curStatus == CoTaskStatus::EXECUTING;
 }
 
@@ -216,7 +216,7 @@ int QueueHandler::Cancel(const char* name)
 {
     FFRT_COND_DO_ERR((queue_ == nullptr), return INACTIVE,
          "cannot cancel, [queueId=%u] constructed failed", GetQueueId());
-    std::unique_lock lock(mutex_);
+    std::lock_guard lock(mutex_);
     if (queue_->GetHeadTask() != nullptr && queue_->GetHeadTask()->IsMatch(name)) {
         curTask_ = nullptr;
     }
@@ -244,7 +244,7 @@ int QueueHandler::Cancel(QueueTask* task)
     if (ret == SUCC) {
         FFRT_LOGD("cancel task[%llu] %s succ", task->gid, task->label.c_str());
         {
-            std::unique_lock lock(mutex_);
+            std::lock_guard lock(mutex_);
             if (curTask_ == task) {
                 curTask_ = nullptr;
             }
@@ -266,7 +266,7 @@ void QueueHandler::Dispatch(QueueTask* inTask)
         // dfx watchdog
         SetTimeoutMonitor(task);
         task->SetStatus(CoTaskStatus::EXECUTING);
-        curTask_ = task;
+        SetCurTask(task);
         execTaskId_.store(task->gid);
 
         // run user task
@@ -314,10 +314,7 @@ void QueueHandler::Dispatch(QueueTask* inTask)
 void QueueHandler::Deliver()
 {
     deliverCnt_.fetch_add(1);
-    {
-        std::unique_lock lock(mutex_);
-        curTask_ = queue_->GetHeadTask();
-    }
+    SetCurTask(queue_->GetHeadTask());
     QueueTask* task = queue_->Pull();
     deliverCnt_.fetch_sub(1);
     if (task != nullptr) {
@@ -453,8 +450,8 @@ std::string QueueHandler::GetDfxInfo() const
 std::pair<uint64_t, uint64_t> QueueHandler::EvaluateTaskTimeout(uint64_t timeoutThreshold,
     uint64_t timeoutUs, std::stringstream& ss)
 {
-    std::unique_lock lock(mutex_);
-    std::unique_lock mapLock(queue_->mutex_);
+    std::lock_guard lock(mutex_);
+    std::lock_guard mapLock(queue_->mutex_);
     if (curTask_ == nullptr) {
         return std::make_pair(INVALID_GID, UINT64_MAX);
     }
@@ -564,7 +561,7 @@ void QueueHandler::CheckSchedDeadline()
     std::vector<uint64_t> timeoutTaskId;
     // Collecting Timeout Tasks
     {
-        std::unique_lock lock(mutex_);
+        std::lock_guard lock(mutex_);
         uint64_t threshold = std::chrono::duration_cast<std::chrono::microseconds>(
                 std::chrono::steady_clock::now().time_since_epoch()).count() + SCHED_TIME_ACC_ERROR_US;
 
@@ -604,7 +601,7 @@ void QueueHandler::AddSchedDeadline(QueueTask* task)
         return;
     }
 
-    std::unique_lock lock(mutex_);
+    std::lock_guard lock(mutex_);
     schedDeadline_.insert({task, task->GetSchedTimeout() + task->GetUptime()});
 
     if (!initSchedTimer_) {
@@ -622,7 +619,7 @@ void QueueHandler::AddSchedDeadline(QueueTask* task)
 
 void QueueHandler::RemoveSchedDeadline(QueueTask* task)
 {
-    std::unique_lock lock(mutex_);
+    std::lock_guard lock(mutex_);
     schedDeadline_.erase(task);
 }
 

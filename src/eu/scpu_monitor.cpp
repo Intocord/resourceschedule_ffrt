@@ -162,7 +162,6 @@ void SCPUMonitor::Poke(const QoS& qos, uint32_t taskCount, TaskNotifyType notify
     }
 
     if ((static_cast<uint32_t>(workerCtrl.sleepingWorkerNum) > 0) && (runningNum < workerCtrl.maxConcurrency)) {
-        lock.unlock();
         ops.WakeupWorkers(qos);
     } else if ((runningNum < workerCtrl.maxConcurrency) && (totalNum < workerCtrl.hardLimit)) {
         workerCtrl.executionNum++;
