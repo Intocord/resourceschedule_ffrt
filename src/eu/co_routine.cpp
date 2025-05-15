@@ -50,8 +50,6 @@ using namespace ffrt;
 static inline void CoStackCheck(CoRoutine* co)
 {
     if (unlikely(co->stkMem.magic != STACK_MAGIC)) {
-        FFRT_SYSEVENT_LOGE("sp offset:%p.\n", co->stkMem.stk +
-            co->stkMem.size - co->ctx.storage[FFRT_REG_SP]);
         FFRT_SYSEVENT_LOGE("stack over flow, check local variable in you tasks"
             " or use api 'ffrt_task_attr_set_stack_size'.\n");
         if (ExecuteCtx::Cur()->task != nullptr) {
@@ -426,11 +424,6 @@ int CoStart(ffrt::CoTask* task, CoRoutineEnv* coRoutineEnv)
 #ifdef FFRT_ASYNC_STACKTRACE
         FFRTSetStackId(task->stackId);
 #endif
-#ifdef ENABLE_HITRACE_CHAIN
-        if (task->traceId_.valid == HITRACE_ID_VALID) {
-            HiTraceChainRestoreId(&task->traceId_);
-        }
-#endif
         FFRT_TASK_BEGIN(task->label, task->gid);
         CoSwitchInTransaction(task);
 #ifdef FFRT_TASK_LOCAL_ENABLE
@@ -448,12 +441,6 @@ int CoStart(ffrt::CoTask* task, CoRoutineEnv* coRoutineEnv)
 		__sanitizer_finish_switch_fiber(co->asanFakeStack, (const void **)&co->asanFiberAddr, &co->asanFiberSize);
 #endif
         FFRT_TASK_END();
-#ifdef ENABLE_HITRACE_CHAIN
-        task->traceId_ = HiTraceChainGetId();
-        if (task->traceId_.valid == HITRACE_ID_VALID) {
-            HiTraceChainClearId();
-        }
-#endif
         ffrt::TaskLoadTracking::End(task); // Todo: deal with CoWait()
         CoStackCheck(co);
 
