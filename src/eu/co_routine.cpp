@@ -54,7 +54,7 @@ static inline void CoStackCheck(CoRoutine* co)
             " or use api 'ffrt_task_attr_set_stack_size'.\n");
         if (ExecuteCtx::Cur()->task != nullptr) {
             auto curTask = ExecuteCtx::Cur()->task;
-            FFRT_LOGE("task name[%s], gid[%lu], submit_tid[%d]",
+            FFRT_SYSEVENT_LOGE("task name[%s], gid[%lu], submit_tid[%d]",
                 curTask->GetLabel().c_str(), curTask->gid, curTask->fromTid);
         }
         abort();
@@ -101,7 +101,7 @@ bool IsTaskLocalEnable(ffrt::CoTask* task)
     }
 
     if (static_cast<CPUEUTask*>(task)->tsd == nullptr) {
-        FFRT_LOGE("taskLocal enabled but task tsd invalid");
+        FFRT_SYSEVENT_LOGE("taskLocal enabled but task tsd invalid");
         return false;
     }
 
