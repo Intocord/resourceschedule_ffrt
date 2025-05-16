@@ -521,7 +521,7 @@ void AppendTaskInfo(std::ostringstream& oss, TaskBase* task)
 
 std::string SaveKeyInfo(void)
 {
-    ffrt::CPUMonitor *monitor = ffrt::FFRTFacade::GetEUInstance().GetCPUMonitor();
+    auto monitor = ffrt::FFRTFacade::GetEUInstance().GetCPUMonitor();
     std::ostringstream oss;
 
     monitor->WorkerInit();

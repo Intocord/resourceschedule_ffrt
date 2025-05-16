@@ -62,7 +62,7 @@ class CPUMonitor;
 class CPUManagerStrategy {
 public:
     static WorkerThread* CreateCPUWorker(const QoS& qos, void* manager);
-    static CPUMonitor* CreateCPUMonitor(void* manager);
+    static std::shared_ptr<CPUMonitor> CreateCPUMonitor(void* manager);
     static inline void SetSchedMode(const QoS qos, const sched_mode_type mode)
     {
         schedMode[qos()] = mode;

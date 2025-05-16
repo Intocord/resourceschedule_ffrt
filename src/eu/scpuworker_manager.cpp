@@ -78,7 +78,7 @@ SCPUWorkerManager::~SCPUWorkerManager()
             FFRT_SYSEVENT_LOGE("erase qos[%d] threads failed", qos);
         }
     }
-    delete monitor;
+
     // We should delay the destruction of this object, until it is
     // threads that call WorkerRetired are done. Otherwise,
     // `CPUWorkerManager::WorkerRetired` can end up accessing freed

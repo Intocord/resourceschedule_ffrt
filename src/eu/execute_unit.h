@@ -71,7 +71,7 @@ public:
         return wManager[static_cast<size_t>(DevType::CPU)]->GetWorkerNum();
     }
 
-    CPUMonitor* GetCPUMonitor()
+    std::shared_ptr<CPUMonitor> GetCPUMonitor()
     {
         return wManager[static_cast<size_t>(DevType::CPU)]->GetCPUMonitor();
     }

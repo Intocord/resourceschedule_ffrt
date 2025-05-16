@@ -52,7 +52,7 @@ WorkerThread* CPUManagerStrategy::CreateCPUWorker(const QoS& qos, void* manager)
     return new (std::nothrow) CPUWorker(qos, std::move(ops), pIns);
 }
 
-CPUMonitor* CPUManagerStrategy::CreateCPUMonitor(void* manager)
+std::shared_ptr<CPUMonitor> CPUManagerStrategy::CreateCPUMonitor(void* manager)
 {
     SCPUWorkerManager* pIns = reinterpret_cast<SCPUWorkerManager*>(manager);
     // default strategy of monitor ops
@@ -63,6 +63,6 @@ CPUMonitor* CPUManagerStrategy::CreateCPUMonitor(void* manager)
         [pIns] (const QoS& qos) { return pIns->GetWorkerCount(qos); },
         SCPUMonitor::HandleTaskNotifyDefault,
     };
-    return new SCPUMonitor(std::move(ops));
+    return std::make_shared<SCPUMonitor>(std::move(ops));
 }
 }
