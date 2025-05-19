@@ -288,21 +288,25 @@ HWTEST_F(WorkerManagerTest, PickUpTaskBatch, TestSize.Level1)
 HWTEST_F(WorkerManagerTest, SetWorkerStackSizeTest, TestSize.Level1)
 {
     size_t originStackSize = 0;
-    std::unique_ptr<WorkerThread> originThread = std::make_unique<WorkerThread>(6);
+    constexpr size_t newStackSize = 12 * 1024 * 1024;
+    // Note that even if 6 is greater than qos_max, the constructor will
+    // make sure qos will be set to a valid value.
+    auto qos = QoS(6);
+    std::unique_ptr<WorkerThread> originThread = std::make_unique<WorkerThread>(qos);
     pthread_attr_getstacksize(&originThread->attr_, &originStackSize);
 
-    EXPECT_EQ(set_worker_stack_size(6, 1), ffrt_error_inval);
-    EXPECT_EQ(set_worker_stack_size(6, 12 * 1024 * 1024), ffrt_success);
+    EXPECT_EQ(set_worker_stack_size(qos, 1), ffrt_error_inval);
+    EXPECT_EQ(set_worker_stack_size(qos, newStackSize), ffrt_success);
 
-    std::unique_ptr<WorkerThread> thread = std::make_unique<WorkerThread>(6);
+    std::unique_ptr<WorkerThread> thread = std::make_unique<WorkerThread>(qos);
     size_t stackSize = 0;
     pthread_attr_getstacksize(&thread->attr_, &stackSize);
-    EXPECT_EQ(stackSize, 12 * 1024 * 1024);
+    EXPECT_EQ(stackSize, newStackSize);
 
     ffrt::WorkerGroupCtl* groupCtl = ffrt::FFRTFacade::GetEUInstance().GetGroupCtl();
-    groupCtl[6].threads.insert({thread.get(), std::move(thread)});
-    EXPECT_EQ(set_worker_stack_size(6, 12 * 1024 * 1024), ffrt_error);
+    groupCtl[qos].threads.insert({thread.get(), std::move(thread)});
+    EXPECT_EQ(set_worker_stack_size(qos, newStackSize), ffrt_error);
 
-    groupCtl[6].threads.clear();
-    EXPECT_EQ(set_worker_stack_size(6, originStackSize), ffrt_success);
+    groupCtl[qos].threads.clear();
+    EXPECT_EQ(set_worker_stack_size(qos, originStackSize), ffrt_success);
 }
