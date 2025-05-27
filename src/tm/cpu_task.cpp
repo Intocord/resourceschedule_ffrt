@@ -47,6 +47,7 @@ void CPUEUTask::SetQos(const QoS& newQos)
 void CPUEUTask::Submit()
 {
     status = TaskStatus::SUBMITTED;
+    this->SetStatus(TaskStatus::SUBMITTED);
     FFRTTraceRecord::TaskSubmit<ffrt_normal_task>(qos_, &createTime, &fromTid);
 }
 
@@ -55,6 +56,7 @@ void CPUEUTask::Ready()
     int qos = qos_();
     bool notifyWorker = notifyWorker_;
     this->status = TaskStatus::READY;
+    this->SetStatus(TaskStatus::READY);
     FFRTFacade::GetSchedInstance()->GetScheduler(this->qos_).PushTaskGlobal(this);
     FFRTTraceRecord::TaskEnqueue<ffrt_normal_task>(qos);
     if (notifyWorker) {
@@ -95,6 +97,7 @@ void CPUEUTask::Execute()
     if (likely(__atomic_compare_exchange_n(&skipped, &exp, ffrt::SkipStatus::EXECUTED, 0,
         __ATOMIC_ACQUIRE, __ATOMIC_RELAXED))) {
         status = TaskStatus::EXECUTING;
+        SetStatus(TaskStatus::EXECUTING);
         f->exec(f);
     }
     FFRT_TASKDONE_MARKER(gid);
@@ -103,6 +106,7 @@ void CPUEUTask::Execute()
         status = TaskStatus::FINISH;
     }
     if (!USE_COROUTINE) {
+        SetStatus(TaskStatus::FINISH);
         FFRTFacade::GetDMInstance().onTaskDone(this);
     } else {
         this->coRoutine->isTaskDone = true;

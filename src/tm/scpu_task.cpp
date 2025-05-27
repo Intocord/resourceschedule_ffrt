@@ -124,6 +124,7 @@ void SCPUEUTask::Finish()
         DecDeleteRef();
     } else {
         status = TaskStatus::WAIT_RELEASING;
+        SetStatus(TaskStatus::WAIT_RELEASING);
     }
 }
 
