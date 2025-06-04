@@ -113,7 +113,7 @@ void ExecuteUnit::BindWG(QoS& qos)
     std::shared_lock<std::shared_mutex> lck(tgwrap.tgMutex);
     for (auto &thread : tgwrap.threads) {
         pid_t tid = thread.first->Id();
-        if (!JoinWG(tid)) {
+        if (!JoinWG(tid, qos)) {
             FFRT_SYSEVENT_LOGE("Failed to Join Thread %d", tid);
         }
     }
@@ -340,7 +340,16 @@ PollerRet ExecuteUnit::TryPoll(const CPUWorker *thread, int timeout)
     }
     CPUWorkerGroup &group = workerGroup[thread->GetQos()];
     if (group.pollersMtx.try_lock()) {
-        group.polling_ = 1;
+        /* The required orders on these operations are not clear from the code.
+         * To ensure correctness, we try to enforce all ordering (by preserving program oder).
+         * We forbid moving the updates to polling_ into the critical sections, e.g., of IntoPollWait.
+         * This is achieved by using matching seq_cst order on the first store and the atomic load
+         * (see SExecuteUnit::WorkerIdleAction),
+         * which ensures the atomic store can't be observed to occur
+         * in the critical section of IntoPollWait, and a release barrier
+         * on the second store to ensure it can not be observed to have been moved up.
+         */
+        group.polling_ = true;
         if (timeout == -1) {
             IntoPollWait(thread->GetQos());
         }
@@ -348,7 +357,8 @@ PollerRet ExecuteUnit::TryPoll(const CPUWorker *thread, int timeout)
         if (timeout == -1) {
             workerGroup[thread->GetQos()].OutOfPollWait();
         }
-        group.polling_ = 0;
+        /* release barrier is used here to ensure this write does not move up */
+        group.polling_.store(false, std::memory_order_release);
         group.pollersMtx.unlock();
         return ret;
     }
@@ -358,8 +368,8 @@ PollerRet ExecuteUnit::TryPoll(const CPUWorker *thread, int timeout)
 void ExecuteUnit::WorkerJoinTg(const QoS &qos, pid_t pid)
 {
     std::shared_lock<std::shared_mutex> lock(workerGroup[qos()].tgMutex);
-    if (qos == qos_user_interactive) {
-        (void)JoinWG(pid);
+    if (qos == qos_user_interactive || qos > qos_max) {
+        (void)JoinWG(pid, qos);
         return;
     }
     auto &tgwrap = workerGroup[qos()];
@@ -376,8 +386,8 @@ void ExecuteUnit::WorkerJoinTg(const QoS &qos, pid_t pid)
 
 void ExecuteUnit::WorkerLeaveTg(const QoS &qos, pid_t pid)
 {
-    if (qos == qos_user_interactive) {
-        (void)LeaveWG(pid);
+    if (qos == qos_user_interactive || qos > qos_max) {
+        (void)LeaveWG(pid, qos);
         return;
     }
     auto &tgwrap = workerGroup[qos()];

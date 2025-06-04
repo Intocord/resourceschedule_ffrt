@@ -147,7 +147,7 @@ public:
     BlockType blockType { BlockType::BLOCK_COROUTINE }; // block type for lagacy mode changing
     std::mutex mutex_; // used in coroute
     std::condition_variable waitCond_; // cv for thread wait
-    TaskStatus curStatus = TaskStatus::PENDING;
+    std::atomic<TaskStatus> curStatus = TaskStatus::PENDING;
     TaskStatus preStatus = TaskStatus::PENDING;
     uint64_t statusTime = TimeStampCntvct();
 
