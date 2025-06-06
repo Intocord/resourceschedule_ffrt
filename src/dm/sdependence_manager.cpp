@@ -50,6 +50,7 @@ SDependenceManager::SDependenceManager() : criticalMutex_(Entity::Instance()->cr
 #ifdef FFRT_WORKER_MONITOR
     WorkerMonitor::GetInstance();
 #endif
+    QueueMonitor::GetInstance();
     ExecuteUnit::Instance();
 
 #ifdef FFRT_OH_TRACE_ENABLE
