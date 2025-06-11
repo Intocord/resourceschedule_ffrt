@@ -25,7 +25,7 @@ void UVTask::Ready()
 {
     QoS taskQos = qos_;
     FFRTTraceRecord::TaskSubmit<ffrt_uv_task>(taskQos);
-    status = TaskStatus::READY;
+    SetTaskStatus(TaskStatus::READY);
     if (FFRTFacade::GetSchedInstance()->GetScheduler(taskQos).PushUVTaskToWaitingQueue(this)) {
         FFRTTraceRecord::TaskEnqueue<ffrt_uv_task>(taskQos);
         return;

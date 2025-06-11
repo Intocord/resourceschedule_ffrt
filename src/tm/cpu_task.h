@@ -80,15 +80,14 @@ public:
 
     void Pop() override
     {
-        SetStatus(TaskStatus::POPED);
-        status = TaskStatus::POPED;
+        SetTaskStatus(TaskStatus::POPPED);
     }
 
     void Execute() override;
 
     void Cancel() override
     {
-        status = TaskStatus::CANCELED;
+        SetTaskStatus(TaskStatus::CANCELED);
     }
 
     void FreeMem() override;

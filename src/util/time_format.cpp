@@ -169,7 +169,7 @@ std::string StatusToString(TaskStatus status)
         {TaskStatus::DEQUEUED,    "DEQUEUED"},
         {TaskStatus::SUBMITTED,    "SUBMITTED"},
         {TaskStatus::READY,    "READY"},
-        {TaskStatus::POPED,    "POPED"},
+        {TaskStatus::POPPED,    "POPPED"},
         {TaskStatus::EXECUTING,    "EXECUTING"},
         {TaskStatus::THREAD_BLOCK,    "THREAD_BLOCK"},
         {TaskStatus::COROUTINE_BLOCK,    "COROUTINE_BLOCK"},
