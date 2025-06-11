@@ -123,7 +123,7 @@ void SCPUEUTask::Finish()
         lck.unlock();
         DecDeleteRef();
     } else {
-        SetTaskStatus(TaskStatus::WAIT_RELEASING);
+        SetStatus(TaskStatus::WAIT_RELEASING);
     }
 }
 
