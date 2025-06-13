@@ -180,11 +180,14 @@ HWTEST_F(DfxTest, queue_dfx_bbox_queue_task_0001, TestSize.Level0)
 */
 HWTEST_F(DfxTest, dfx_bbox_normal_task_0002, TestSize.Level0)
 {
+    std::atomic<int> x = 0;
     SaveTheBbox();
-    ffrt::submit([]() {
+    ffrt::submit([&x]() {
+        x++;
         RecordDebugInfo();
     });
     ffrt::wait();
+    EXPECT_EQ(x, 1);
 }
 
 static inline void stall_us_impl(size_t us)
