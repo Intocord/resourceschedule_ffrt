@@ -94,10 +94,22 @@ public:
         return taskSchedMode;
     }
 
-    void CancelUVWork(ffrt_executor_task_t* uvWork)
+    bool CancelUVWork(ffrt_executor_task_t* uvWork)
     {
         {
+
             std::lock_guard lg(*GetMutex());
+            /* note that reading uvWork->wq must happen under lock-protection
+             * there must be mutual exclusion with `ffrt::UVTask::SetDequeued`
+             * otherwise a data-race might occur.
+             * Currently `SetDequeued` happens under the protection of both
+             * `*GetMutex()` and `cancelMtx`. So it suffices to read
+             * `wq` under  `*GetMutex()`.
+             */
+            if (!reinterpret_cast<LinkedList*>(uvWork->wq)->InList()) {
+                FFRT_SYSEVENT_LOGW("the task has been picked, or has not been inserted");
+                return false;
+            }
             auto iter = std::remove_if(uvTaskWaitingQueue_.begin(), uvTaskWaitingQueue_.end(), [uvWork](UVTask* task) {
                 if (task->uvWork == uvWork) {
                     return true;
@@ -106,7 +118,7 @@ public:
             });
             if (iter != uvTaskWaitingQueue_.end()) {
                 uvTaskWaitingQueue_.erase(iter, uvTaskWaitingQueue_.end());
-                return;
+                return true;
             }
         }
 
@@ -117,6 +129,7 @@ public:
         } else {
             cancelMap_[uvWork] = 1;
         }
+        return true;
     }
 
     inline SpmcQueue* GetWorkerLocalQueue(pid_t pid)
