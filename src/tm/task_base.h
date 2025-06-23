@@ -94,9 +94,19 @@ public:
 
     inline void SetStatus(TaskStatus statusIn)
     {
-        statusTime = TimeStampCntvct();
-        preStatus = curStatus;
-        curStatus = statusIn;
+        /* Note this function can be called concurrently.
+         * The following accesses can be interleaved.
+         * We use atomic relaxed accesses in order to
+         * combat data-races without incurring performance
+         * overhead. Currently statusTime & preStatus
+         * are only used in printing debug information
+         * and don't play a role in the logic. curStatus
+         * plays a role, so one needs to check if stronger
+         * barriers are needed.
+         */
+        UpdateStatusTime();
+        preStatus.store(GetStatus(), std::memory_order_relaxed);
+        curStatus.store(statusIn, std::memory_order_relaxed);
     }
 
     // delete ref setter functions, for memory management
@@ -115,6 +125,24 @@ public:
         return v;
     }
 
+    inline void UpdateStatusTime()
+    {
+        auto t = TimeStampCntvct();
+        statusTime.store(t, std::memory_order_relaxed);
+    }
+    inline uint64_t GetStatusTime()
+    {
+        return statusTime.load(std::memory_order_relaxed);
+    }
+    inline TaskStatus GetStatus()
+    {
+        return curStatus.load(std::memory_order_relaxed);
+    }
+    inline TaskStatus GetPreStatus()
+    {
+        return preStatus.load(std::memory_order_relaxed);
+    }
+
     // returns the current g_taskId value
     static uint32_t GetLastGid();
 
@@ -124,19 +152,19 @@ public:
     const uint64_t gid; // global unique id in this process
     QoS qos_ = qos_default;
     std::atomic_uint32_t rc = 1; // reference count for delete
-    TaskStatus curStatus = TaskStatus::PENDING;
-    TaskStatus preStatus = TaskStatus::PENDING;
 
 #ifdef FFRT_ASYNC_STACKTRACE
     uint64_t stackId = 0;
 #endif
 
     struct HiTraceIdStruct traceId_ = {};
-
-    uint64_t statusTime = TimeStampCntvct();
     uint64_t createTime {0};
     uint64_t executeTime {0};
     int32_t fromTid {0};
+    private:
+    std::atomic<uint64_t> statusTime = TimeStampCntvct();
+    std::atomic<TaskStatus> preStatus = TaskStatus::PENDING;
+    std::atomic<TaskStatus> curStatus = TaskStatus::PENDING;
 };
 
 class CoTask : public TaskBase {
@@ -174,12 +202,6 @@ public:
         return label;
     }
 
-    void SetStatus(TaskStatus statusIn)
-    {
-        statusTime = TimeStampCntvct();
-        preStatus = curStatus;
-        curStatus = statusIn;
-    }
 protected:
     BlockType blockType { BlockType::BLOCK_COROUTINE }; // block type for lagacy mode changing
 };

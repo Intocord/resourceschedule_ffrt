@@ -272,11 +272,11 @@ void WorkerMonitor::CheckTaskStatus()
 uint64_t WorkerMonitor::CalculateTaskTimeout(CPUEUTask* task, uint64_t timeoutThreshold)
 {
     // 主动延时的任务不检测
-    if (isDelayingTask(task) || (task->delayTime > 0 && task->curStatus == TaskStatus::SUBMITTED)) {
+    if (isDelayingTask(task) || (task->delayTime > 0 && task->GetStatus() == TaskStatus::SUBMITTED)) {
         return UINT64_MAX;
     }
 
-    uint64_t curTaskTime = task->statusTime;
+    uint64_t curTaskTime = task->GetStatusTime();
     uint64_t timeoutCount = task->timeoutTask.timeoutCnt;
 
     if (curTaskTime + timeoutCount * timeoutUs_ < timeoutThreshold) {
@@ -295,9 +295,9 @@ bool WorkerMonitor::ControlTimeoutFreq(CPUEUTask* task)
 
 void WorkerMonitor::RecordTimeoutTaskInfo(CPUEUTask* task)
 {
-    uint64_t curTaskTime = task->statusTime;
-    TaskStatus curTaskStatus = task->curStatus;
-    TaskStatus preTaskStatus = task->preStatus;
+    uint64_t curTaskTime = task->GetStatusTime();
+    TaskStatus curTaskStatus = task->GetStatus();
+    TaskStatus preTaskStatus = task->GetPreStatus();
 
     TimeoutTask& timeoutTskInfo = task->timeoutTask;
     if (task->gid == timeoutTskInfo.taskGid && curTaskStatus == timeoutTskInfo.taskStatus) {
