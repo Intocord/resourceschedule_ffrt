@@ -357,7 +357,7 @@ HWTEST_F(DfxTest, hitrace_test_poller, TestSize.Level0)
     // 调用PollOnce,预计timerMap_为空，全部清除
     usleep(sleepTime);
     poller.PollOnce(1);
-    EXPECT_EQ(true, poller.DetemineEmptyMap());
+    EXPECT_EQ(true, poller.DetermineEmptyMap());
 
     uint64_t timeout3 = 10000;
     uint64_t timeout4 = 100;
