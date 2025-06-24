@@ -69,6 +69,7 @@ public:
 
     static void FreeMem_(T* t)
     {
+        t->~T();
         Instance()->free_(t);
     }
 
@@ -186,7 +187,6 @@ private:
     void free(T* t)
     {
         std::lock_guard<decltype(lock)> lk(lock);
-        t->~T();
         if (basePtr != nullptr &&
             basePtr <= t &&
             static_cast<size_t>(reinterpret_cast<uintptr_t>(t)) <
