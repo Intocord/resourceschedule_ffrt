@@ -74,9 +74,6 @@ void CPUEUTask::FreeMem()
 #endif
     auto f = reinterpret_cast<ffrt_function_header_t*>(func_storage);
     if ((f->reserve[0] & MASK_FOR_HCS_TASK) != MASK_FOR_HCS_TASK) {
-        if (f->destroy) {
-            f->destroy(f);
-        }
         TaskFactory<CPUEUTask>::Free(this);
         return;
     }
@@ -97,6 +94,11 @@ void CPUEUTask::Execute()
         SetStatus(TaskStatus::EXECUTING);
         f->exec(f);
     }
+    if ((f->reserve[0] & MASK_FOR_HCS_TASK) != MASK_FOR_HCS_TASK) {
+        if (f->destroy) {
+            f->destroy(f);
+        }
+    }
     FFRT_TASKDONE_MARKER(gid);
     // skipped task can not be marked as finish
     if (curStatus == TaskStatus::EXECUTING) {
@@ -114,6 +116,24 @@ void CPUEUTask::Execute()
         */
         coRoutine->isTaskDone = true;
     }
+}
+
+BlockType CPUEUTask::Block()
+{
+    if (curStatus == TaskStatus::FINISH) {
+        FFRT_SYSEVENT_LOGE("task %s, gid %lu has finished, will be blocked on thread", label.c_str(), gid);
+        blockType = BlockType::BLOCK_THREAD;
+        SetStatus(TaskStatus::THREAD_BLOCK);
+        return blockType;
+    }
+    if (USE_COROUTINE && !IsRoot() && legacyCountNum <= 0) {
+        blockType = BlockType::BLOCK_COROUTINE;
+        SetStatus(TaskStatus::COROUTINE_BLOCK);
+    } else {
+        blockType = BlockType::BLOCK_THREAD;
+        SetStatus(TaskStatus::THREAD_BLOCK);
+    }
+    return blockType;
 }
 
 CPUEUTask::CPUEUTask(const task_attr_private *attr, CPUEUTask *parent, const uint64_t &id)

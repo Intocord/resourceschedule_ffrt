@@ -82,6 +82,7 @@ void QueueTask::Ready()
 
 void QueueTask::Finish()
 {
+    SetStatus(TaskStatus::FINISH);
     if (createTime != 0) {
         FFRTTraceRecord::TaskDone<ffrt_queue_task>(qos_(), this);
     }
