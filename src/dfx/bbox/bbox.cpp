@@ -696,26 +696,6 @@ void DumpCoYieldTaskBacktrace(CoTask* coTask, std::ostringstream& oss)
     }
 }
 
-template <typename TaskType>
-std::vector<void*> GetUnfreedTasksFiltered()
-{
-    std::vector<void*> unfreed;
-    {
-        TaskMemScopedLock<TaskType> lock;
-        unfreed = TaskFactory<TaskType>::GetUnfreedMem();
-
-        // Filter out tasks where the reference count increment failed.
-        unfreed.erase(
-            std::remove_if(unfreed.begin(), unfreed.end(),
-                [](void* task) {
-                    return !IncDeleteRefIfPositive(reinterpret_cast<TaskType*>(task));
-                }),
-            unfreed.end()
-        );
-    }
-    return unfreed;
-}
-
 std::string SaveNormalTaskStatusInfo(void)
 {
     std::string ffrtStackInfo;
