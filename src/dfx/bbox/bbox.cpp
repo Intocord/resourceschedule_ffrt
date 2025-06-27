@@ -720,7 +720,7 @@ std::string SaveNormalTaskStatusInfo(void)
 {
     std::string ffrtStackInfo;
     std::ostringstream ss;
-    std::vector<void*> unfree = TaskFactory<CPUEUTask>::GetUnfreedTaskFiltered();
+    std::vector<void*> unfree = TaskFactory<CPUEUTask>::GetUnfreedTasksFiltered();
     if (unfree.size() == 0) {
         return ffrtStackInfo;
     }

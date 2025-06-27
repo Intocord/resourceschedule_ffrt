@@ -61,7 +61,7 @@ public:
                 [](void* task) {
                     return !IncDeleteRefIfPositive(reinterpret_cast<TaskBase*>(task));
                 }),
-            unfreed.end();
+            unfreed.end()
         );
         UnlockMem();
         return unfreed;
