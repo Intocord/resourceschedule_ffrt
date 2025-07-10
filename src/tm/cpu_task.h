@@ -29,7 +29,6 @@
 #include "task_base.h"
 #include "eu/co_routine.h"
 #include "core/task_attr_private.h"
-#include "dfx/log/ffrt_log_api.h"
 #include "eu/func_manager.h"
 #ifdef FFRT_ASYNC_STACKTRACE
 #include "dfx/async_stack/ffrt_async_stack.h"
@@ -104,17 +103,7 @@ public:
 
     void Execute() override;
 
-    BlockType Block() override
-    {
-        if (USE_COROUTINE && !IsRoot() && legacyCountNum <= 0) {
-            blockType = BlockType::BLOCK_COROUTINE;
-            SetStatus(TaskStatus::COROUTINE_BLOCK);
-        } else {
-            blockType = BlockType::BLOCK_THREAD;
-            SetStatus(TaskStatus::THREAD_BLOCK);
-        }
-        return blockType;
-    }
+    BlockType Block() override;
 
     void Wake() override
     {
