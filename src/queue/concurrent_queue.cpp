@@ -206,7 +206,6 @@ int ConcurrentQueue::WaitAll()
             }
         }
     }
-
     waitingAll_ = false;
     waitingMap_.clear();
     return 0;
@@ -252,6 +251,9 @@ int ConcurrentQueue::PushAndCalConcurrency(QueueTask* task, ffrt_queue_priority_
     if (task == whenMapVec_[taskPriority].begin()->second) {
         lock.unlock();
         cond_.notify_all();
+        // Note that the caller of PushAndCalConcurrency assumes the lock
+        // will still be held after the return.
+        lock.lock();
     }
 
     return SUCC;
