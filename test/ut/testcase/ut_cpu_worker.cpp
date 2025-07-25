@@ -218,7 +218,7 @@ HWTEST_F(CpuWorkerTest, SetCpuAffinity, TestSize.Level0)
     worker->SetThreadPriority(0, worker->Id());
     worker->SetThreadPriority(140, worker->Id());
     pthread_getschedparam(worker->thread_, &policy, &param);
-    EXPECT_EQ(originalPolicy, policy);
+    EXPECT_EQ(originPolicy, policy);
 
     worker->SetThreadPriority(1, worker->Id());
     worker->SetThreadPriority(41, worker->Id());

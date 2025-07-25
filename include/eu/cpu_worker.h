@@ -183,7 +183,9 @@ public:
 #endif
 
     void SetThreadAttr(const QoS& newQos);
-    static void SetThreadPriority(int priority, pid_t tid);
+    static void SetThreadPriority(int priority, pid_t tid) {
+        // TODO: implement
+    }
 
     TaskBase* curTask = nullptr;
     std::atomic<uintptr_t> curTaskType_ {ffrt_invalid_task};
