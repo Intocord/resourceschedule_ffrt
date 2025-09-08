@@ -15,9 +15,11 @@
 #ifndef FFRT_DFX_ASYNC_STACK_H
 #define FFRT_DFX_ASYNC_STACK_H
 #include <cinttypes>
+using FFRTSetStackIdFunc = void(*)(uint64_t stackId);
+using FFRTCollectAsyncStackFunc = uint64_t(*)();
+void FFRTSetAsyncStackFunc(FFRTCollectAsyncStackFunc collectAsyncStackFunc, FFRTSetStackIdFunc setStackIdFunc);
 namespace ffrt {
     uint64_t FFRTCollectAsyncStack(void);
     void FFRTSetStackId(uint64_t stackId);
-    void CloseAsyncStackLibHandle();
 }
 #endif /* FFRT_DFX_ASYNC_STACK_H */
