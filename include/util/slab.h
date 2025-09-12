@@ -26,6 +26,7 @@
 #endif
 #include <sys/mman.h>
 #include "sync/sync.h"
+#include "sync/mutex_private.h"
 #include "dfx/log/ffrt_log_api.h"
 
 namespace ffrt {
@@ -45,7 +46,7 @@ public:
     SimpleAllocator(SimpleAllocator&&) = delete;
     SimpleAllocator& operator=(const SimpleAllocator&) = delete;
     SimpleAllocator& operator=(SimpleAllocator&&) = delete;
-    fast_mutex lock;
+    RecursiveMutexPrivate lock;
 
     static SimpleAllocator<T>* Instance(std::size_t size = sizeof(T))
     {

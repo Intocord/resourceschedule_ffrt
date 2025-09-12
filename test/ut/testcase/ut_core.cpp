@@ -707,8 +707,10 @@ HWTEST_F(CoreTest, ffrt_task_factory_deleteRef_test, TestSize.Level0)
             std::vector<TmTest::MyTask*> tasks;
             int taskCount = 1000;
             for (int i = 0; i < taskCount; i++) {
+                ffrt::TaskFactory<TmTest::MyTask>::LockMem();
                 TmTest::MyTask* task = ffrt::TaskFactory<TmTest::MyTask>::Alloc();
                 new(task) TmTest::MyTask();
+                ffrt::TaskFactory<TmTest::MyTask>::UnlockMem();
                 tasks.push_back(task);
             }
             for (auto& task : tasks) {
