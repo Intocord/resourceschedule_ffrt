@@ -25,15 +25,6 @@ config("ffrt_config") {
 
   ffrt_defaults_cflags = [
     "-fstack-protector-all",
-    "-Wno-unused-variable",
-    "-Wno-unused-function",
-    "-Wno-unused-value",
-    "-Wno-unused-private-field",
-    "-Wno-tautological-constant-out-of-range-compare",
-    "-Wno-shadow",
-    "-Wno-float-equal",
-    "-Wno-unused-parameter",
-    "-fno-common",
   ]
 
   cflags = ffrt_defaults_cflags
@@ -87,6 +78,26 @@ config("ffrt_config") {
   #defines += ffrt_release_defines
 }
 
+config("ffrt_compile_config") {
+  cflags = [
+    "-Wno-unused-variable",
+    "-Wno-unused-function",
+    "-Wno-unused-value",
+    "-Wno-unused-private-field",
+    "-Wno-tautological-constant-out-of-range-compare",
+    "-Wno-shadow",
+    "-Wno-float-equal",
+    "-Wno-unused-parameter",
+    "-fno-common",
+  ]
+}
+
+ohos_static_library("libffrt_compile") {
+  public_configs = [":ffrt_compile_config"]
+  part_name = "ffrt"
+  subsystem_name = "resourceschedule"
+}
+
 config("ffrt_inner_config") {
   include_dirs = [
     "include",
@@ -125,6 +136,7 @@ ohos_shared_library("libffrt") {
     branch_protector_ret = "pac_ret"
     public_configs = [ ":ffrt_config" ]
     configs = [ ":ffrt_inner_config" ]
+    configs += [ ":ffrt_compile_config" ]
     ldflags = [ "-Wl,-z,nodelete" ]
 
     sources = [
