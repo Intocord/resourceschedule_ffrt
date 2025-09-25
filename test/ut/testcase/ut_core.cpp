@@ -732,3 +732,26 @@ HWTEST_F(CoreTest, ffrt_task_factory_deleteRef_test, TestSize.Level0)
         t.join();
     }
 }
+
+/*
+ * 测试用例名称: DestroyFunctionWrapper_NormalInput_SuccDestroy
+ * 测试用例描述: 测试DestroyFunctionWrapper接口
+ * 预置条件    : 无
+ * 操作步骤    : 创建不同类型function_wrapper并调用DestroyFunctionWrapper接口销毁
+ * 预期结果    : 成功销毁
+*/
+HWTEST_F(CoreTest, DestroyFunctionWrapper_NormalInput_SuccDestroy, TestSize.Level1)
+{
+    ffrt::DestroyFunctionWrapper(nullptr, ffrt_function_kind_queue);
+
+    std::function<void()> cbOne = []() { printf("callback\n"); };
+    ffrt_function_header_t* func1 = ffrt::create_function_wrapper(cbOne, ffrt_function_kind_queue);
+    ffrt::DestroyFunctionWrapper(func1, ffrt_function_kind_queue);
+
+    std::function<void()> cbTwo = []() { printf("callback\n"); };
+    ffrt_function_header_t* func2 = ffrt::create_function_wrapper(cbTwo, ffrt_function_kind_general);
+    EXPECT_NE(func2. nullptr);
+    func2->destroy = nullptr;
+    ffrt::DestroyFunctionWrapper(func2, ffrt_function_kind_general);
+}
+
