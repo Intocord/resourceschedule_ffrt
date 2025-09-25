@@ -454,3 +454,130 @@ HWTEST_F(ExecuteUnitTest, ffrt_disable_worker_monitor, TestSize.Level1)
         // delay the destruction of main thread till the retirement of the worker.
     }
 }
+
+/*
+* 测试用例名称：HandleTaskNotifyConservative_NormalInput_AddWorkerOrNone
+* 测试用例描述：测试HandleTaskNotifyConservative接口
+* 预置条件    ：创建SExecuteUnit
+* 操作步骤    ：1、获取scheduler单例并push一个任务
+                2、通过更改workerCtrl的参数，测试不同的分支（sleepingNum | executingNum | maxConcurrency）
+* 预期结果    ：除了经过WorkerCreate函数的分支会新建线程增加executingNum外，其他情况都保持不变
+*/
+HWTEST_F(ExecuteUnitTest, HandleTaskNotifyConservative_NormalInput_AddWorkerOrNone, TestSize.Level1)
+{
+    Scheduler* scheduler = FFRTFacade::GetSchedInstance();
+    TaskBase* task = new SCPUEUTask(nullptr, nullptr, 0);
+    scheduler->PushTask(QoS(ffrt::qos_default), task);
+
+    SExecuteUnit* manager = new SExecuteUnit();
+    CPUWorkerGroup& workerCtrl = manager->GetWorkerGroup(ffrt_qos_default);
+    workerCtrl.sleepingNum = 0;
+    workerCtrl.executingNum = 10;
+    workerCtrl.maxConcurrency = 10;
+    SExecuteUnit::HandleTaskNotifyConservative(manager, ffrt_qos_default, TaskNotifyType::TASK_ADDED);
+    EXPECT_EQ(workerCtrl.executingNum, 10);
+
+    workerCtrl.sleepingNum = 1;
+    workerCtrl.executingNum = 0;
+    workerCtrl.maxConcurrency = 10;
+    SExecuteUnit::HandleTaskNotifyConservative(manager, ffrt_qos_default, TaskNotifyType::TASK_ADDED);
+    EXPECT_EQ(workerCtrl.executingNum, 0);
+
+    workerCtrl.sleepingNum = 0;
+    workerCtrl.executingNum = 0;
+    workerCtrl.maxConcurrency = 10;
+    SExecuteUnit::HandleTaskNotifyConservative(manager, ffrt_qos_default, TaskNotifyType::TASK_ADDED);
+    EXPECT_EQ(workerCtrl.executingNum, 1);
+
+    scheduler->PopTask(QoS(ffrt::qos_default));
+    delete manager;
+}
+
+/*
+* 测试用例名称：HandleTaskNotifyUltraConservative_NormalInput_AddWorkerOrNone
+* 测试用例描述：测试HandleTaskNotifyUltraConservative接口
+* 预置条件    ：创建SExecuteUnit
+* 操作步骤    ：1、获取scheduler单例并push一个任务
+                2、通过更改workerCtrl的参数，测试不同的分支（sleepingNum | executingNum | maxConcurrency）
+* 预期结果    ：除了经过WorkerCreate函数的分支会新建线程增加executingNum外，其他情况都保持不变
+*/
+HWTEST_F(ExecuteUnitTest, HandleTaskNotifyUltraConservative_NormalInput_AddWorkerOrNone, TestSize.Level1)
+{
+    Scheduler* scheduler = FFRTFacade::GetSchedInstance();
+    TaskBase* task = new SCPUEUTask(nullptr, nullptr, 0);
+    scheduler->PushTask(QoS(ffrt::qos_default), task);
+
+    SExecuteUnit* manager = new SExecuteUnit();
+    CPUWorkerGroup& workerCtrl = manager->GetWorkerGroup(ffrt_qos_default);
+    workerCtrl.sleepingNum = 0;
+    workerCtrl.executingNum = 2;
+    workerCtrl.maxConcurrency = 10;
+    SExecuteUnit::HandleTaskNotifyUltraConservative(manager, ffrt_qos_default, TaskNotifyType::TASK_ADDED);
+    EXPECT_EQ(workerCtrl.executingNum, 2);
+
+    workerCtrl.sleepingNum = 0;
+    workerCtrl.executingNum = 10;
+    workerCtrl.maxConcurrency = 10;
+    SExecuteUnit::HandleTaskNotifyUltraConservative(manager, ffrt_qos_default, TaskNotifyType::TASK_ADDED);
+    EXPECT_EQ(workerCtrl.executingNum, 10);
+
+    workerCtrl.sleepingNum = 1;
+    workerCtrl.executingNum = 1;
+    workerCtrl.maxConcurrency = 10;
+    SExecuteUnit::HandleTaskNotifyUltraConservative(manager, ffrt_qos_default, TaskNotifyType::TASK_ADDED);
+    EXPECT_EQ(workerCtrl.executingNum, 1);
+
+    workerCtrl.sleepingNum = 0;
+    workerCtrl.executingNum = 1;
+    workerCtrl.maxConcurrency = 10;
+    SExecuteUnit::HandleTaskNotifyUltraConservative(manager, ffrt_qos_default, TaskNotifyType::TASK_ADDED);
+    EXPECT_EQ(workerCtrl.executingNum, 2);
+
+    scheduler->PopTask(QoS(ffrt::qos_default));
+    delete manager;
+}
+
+/*
+* 测试用例名称：ExecuteEscape_NormalInput_AddWorkerOrNone
+* 测试用例描述：测试ExecuteEscape接口
+* 预置条件    ：创建SExecuteUnit
+* 操作步骤    ：1、获取scheduler单例并push一个任务
+                2、通过更改workerCtrl的参数，测试不同的分支（sleepingNum | executingNum | maxConcurrency）
+* 预期结果    ：除了使能enableEscape_会新建线程增加executingNum外，其他情况都保持不变
+*/
+HWTEST_F(ExecuteUnitTest, ExecuteEscape_NormalInput_AddWorkerOrNone, TestSize.Level1)
+{
+    Scheduler* scheduler = FFRTFacade::GetSchedInstance();
+    TaskBase* task = new SCPUEUTask(nullptr, nullptr, 0);
+    scheduler->PushTask(QoS(ffrt::qos_default), task);
+
+    SExecuteUnit* manager = new SExecuteUnit();
+    CPUWorkerGroup& workerCtrl = manager->GetWorkerGroup(ffrt_qos_default);
+    workerCtrl.sleepingNum = 1;
+    workerCtrl.executingNum = 0;
+    workerCtrl.maxConcurrency = 10;
+    manager->ExecuteEscape(2);
+    EXPECT_EQ(workerCtrl.sleepingNum, 1);
+
+    workerCtrl.sleepingNum = 0;
+    manager->ExecuteEscape(2);
+    EXPECT_EQ(workerCtrl.sleepingNum, 0);
+
+    workerCtrl.executingNum = 1;
+    manager->ExecuteEscape(2);
+    EXPECT_EQ(workerCtrl.executingNum, 1);
+
+    workerCtrl.executingNum = 1024;
+    manager->ExecuteEscape(2);
+    EXPECT_EQ(workerCtrl.executingNum, 1024);
+
+    workerCtrl.sleepingNum = 10;
+    workerCtrl.executingNum = 0;
+    workerCtrl.maxConcurrency = 0;
+    manager->escapeConfig.enableEscape_ = true;
+    manager->ExecuteEscape(2);
+    EXPECT_EQ(workerCtrl.executingNum, 1);
+
+    scheduler->PopTask(QoS(ffrt::qos_default));
+    delete manager;
+}
