@@ -16,8 +16,8 @@
 #include <mutex>
 #include <chrono>
 #include <iostream>
-#include "sync/timer_manager.h"
 #include "dfx/log/ffrt_log_api.h"
+#include "sync/timer_manager.h"
 
 constexpr uint64_t MAX_TIMER_MS_COUNT = 1000ULL * 100 * 60 * 60 * 24 * 365; // 100year
 namespace ffrt {

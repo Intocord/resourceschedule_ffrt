@@ -318,7 +318,7 @@ void ExecuteUnit::DisableWorkerMonitor(const QoS& qos, int tid)
 {
 #ifdef FFRT_WORKERS_DYNAMIC_SCALING
     if (IsBlockAwareInit()) {
-        ret = BlockawareUnregister();
+        int ret = BlockawareUnregister();
         if (ret != 0) {
             FFRT_SYSEVENT_LOGE("blockaware unregister fail, ret[%d]", ret);
         }
