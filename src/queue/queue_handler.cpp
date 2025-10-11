@@ -138,7 +138,6 @@ void QueueHandler::Submit(QueueTask* task)
     if (task->GetQos() == qos_inherit || task->GetQos() == qos_default) {
         task->SetQos(qos_);
     }
-
     uint64_t gid = task->gid;
 
     task->Prepare();

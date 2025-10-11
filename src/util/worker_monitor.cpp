@@ -58,7 +58,7 @@ constexpr size_t MAX_FRAME_NUMS = 8;
 namespace ffrt {
 WorkerMonitor::WorkerMonitor()
 {
-    recycleResourceWaitEntry_.cb = ([this](WaitEntry* we) {
+    recycleResourceWaitEntry_.cb = ([this]([[maybe_unused]] WaitEntry* we) {
         if (SetExitFlagIfNoWorkers(recycleResourceExit_)) {
             CoRoutineReleaseMem();
             WorkerStatus();
