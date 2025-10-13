@@ -150,7 +150,7 @@ public:
 
     int epFd_;
     struct PollerData wakeData_;
-    mutable spin_mutex mapMutex_;
+    mutable fast_mutex mapMutex_;
 
     std::unordered_map<int, WakeDataList> wakeDataMap_;
     std::unordered_map<int, int> delCntMap_;
