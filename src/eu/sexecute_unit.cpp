@@ -314,14 +314,18 @@ void SExecuteUnit::ExecuteEscape(int qos)
             if (IsEscapeEnable()) {
                 workerCtrl.WorkerCreate();
                 FFRTTraceRecord::WorkRecord(qos, workerCtrl.executingNum);
-                statusLock.unlock();
+                auto curTime = std::chrono::steady_clock::now();
+                if (!isEscapeStageOne(totalNum) || (curTime - workerCtrl.escapeReportTime) > std::chrono::seconds(1)) {
+                    ReportEscapeEvent(qos, totalNum);
+                    workerCtrl.escapeReportTime = curTime;
+                }
+                workerCtrl.lock.unlock();
                 if (!IncWorker(qos)) {
                     workerCtrl.RollBackCreate();
                 }
             } else {
                 statusLock.unlock();
             }
-            ReportEscapeEvent(qos, totalNum);
         }
     }
 }
